@@ -944,7 +944,7 @@ PY
     fi
 
     if [[ -f /etc/pterodactyl/config.yml ]]; then
-        echo "[setup] applying wings reverse-proxy guard on :8080..."
+        echo "[setup] preparing wings reverse-proxy guard on :8080..."
         WINGS_CERT_PATH="$(awk -F': ' '/^[[:space:]]{4}cert:[[:space:]]/{print $2; exit}' /etc/pterodactyl/config.yml | tr -d "\"'[:space:]")"
         WINGS_KEY_PATH="$(awk -F': ' '/^[[:space:]]{4}key:[[:space:]]/{print $2; exit}' /etc/pterodactyl/config.yml | tr -d "\"'[:space:]")"
         if [[ ! -f "${WINGS_CERT_PATH}" || ! -f "${WINGS_KEY_PATH}" ]]; then
@@ -958,7 +958,10 @@ PY
             done
         fi
 
-        python3 - /etc/pterodactyl/config.yml <<'PY'
+        if [[ -n "${WINGS_CERT_PATH}" && -n "${WINGS_KEY_PATH}" && -f "${WINGS_CERT_PATH}" && -f "${WINGS_KEY_PATH}" ]]; then
+            echo "[setup] enabling nginx wings-guard with TLS (${WINGS_CERT_PATH})..."
+
+            python3 - /etc/pterodactyl/config.yml <<'PY'
 import re
 import sys
 from pathlib import Path
@@ -1008,7 +1011,6 @@ for line in lines:
 p.write_text('\n'.join(out) + '\n')
 PY
 
-        if [[ -n "${WINGS_CERT_PATH}" && -n "${WINGS_KEY_PATH}" && -f "${WINGS_CERT_PATH}" && -f "${WINGS_KEY_PATH}" ]]; then
             cat > "${NGINX_DIR}/sites-available/wings-guard.conf" <<EOF
 server {
     listen 8080 ssl;
@@ -1093,7 +1095,7 @@ EOF
             ln -sfn "${NGINX_DIR}/sites-available/wings-guard.conf" "${NGINX_DIR}/sites-enabled/wings-guard.conf"
             systemctl restart wings >/dev/null 2>&1 || true
         else
-            echo "[setup] warning: TLS cert/key for wings-guard not found, skipping wings-guard nginx site creation." >&2
+            echo "[setup] warning: TLS cert/key for wings-guard not found, keep existing Wings binding (no forced localhost switch)." >&2
         fi
     fi
 
