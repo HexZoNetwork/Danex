@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html style="color-scheme: dark; background: #07070b;">
+<html style="color-scheme: dark; background: #0a0908;">
     <head>
         <title>{{ config('app.name', 'Pterodactyl') }}</title>
 
@@ -13,10 +13,10 @@
             <link rel="icon" type="image/png" href="/favicons/favicon-32x32.png" sizes="32x32">
             <link rel="icon" type="image/png" href="/favicons/favicon-16x16.png" sizes="16x16">
             <link rel="manifest" href="/favicons/manifest.json">
-            <link rel="mask-icon" href="/favicons/safari-pinned-tab.svg" color="#8b5cf6">
+            <link rel="mask-icon" href="/favicons/safari-pinned-tab.svg" color="#e8e2d6">
             <link rel="shortcut icon" href="/favicons/favicon.ico">
             <meta name="msapplication-config" content="/favicons/browserconfig.xml">
-            <meta name="theme-color" content="#07070b">
+            <meta name="theme-color" content="#0a0908">
         @show
 
         @section('user-data')
@@ -35,7 +35,7 @@
         @yield('assets')
         @include('layouts.scripts')
     </head>
-    <body class="{{ $css['body'] ?? 'bg-neutral-900' }} el7-document-shell" style="background:#07070b;color:#f9fafb;">
+    <body class="{{ $css['body'] ?? 'bg-neutral-900' }} el7-document-shell" style="background:#0a0908;color:#f2eee6;">
         @section('content')
             @yield('above-container')
             @yield('container')

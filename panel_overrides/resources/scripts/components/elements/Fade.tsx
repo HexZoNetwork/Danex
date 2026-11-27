@@ -38,14 +38,10 @@ const variantDepth = (variant: FadeVariant) => {
 };
 
 const Container = styled.div<{ timeout: number; variant: FadeVariant }>`
-    perspective: var(--el7-perspective);
-    transform-style: preserve-3d;
-
     .fade-enter,
     .fade-exit,
     .fade-appear {
         will-change: opacity, transform;
-        transform-style: preserve-3d;
         backface-visibility: hidden;
     }
 

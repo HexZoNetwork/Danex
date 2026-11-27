@@ -22,7 +22,7 @@ def main() -> int:
     remote = (ROOT / "panel_overrides/app/Services/Nodes/AutoConfigure/RemoteScriptBuilder.php").read_text(encoding="utf-8")
 
     assert_contains(setup, "access_log /var/log/nginx/pteroprotect.access.log combined;", "setup wings guard must log to fail2ban-monitored access log")
-    assert_not_contains(setup, 'if (\$http_authorization ~* "^Bearer\\\\s+.+") { return 418; }', "setup wings guard must not bypass challenge for arbitrary bearer")
+    assert_not_contains(setup, 'if (\\$http_authorization ~* "^Bearer\\\\s+.+") { return 418; }', "setup wings guard must not bypass challenge for arbitrary bearer")
     assert_contains(setup, '"${vol}/.npm"', "setup must repair root-owned npm caches inside server volumes")
     assert_contains(setup, '"${vol}/node_modules/.cache"', "setup must repair package-manager cache directories that break container startup")
     assert_contains(setup, "ptero-fix-volume-perms.timer", "setup must keep the periodic volume permission repair timer enabled")

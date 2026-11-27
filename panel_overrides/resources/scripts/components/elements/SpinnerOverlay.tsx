@@ -24,7 +24,7 @@ const OverlayBody: React.FC<Props> = ({ size, fixed, backgroundOpacity, children
     >
         <div
             css={tw`rounded-xl border px-6 py-5 text-center shadow-2xl`}
-            style={{ background: '#0b0b10', borderColor: 'rgba(139, 92, 246, 0.34)' }}
+            style={{ background: '#12110f', borderColor: 'rgba(242, 238, 230, 0.34)' }}
         >
             <Spinner size={size} />
             {children && (typeof children === 'string' ? <p css={tw`mt-4 text-neutral-300`}>{children}</p> : children)}

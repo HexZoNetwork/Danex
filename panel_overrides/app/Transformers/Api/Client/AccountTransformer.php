@@ -34,6 +34,7 @@ class AccountTransformer extends BaseClientTransformer
         return [
             'id' => $model->id,
             'admin' => $model->root_admin,
+            'role' => (string) ($model->role ?? User::ROLE_USER),
             'username' => $model->username,
             'email' => $model->email,
             'first_name' => $model->name_first,

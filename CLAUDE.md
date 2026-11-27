@@ -42,8 +42,8 @@ Node `>=22` is required by `panel_overrides/package.json` and setup attempts to 
 This repository is PteroProtect: a host + Pterodactyl panel protection stack. It is not only a C++ application; runtime behavior spans native daemons, Python sidecars, shell installers, nginx/fail2ban/firewall overrides, systemd units, and bundled Pterodactyl panel overrides.
 
 ### Native enforcement daemons
-- `src/main.cpp` builds `./dann_guard`, the main guard daemon.
-  - Loads runtime config from `/pteroprotect/config.json` by default, or `DANN_GUARD_HOME/config.json`.
+- `src/main.cpp` builds `./hexgr`, the main guard daemon.
+  - Loads runtime config from `/pteroprotect/config.json` by default, or `HEXGR_HOME/config.json`.
   - Starts disk/file abuse protection and resource/network monitoring.
   - Uses MySQL to map Pterodactyl server UUIDs to panel users/servers, log violations, and suspend servers.
   - Sends Telegram startup/incident notifications.
@@ -51,7 +51,7 @@ This repository is PteroProtect: a host + Pterodactyl panel protection stack. It
   - Reads many `network.*`, `database`, and `ptlc` settings directly from JSON.
   - Serves challenge/check endpoints used by nginx `auth_request` flows.
 - Shared C++ modules live in `src/` with headers in `include/`: config loading, DB guard, disk protection, resource monitor, tracker DB, logging, Telegram, and rate protection.
-- Config ownership is split: `src/config.cpp` maps a typed subset for `dann_guard`; `challenge_guard.cpp` parses additional raw JSON keys. Check both when adding config fields.
+- Config ownership is split: `src/config.cpp` maps a typed subset for `hexgr`; `challenge_guard.cpp` parses additional raw JSON keys. Check both when adding config fields.
 
 ### Runtime config and install assumptions
 - Example config: `config.example.json`; live config: `/pteroprotect/config.json`.

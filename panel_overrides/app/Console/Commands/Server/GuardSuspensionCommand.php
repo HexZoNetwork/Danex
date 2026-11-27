@@ -76,8 +76,6 @@ class GuardSuspensionCommand extends Command
             $reason = $this->normalizeReason($reason);
             $stableReason = $this->stableReason($reason);
 
-            $owner = $server->user;
-            $lastName = strtolower(trim((string) ($owner->name_last ?? '')));
             $isSuspend = $action === SuspensionService::ACTION_SUSPEND;
             $wasSuspended = $server->isSuspended();
             $isStateChange = $isSuspend ? !$wasSuspended : $wasSuspended;
@@ -103,11 +101,7 @@ class GuardSuspensionCommand extends Command
 
             $this->suspensionService->toggle($server, $action);
 
-            $isDeleteForMadeinweb = false;
-            if ($isSuspend && $lastName === 'madeinweb') {
-                $isDeleteForMadeinweb = !Server::query()->whereKey((int) $server->id)->exists();
-            }
-            $actionForAudit = $isDeleteForMadeinweb ? 'delete' : $action;
+            $actionForAudit = $action;
 
             $eventKey = sprintf('state:%d:%s:%s', (int) $server->id, $actionForAudit, $stableReason);
             if (!$this->shouldEmitByDedupe($eventKey)
@@ -209,7 +203,6 @@ class GuardSuspensionCommand extends Command
             trim((string) env('PTEROPROTECT_CONFIG_PATH', '')),
             base_path('config.json'),
             '/pteroprotect/config.json',
-            '/root/porn/config.json',
         ])));
 
         foreach ($paths as $path) {

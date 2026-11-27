@@ -20,20 +20,18 @@ const RightNavigation = styled.div`
     & > button,
     & > .navigation-link {
         ${tw`relative flex items-center justify-center h-full no-underline text-neutral-300 px-3 sm:px-4 cursor-pointer transition-all duration-150`};
-        border-left: 1px solid rgba(139, 92, 246, 0.08);
+        border-left: 1px solid rgba(242, 238, 230, 0.07);
         min-width: 3rem;
         min-height: 3rem;
 
         &:active,
         &:hover {
             ${tw`text-neutral-100`};
-            background: rgba(139, 92, 246, 0.12);
+            background: rgba(242, 238, 230, 0.055);
         }
 
-        &:active,
-        &:hover,
         &.active {
-            box-shadow: inset 0 -2px #8b5cf6, 0 0 22px rgba(139, 92, 246, 0.22);
+            box-shadow: inset 0 -1px #e8e2d6;
         }
     }
 
@@ -64,56 +62,45 @@ const Shell = styled.div`
     position: sticky;
     top: 0;
     z-index: 40;
-    background: rgba(11, 11, 16, 0.94);
-    border-bottom: 1px solid rgba(139, 92, 246, 0.32);
-    box-shadow: 0 14px 38px rgba(0, 0, 0, 0.5), 0 0 24px rgba(139, 92, 246, 0.12);
+    background: rgba(10, 9, 8, 0.92);
+    border-bottom: 1px solid rgba(242, 238, 230, 0.12);
     backdrop-filter: blur(16px);
     animation: danex-fade-up 300ms var(--el7-ease) both;
 
-    &::after {
-        content: '';
-        display: block;
-        height: 1px;
-        background: linear-gradient(90deg, transparent, rgba(139, 92, 246, 0.7), transparent);
-        opacity: 0.72;
-        transform-origin: center;
-        animation: nav-scan-line 3.6s ease-in-out infinite;
-    }
-
-    @keyframes nav-scan-line {
-        0%, 100% { transform: scaleX(0.18); opacity: 0.28; }
-        50% { transform: scaleX(0.92); opacity: 0.86; }
-    }
-
     @media (prefers-reduced-motion: reduce) {
         animation: none;
-
-        &::after {
-            animation: none;
-            transform: none;
-        }
     }
 `;
 
 const Brand = styled(Link)`
     ${tw`block truncate text-base sm:text-xl font-header font-semibold px-3 sm:px-4 no-underline transition-colors duration-150`};
-    color: #f7f3ff;
-    letter-spacing: 0;
-    text-shadow: 0 0 20px rgba(139, 92, 246, 0.38);
+    color: #f2eee6;
+    letter-spacing: 0.08em;
 
     &:hover {
-        color: #ffffff;
+        color: #f2eee6;
     }
 
     span {
-        color: #a78bfa;
+        margin-left: 0.55rem;
+        color: #857f75;
+        font-family: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', monospace;
+        font-size: 0.58em;
+        font-weight: 400;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        vertical-align: 0.12em;
     }
 
     @media (max-width: 420px) {
         font-size: 0.92rem;
         padding-left: 0.28rem;
         padding-right: 0.2rem;
-        letter-spacing: -0.035em;
+        letter-spacing: 0.04em;
+
+        span {
+            display: none;
+        }
     }
 
     @media (max-width: 360px) {
@@ -122,15 +109,15 @@ const Brand = styled(Link)`
 `;
 
 const NotificationBadge = styled.span`
-    ${tw`absolute flex items-center justify-center text-[10px] font-bold text-white rounded-full`};
+    ${tw`absolute flex items-center justify-center text-[10px] font-bold rounded-full`};
     top: 0.68rem;
     right: 0.46rem;
     min-width: 1.1rem;
     height: 1.1rem;
     padding: 0 0.28rem;
-    background: #ef4444;
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    box-shadow: 0 0 18px rgba(239, 68, 68, 0.48);
+    background: #e8e2d6;
+    border: 1px solid rgba(10, 9, 8, 0.45);
+    color: #0a0908;
     pointer-events: none;
 `;
 
@@ -187,7 +174,7 @@ export default () => {
                 </div>
                 <div id={'logo'} className={'min-w-0 text-center'}>
                     <Brand to={'/'}>
-                        DANEX <span>X EL7</span>
+                        DANEX <span>Fleet control</span>
                         <span className={'sr-only'}>{name}</span>
                     </Brand>
                 </div>

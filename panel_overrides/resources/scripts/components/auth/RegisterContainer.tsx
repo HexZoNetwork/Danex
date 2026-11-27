@@ -14,6 +14,7 @@ interface RegisterValues {
     email: string;
     username: string;
     name_first: string;
+    name_last: string;
     password: string;
     telegram_id: string;
 }
@@ -23,26 +24,26 @@ interface OtpValues {
 }
 
 const segmentedStyle: React.CSSProperties = {
-    background: '#0b0b10',
-    borderColor: 'rgba(139, 92, 246, 0.28)',
-    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.04)',
+    background: '#12110f',
+    borderColor: 'rgba(242, 238, 230, 0.28)',
+    boxShadow: 'inset 0 1px 0 rgba(242, 238, 230, 0.04)',
 };
 
 const activeTabStyle: React.CSSProperties = {
-    background: '#111117',
-    color: '#ffffff',
-    boxShadow: 'inset 0 -2px 0 #8b5cf6, 0 0 18px rgba(139, 92, 246, 0.12)',
+    background: '#181613',
+    color: '#f2eee6',
+    boxShadow: 'inset 0 -2px 0 #e8e2d6',
 };
 
 const inactiveTabStyle: React.CSSProperties = {
-    background: '#0b0b10',
-    color: '#a3a3b2',
+    background: '#12110f',
+    color: '#b0aaa0',
 };
 
 const helperPanelStyle: React.CSSProperties = {
-    background: '#09090d',
-    borderColor: 'rgba(139, 92, 246, 0.2)',
-    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.035)',
+    background: '#0d0c0a',
+    borderColor: 'rgba(242, 238, 230, 0.2)',
+    boxShadow: 'inset 0 1px 0 rgba(242, 238, 230, 0.035)',
 };
 
 export default () => {
@@ -116,7 +117,7 @@ export default () => {
                         <div css={tw`mb-4 flex rounded-lg border overflow-hidden`} style={segmentedStyle}>
                             <button
                                 type={'button'}
-                                css={tw`flex-1 py-2 text-xs font-semibold uppercase tracking-wide`}
+                                css={tw`flex-1 py-2 text-xs font-semibold tracking-wide`}
                                 style={inactiveTabStyle}
                                 onClick={() => setStep('register')}
                             >
@@ -124,7 +125,7 @@ export default () => {
                             </button>
                             <button
                                 type={'button'}
-                                css={tw`flex-1 py-2 text-xs font-semibold uppercase tracking-wide`}
+                                css={tw`flex-1 py-2 text-xs font-semibold tracking-wide`}
                                 style={activeTabStyle}
                             >
                                 Kode OTP
@@ -190,6 +191,7 @@ export default () => {
                 email: '',
                 username: '',
                 name_first: '',
+                name_last: '',
                 password: '',
                 telegram_id: '',
             }}
@@ -197,6 +199,7 @@ export default () => {
                 email: string().email('Email tidak valid.').required('Email wajib diisi.'),
                 username: string().required('Username wajib diisi.').max(191),
                 name_first: string().required('FirstName wajib diisi.').max(191),
+                name_last: string().max(191),
                 password: string().required('Password wajib diisi.').min(8),
                 telegram_id: string()
                     .required('ID Telegram wajib diisi.')
@@ -209,14 +212,14 @@ export default () => {
                     <div css={tw`mb-4 flex rounded-lg border overflow-hidden`} style={segmentedStyle}>
                         <button
                             type={'button'}
-                            css={tw`flex-1 py-2 text-xs font-semibold uppercase tracking-wide`}
+                            css={tw`flex-1 py-2 text-xs font-semibold tracking-wide`}
                             style={activeTabStyle}
                         >
                             Data Akun
                         </button>
                         <button
                             type={'button'}
-                            css={tw`flex-1 py-2 text-xs font-semibold uppercase tracking-wide`}
+                            css={tw`flex-1 py-2 text-xs font-semibold tracking-wide`}
                             style={inactiveTabStyle}
                         >
                             Kode OTP
@@ -226,6 +229,7 @@ export default () => {
                         <Field light type={'email'} label={'Email'} name={'email'} disabled={isSubmitting} />
                         <Field light type={'text'} label={'Username'} name={'username'} disabled={isSubmitting} />
                         <Field light type={'text'} label={'FirstName'} name={'name_first'} disabled={isSubmitting} />
+                        <Field light type={'text'} label={'LastName'} name={'name_last'} disabled={isSubmitting} />
                         <Field light type={'password'} label={'Password'} name={'password'} disabled={isSubmitting} />
                     </div>
                     <div css={tw`mt-3`}>
@@ -242,34 +246,30 @@ export default () => {
                             }
                         />
                     </div>
-                    <div css={tw`mt-4 grid grid-cols-1 md:grid-cols-2 gap-3`}>
+                    <div css={tw`mt-4 grid grid-cols-1 gap-3`}>
                         <div css={tw`rounded-lg border p-3 text-xs text-neutral-400`} style={helperPanelStyle}>
-                            <div css={tw`uppercase tracking-widest text-neutral-500 mb-1`}>Telegram Bot</div>
+                            <div css={tw`tracking-wide text-neutral-500 mb-1`}>Telegram Bot</div>
                             {botUsername !== '' ? (
                                 botStartUrl !== '' ? (
-                                    <a href={botStartUrl} target={'_blank'} rel={'noreferrer'} css={tw`text-purple-200 no-underline hover:text-white`}>
+                                    <a href={botStartUrl} target={'_blank'} rel={'noreferrer'} css={tw`text-neutral-200 no-underline hover:text-white`}>
                                         @{botUsername}
                                     </a>
                                 ) : (
-                                    <strong css={tw`text-purple-200`}>@{botUsername}</strong>
+                                    <strong css={tw`text-neutral-200`}>@{botUsername}</strong>
                                 )
                             ) : (
-                                <strong css={tw`text-red-300`}>tidak terdeteksi</strong>
+                                <strong css={tw`text-neutral-300`}>tidak terdeteksi</strong>
                             )}
-                            {!telegramReady && <span css={tw`block mt-1 text-red-400`}>token bot belum valid</span>}
-                        </div>
-                        <div css={tw`rounded-lg border p-3 text-xs text-neutral-400`} style={helperPanelStyle}>
-                            <div css={tw`uppercase tracking-widest text-neutral-500 mb-1`}>Identity Lock</div>
-                            LastName otomatis dikunci menjadi <strong css={tw`text-neutral-100`}>madeinweb</strong>.
+                            {!telegramReady && <span css={tw`block mt-1 text-neutral-400`}>token bot belum valid</span>}
                         </div>
                     </div>
                     {requiredChannels.length > 0 && (
                         <div css={tw`mt-3 rounded-lg border p-3 text-xs text-neutral-400`} style={helperPanelStyle}>
-                            <span css={tw`uppercase tracking-widest text-neutral-500`}>Required Channel</span>{' '}
+                            <span css={tw`tracking-wide text-neutral-500`}>Required Channel</span>{' '}
                             {requiredChannels.map((channel, index) => (
                                 <React.Fragment key={channel}>
                                     {index > 0 && ', '}
-                                    <a href={`https://t.me/${channel.replace(/^@/, '')}`} target={'_blank'} rel={'noreferrer'} css={tw`text-purple-200 no-underline hover:text-white`}>
+                                    <a href={`https://t.me/${channel.replace(/^@/, '')}`} target={'_blank'} rel={'noreferrer'} css={tw`text-neutral-200 no-underline hover:text-white`}>
                                         {channel}
                                     </a>
                                 </React.Fragment>

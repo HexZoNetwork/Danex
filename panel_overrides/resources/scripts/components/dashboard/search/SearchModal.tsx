@@ -13,6 +13,7 @@ import { Link } from 'react-router-dom';
 import styled from 'styled-components/macro';
 import tw from 'twin.macro';
 import Input from '@/components/elements/Input';
+import FlashMessageRender from '@/components/FlashMessageRender';
 import { ip } from '@/lib/formatters';
 
 type Props = RequiredModalProps;
@@ -23,15 +24,15 @@ interface Values {
 
 const ServerResult = styled(Link)`
     ${tw`flex items-center p-4 rounded border-l-4 no-underline transition-all duration-150 border`};
-    background: #0b0b10;
-    border-color: rgba(139, 92, 246, 0.22);
-    border-left-color: rgba(139, 92, 246, 0.42);
+    background: #12110f;
+    border-color: rgba(242, 238, 230, 0.22);
+    border-left-color: rgba(242, 238, 230, 0.42);
     box-shadow: 0 14px 34px rgba(0, 0, 0, 0.38);
 
     &:hover {
-        border-color: rgba(139, 92, 246, 0.62);
-        border-left-color: #8b5cf6;
-        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5), 0 0 20px rgba(139, 92, 246, 0.14);
+        border-color: rgba(242, 238, 230, 0.62);
+        border-left-color: #e8e2d6;
+        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
     }
 
     &:not(:last-of-type) {
@@ -126,11 +127,18 @@ export default ({ ...props }: Props) => {
                                 }}
                             />
                             <InputSpinner visible={isSubmitting}>
-                                <Field as={InputWithRef} name={'term'} />
+                                <Field
+                                    as={InputWithRef}
+                                    name={'term'}
+                                    placeholder={'Server name, UUID, or allocation'}
+                                    autoComplete={'off'}
+                                    spellCheck={false}
+                                />
                             </InputSpinner>
                         </FormikFieldWrapper>
+                        <FlashMessageRender byKey={'search'} css={tw`mt-4`} />
+                        {termLength > 0 && termLength < 3 && <p css={tw`mt-4 text-sm text-neutral-400`}>Type at least 3 characters to search.</p>}
                     </Form>
-                    {termLength > 0 && termLength < 3 && <p css={tw`mt-4 text-sm text-neutral-400`}>Type at least 3 characters to search.</p>}
                     {hasSearched && !isSubmitting && servers.length === 0 && <p css={tw`mt-4 text-sm text-neutral-400`}>No servers found.</p>}
                     {servers.length > 0 && (
                         <div css={tw`mt-6`}>
@@ -155,7 +163,7 @@ export default ({ ...props }: Props) => {
                                     <div css={tw`flex-none text-right`}>
                                         <span
                                             css={tw`text-xs py-1 px-2 rounded border`}
-                                            style={{ background: '#111117', borderColor: 'rgba(139, 92, 246, 0.34)', color: '#ddd6fe' }}
+                                            style={{ background: '#181613', borderColor: 'rgba(242, 238, 230, 0.34)', color: '#d8d2c7' }}
                                         >
                                             {server.node}
                                         </span>

@@ -12,24 +12,28 @@ const ToggleContainer = styled.div`
         ${tw`hidden`};
 
         &:checked + label {
-            background: #8b5cf6;
-            border-color: #a78bfa;
-            box-shadow: 0 0 18px rgba(139, 92, 246, 0.35);
+            background: #e8e2d6;
+            border-color: #b0aaa0;
+            box-shadow: none;
         }
 
         &:checked + label:before {
             right: 0.125rem;
+            background: #0a0908;
+            border-color: rgba(10, 9, 8, 0.3);
         }
     }
 
     & > label {
         ${tw`mb-0 block overflow-hidden cursor-pointer border rounded-full h-6 shadow-inner`};
-        background: #111117;
-        border-color: rgba(139, 92, 246, 0.28);
+        background: #181613;
+        border-color: rgba(242, 238, 230, 0.28);
         transition: all 120ms linear;
 
         &::before {
-            ${tw`absolute block bg-white border h-5 w-5 rounded-full`};
+            ${tw`absolute block border h-5 w-5 rounded-full`};
+            background: #d8d2c7;
+            border-color: rgba(10, 9, 8, 0.24);
             top: 0.125rem;
             right: calc(50% + 0.125rem);
             content: '';

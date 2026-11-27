@@ -1,8 +1,9 @@
 # Secret Rotation and History Hygiene
 
-PteroProtect previously tracked development/mock credentials under `.codespaces/`.
-Those files are removed from the working tree and ignored going forward, but Git
-history still contains them. Treat every value in that history as compromised.
+The v2 release removed the old `.codespaces/` mock credentials and other test
+material from the working tree, and the `main` history was rewritten during the
+v2 consolidation. Treat every value that appeared in an older clone or fork as
+compromised and rotate it anyway.
 
 ## Rotate first
 
@@ -12,7 +13,7 @@ history still contains them. Treat every value in that history as compromised.
    and the matching `database.password` value, then restart the panel queue workers.
 3. **Control secrets**: run
    `python3 scripts/security_startup_policy.py /pteroprotect/config.json --generate-missing`
-   and restart the PteroProtect services.
+   and restart the Danex services.
 4. **Replay HMAC secret**: the same helper fills `resilience.replay.hmac_secret` when
    it is missing or a placeholder.
 5. Revoke any other token, webhook secret, or API key that ever appeared in the

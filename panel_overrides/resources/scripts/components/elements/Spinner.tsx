@@ -50,17 +50,17 @@ const SpinnerComponent = styled.div.attrs({ 'data-el7-spinner': 'true' })<Props>
               `
             : null};
 
-    border-color: ${(props) => (!props.isBlue ? 'rgba(167, 139, 250, 0.18)' : 'hsla(212, 92%, 43%, 0.2)')};
-    border-right-color: ${(props) => (!props.isBlue ? 'rgba(167, 139, 250, 0.54)' : 'hsla(212, 92%, 43%, 0.58)')};
-    border-top-color: ${(props) => (!props.isBlue ? 'rgb(255, 255, 255)' : 'hsl(212, 92%, 43%)')};
-    filter: drop-shadow(0 0 12px ${(props) => (!props.isBlue ? 'rgba(139, 92, 246, 0.36)' : 'hsla(212, 92%, 43%, 0.36)')});
+    border-color: rgba(176, 170, 160, 0.18);
+    border-right-color: rgba(232, 226, 214, 0.6);
+    border-top-color: #e8e2d6;
+    filter: none;
 
     &::after {
         content: '';
         position: absolute;
         inset: 22%;
         border-radius: inherit;
-        border: 1px solid ${(props) => (!props.isBlue ? 'rgba(167, 139, 250, 0.28)' : 'hsla(212, 92%, 43%, 0.28)')};
+        border: 1px solid rgba(176, 170, 160, 0.28);
     }
 
     @media (prefers-reduced-motion: reduce) {

@@ -208,12 +208,11 @@ class PteroProtectNodeFileShield
             $ip = 'unknown';
         }
 
-        $ua = strtolower(trim((string) $request->userAgent()));
-        $fingerprint = hash('sha256', $ip . '|' . $ua);
+        $fingerprint = hash('sha256', $ip);
         $key = sprintf('pp:nodefs:iprate:s%s:a%s:f%s', $serverKey, $action, $fingerprint);
 
         if (RateLimiter::tooManyAttempts($key, $limit)) {
-            return $this->reject('File endpoint rate-limit reached for your connection fingerprint.', 429);
+            return $this->reject('File endpoint rate-limit reached for your connection.', 429);
         }
 
         RateLimiter::hit($key, self::WINDOW_SECONDS);
@@ -247,7 +246,7 @@ class PteroProtectNodeFileShield
 
     private function guardBatchOperation(Request $request, string $action): ?JsonResponse
     {
-        if (!in_array($action, ['rename', 'compress', 'delete', 'chmod'], true)) {
+        if (!in_array($action, ['rename', 'compress', 'delete', 'chmod', 'copy'], true)) {
             return null;
         }
 

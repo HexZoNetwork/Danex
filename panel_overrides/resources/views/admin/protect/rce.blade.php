@@ -61,8 +61,8 @@
                         height: clamp(280px, 62vh, 560px);
                         max-width: 100%;
                         overflow: hidden;
-                        background: #07070b;
-                        border: 1px solid rgba(239, 68, 68, 0.34);
+                        background: #0a0908;
+                        border: 1px solid rgba(216, 195, 184, 0.34);
                         border-radius: 6px;
                         padding: 6px;
                     }
@@ -86,20 +86,20 @@
                         min-height: 42px;
                     }
                     .pp-pty-status {
-                        color: #a6a6b8;
+                        color: #b0aaa0;
                         font-family: Menlo, Monaco, Consolas, monospace;
                         font-size: 12px;
                     }
                     .pp-dark-shell,
                     .pp-dark-shell .box-header,
                     .pp-dark-shell .box-body {
-                        background: #0b0b10 !important;
-                        border-color: rgba(139, 92, 246, 0.24) !important;
-                        color: #f7f7fb !important;
+                        background: #12110f !important;
+                        border-color: rgba(242, 238, 230, 0.24) !important;
+                        color: #f2eee6 !important;
                     }
                     .pp-console {
-                        background: #09090d;
-                        border: 1px solid rgba(139, 92, 246, 0.24);
+                        background: #0d0c0a;
+                        border: 1px solid rgba(242, 238, 230, 0.24);
                         border-radius: 6px;
                         padding: 10px;
                         margin-top: 6px;
@@ -112,23 +112,23 @@
                         margin-bottom: 8px;
                     }
                     .pp-console-prompt {
-                        color: #f7f7fb;
+                        color: #f2eee6;
                         font-family: Menlo, Monaco, Consolas, monospace;
                         font-size: 13px;
                         min-width: 54px;
                     }
                     .pp-console-input {
                         flex: 1;
-                        background: #07070b !important;
-                        border: 1px solid rgba(139, 92, 246, 0.24) !important;
-                        color: #f7f7fb !important;
+                        background: #0a0908 !important;
+                        border: 1px solid rgba(242, 238, 230, 0.24) !important;
+                        color: #f2eee6 !important;
                         font-family: Menlo, Monaco, Consolas, monospace;
                     }
                      .pp-console-output {
-                        background: #0b0b10;
-                        border: 1px solid #07070b;
+                        background: #12110f;
+                        border: 1px solid #0a0908;
                         border-radius: 4px;
-                        color: #f7f7fb;
+                        color: #f2eee6;
                         font-family: Menlo, Monaco, Consolas, monospace;
                         font-size: 12px;
                         line-height: 1.35;
@@ -203,7 +203,7 @@
                             <input id="rce-path" type="text" class="form-control pp-console-input" name="path" value="{{ old('path', '/var/log/nginx/error.log') }}" placeholder="log path (for tail_logs)" {{ $rceUnlocked ? '' : 'disabled' }} />
                             <label class="sr-only" for="rce-lines">Lines</label>
                             <input id="rce-lines" type="number" min="1" max="2000" class="form-control pp-console-input" name="lines" value="{{ old('lines', 200) }}" placeholder="lines" {{ $rceUnlocked ? '' : 'disabled' }} />
-                            <label style="display:flex;align-items:center;gap:4px;color:#a6a6b8;font-size:12px;margin:0 6px;">
+                            <label style="display:flex;align-items:center;gap:4px;color:#b0aaa0;font-size:12px;margin:0 6px;">
                                 <input type="checkbox" name="tty_mode" value="1" {{ old('tty_mode', '1') ? 'checked' : '' }} {{ $rceUnlocked ? '' : 'disabled' }} />
                                 TTY
                             </label>
@@ -250,7 +250,7 @@
                                 cursorBlink: true,
                                 fontFamily: 'Menlo, Monaco, Consolas, monospace',
                                 fontSize: 13,
-                                theme: { background: '#07070b', foreground: '#f7f7fb' },
+                                theme: { background: '#0a0908', foreground: '#f2eee6' },
                                 cols: 120,
                                 rows: 32
                             });

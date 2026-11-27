@@ -1,6 +1,6 @@
-# PteroProtect WAF and Anti-DDoS Architecture
+# Danex WAF and Anti-DDoS Architecture
 
-This document explains how the PteroProtect WAF stack works, what was upgraded in this pass, and how requests move through the protection layers. It is written from the current repository state and focuses on the files that actually enforce WAF, challenge, rate limiting, logging, and mitigation behavior.
+This document explains how the Danex WAF stack works, what the v2 upgrade changed, and how requests move through the protection layers. It is written from the current repository state and focuses on the files that actually enforce WAF, challenge, rate limiting, logging, and mitigation behavior.
 
 ## Scope Read
 

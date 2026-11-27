@@ -3,7 +3,7 @@ import BoringAvatar, { AvatarProps } from 'boring-avatars';
 import { useStoreState } from '@/state/hooks';
 import tw from 'twin.macro';
 
-const palette = ['#FFAD08', '#EDD75A', '#73B06F', '#0C8F8F', '#587291'];
+const palette = ['#b7b2a9', '#d8d2c7', '#a29e96', '#76736d', '#716e69'];
 
 type Props = Omit<AvatarProps, 'colors'>;
 

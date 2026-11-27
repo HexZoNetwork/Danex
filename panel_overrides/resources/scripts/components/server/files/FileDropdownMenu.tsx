@@ -25,11 +25,11 @@ const menuStyle: React.CSSProperties = {
     position: 'fixed',
     zIndex: 9999,
     width: '12rem',
-    background: '#0b0b10',
-    border: '1px solid rgba(139, 92, 246, 0.28)',
+    background: '#12110f',
+    border: '1px solid rgba(242, 238, 230, 0.28)',
     borderRadius: '0.5rem',
     padding: '0.5rem',
-    boxShadow: '0 18px 48px rgba(0, 0, 0, 0.55), 0 0 22px rgba(139, 92, 246, 0.12)',
+    boxShadow: '0 18px 48px rgba(0, 0, 0, 0.55)',
 };
 
 const rowStyle = (danger = false): React.CSSProperties => ({
@@ -39,7 +39,7 @@ const rowStyle = (danger = false): React.CSSProperties => ({
     gap: '0.5rem',
     padding: '0.5rem',
     borderRadius: '0.375rem',
-    color: danger ? '#fecaca' : '#d4d4df',
+    color: danger ? '#d8d2c7' : '#d8d2c7',
     background: 'transparent',
     border: 0,
     cursor: 'pointer',
@@ -51,8 +51,8 @@ type EditMode = 'rename' | 'move';
 
 const BusySpinner = () => (
     <svg width={'40'} height={'40'} viewBox={'0 0 40 40'} css={tw`mx-auto mb-4`} aria-hidden>
-        <circle cx={'20'} cy={'20'} r={'16'} fill={'none'} stroke={'rgba(139, 92, 246, 0.22)'} strokeWidth={'4'} />
-        <path d={'M20 4a16 16 0 0 1 16 16'} fill={'none'} stroke={'#a78bfa'} strokeLinecap={'round'} strokeWidth={'4'}>
+        <circle cx={'20'} cy={'20'} r={'16'} fill={'none'} stroke={'rgba(242, 238, 230, 0.22)'} strokeWidth={'4'} />
+        <path d={'M20 4a16 16 0 0 1 16 16'} fill={'none'} stroke={'#b0aaa0'} strokeLinecap={'round'} strokeWidth={'4'}>
             <animateTransform attributeName={'transform'} dur={'0.85s'} from={'0 20 20'} repeatCount={'indefinite'} to={'360 20 20'} type={'rotate'} />
         </path>
     </svg>
@@ -196,12 +196,12 @@ const FileDropdownMenu = ({ file }: { file: FileObject }) => {
                 if (!busyLabel) onClick();
             }}
             onMouseEnter={(event) => {
-                event.currentTarget.style.background = danger ? 'rgba(239, 68, 68, 0.14)' : 'rgba(139, 92, 246, 0.12)';
-                event.currentTarget.style.color = '#ffffff';
+                event.currentTarget.style.background = danger ? 'rgba(216, 195, 184, 0.14)' : 'rgba(242, 238, 230, 0.12)';
+                event.currentTarget.style.color = '#f2eee6';
             }}
             onMouseLeave={(event) => {
                 event.currentTarget.style.background = 'transparent';
-                event.currentTarget.style.color = danger ? '#fecaca' : '#d4d4df';
+                event.currentTarget.style.color = danger ? '#d8d2c7' : '#d8d2c7';
             }}
         >
             <FontAwesomeIcon icon={icon} fixedWidth />
@@ -271,12 +271,12 @@ const FileDropdownMenu = ({ file }: { file: FileObject }) => {
                     >
                         <form
                             css={tw`w-full max-w-lg rounded-lg border p-4 shadow-2xl`}
-                            style={{ background: '#0b0b10', borderColor: 'rgba(139, 92, 246, 0.32)' }}
+                            style={{ background: '#12110f', borderColor: 'rgba(242, 238, 230, 0.32)' }}
                             onMouseDown={(event) => event.stopPropagation()}
                             onSubmit={submitEdit}
                         >
                             <h3 css={tw`mb-3 text-lg font-semibold text-neutral-100`}>{editTitle}</h3>
-                            <label css={tw`mb-1 block text-xs uppercase tracking-wide text-neutral-400`} htmlFor={`file-action-${file.key}`}>
+                            <label css={tw`mb-1 block text-xs tracking-wide text-neutral-400`} htmlFor={`file-action-${file.key}`}>
                                 {editLabel}
                             </label>
                             <input
@@ -285,7 +285,7 @@ const FileDropdownMenu = ({ file }: { file: FileObject }) => {
                                 value={editValue}
                                 onChange={(event) => setEditValue(event.currentTarget.value)}
                                 css={tw`w-full rounded border px-3 py-2 text-sm text-neutral-100 focus:outline-none`}
-                                style={{ background: '#111117', borderColor: 'rgba(139, 92, 246, 0.28)' }}
+                                style={{ background: '#181613', borderColor: 'rgba(242, 238, 230, 0.28)' }}
                             />
                             {editMode === 'move' && (
                                 <p css={tw`mt-2 text-xs text-neutral-500`}>
@@ -296,7 +296,7 @@ const FileDropdownMenu = ({ file }: { file: FileObject }) => {
                                 <button type={'button'} css={tw`rounded px-3 py-2 text-sm text-neutral-300 hover:text-white`} onClick={() => setEditMode(null)}>
                                     Cancel
                                 </button>
-                                <button type={'submit'} css={tw`rounded px-3 py-2 text-sm font-semibold text-white`} style={{ background: '#8b5cf6' }}>
+                                <button type={'submit'} css={tw`rounded px-3 py-2 text-sm font-semibold`} style={{ background: '#e8e2d6', color: '#0a0908' }}>
                                     {editMode === 'move' ? 'Move' : 'Rename'}
                                 </button>
                             </div>
@@ -307,7 +307,7 @@ const FileDropdownMenu = ({ file }: { file: FileObject }) => {
             {busyLabel &&
                 createPortal(
                     <div css={tw`fixed inset-0 z-50 flex items-center justify-center p-4`} style={{ background: 'rgba(0, 0, 0, 0.58)', backdropFilter: 'blur(8px)' }}>
-                        <div css={tw`w-full max-w-xs rounded-xl border p-5 text-center shadow-2xl`} style={{ background: '#0b0b10', borderColor: 'rgba(139, 92, 246, 0.34)' }}>
+                        <div css={tw`w-full max-w-xs rounded-xl border p-5 text-center shadow-2xl`} style={{ background: '#12110f', borderColor: 'rgba(242, 238, 230, 0.34)' }}>
                             <BusySpinner />
                             <p css={tw`text-sm font-semibold text-neutral-100`}>{busyLabel}</p>
                             <p css={tw`mt-1 text-xs text-neutral-500 truncate`}>{file.name}</p>

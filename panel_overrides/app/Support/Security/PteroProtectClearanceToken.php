@@ -388,7 +388,14 @@ class PteroProtectClearanceToken
             return '';
         }
 
-        $rawSessionCookie = self::rawCookieValue($request, 'pterodactyl_session');
+        // SEC-028: follow the configured session cookie name; the old hardcoded
+        // name produced an empty fingerprint whenever a deployment renamed it.
+        $cookieName = trim((string) config('session.cookie', 'pterodactyl_session'));
+        if ($cookieName === '') {
+            return '';
+        }
+
+        $rawSessionCookie = self::rawCookieValue($request, $cookieName);
         if ($rawSessionCookie === '') {
             return '';
         }
@@ -456,7 +463,6 @@ class PteroProtectClearanceToken
         $paths = array_values(array_unique(array_filter([
             (string) env('PTEROPROTECT_CONFIG_PATH', '/pteroprotect/config.json'),
             '/pteroprotect/config.json',
-            '/root/porn/config.json',
             base_path('config.json'),
         ])));
 

@@ -151,7 +151,7 @@ const EditorContainer = styled.div`
     .cm-s-ayu-mirage div.CodeMirror-selected,
     .CodeMirror .CodeMirror-selected,
     .cm-s-ayu-mirage .CodeMirror-selected {
-        background: #2563eb !important;
+        background: #b0aaa0 !important;
         opacity: 1 !important;
     }
 
@@ -161,23 +161,23 @@ const EditorContainer = styled.div`
     .cm-s-ayu-mirage .CodeMirror-line::selection,
     .cm-s-ayu-mirage .CodeMirror-line > span::selection,
     .cm-s-ayu-mirage .CodeMirror-line > span > span::selection {
-        background: #2563eb !important;
-        color: #ffffff !important;
+        background: #b0aaa0 !important;
+        color: #f2eee6 !important;
     }
 
     .CodeMirror-selectedtext,
     .pp-cm-selected-text {
-        background: #2563eb !important;
-        color: #ffffff !important;
-        text-shadow: 0 1px 1px rgba(0, 0, 0, 0.65);
+        background: #b0aaa0 !important;
+        color: #f2eee6 !important;
+
     }
 
     .CodeMirror-cursor {
-        border-left-color: #facc15 !important;
+        border-left-color: #b0aaa0 !important;
     }
 
     .CodeMirror-activeline-background {
-        background: rgba(139, 92, 246, 0.12) !important;
+        background: rgba(242, 238, 230, 0.12) !important;
     }
 
     .CodeMirror-linenumber {
@@ -186,7 +186,7 @@ const EditorContainer = styled.div`
 
     .CodeMirror-foldmarker {
         color: #cbccc6;
-        text-shadow: none;
+
         margin-left: 0.25rem;
         margin-right: 0.25rem;
     }

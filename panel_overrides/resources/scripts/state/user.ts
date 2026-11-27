@@ -7,6 +7,7 @@ export interface UserData {
     email: string;
     language: string;
     rootAdmin: boolean;
+    role?: string;
     useTotp: boolean;
     createdAt: Date;
     updatedAt: Date;
@@ -15,6 +16,7 @@ export interface UserData {
     avatarUrl?: string;
     birthday?: string;
     madeinwebPanelCreatedAt?: string;
+    canCreatePanel?: boolean;
 }
 
 export interface UserStore {

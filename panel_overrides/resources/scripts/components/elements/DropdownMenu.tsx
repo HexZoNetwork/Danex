@@ -10,13 +10,13 @@ interface Props {
 
 export const DropdownButtonRow = styled.button<{ danger?: boolean }>`
     ${tw`p-2 flex items-center rounded w-full`};
-    color: ${(props) => (props.danger ? '#fecaca' : '#d4d4df')};
+    color: ${(props) => (props.danger ? '#d8d2c7' : '#d8d2c7')};
     transition: 160ms all cubic-bezier(0.4, 0, 0.2, 1);
 
     &:hover {
-        color: #ffffff;
-        background: ${(props) => (props.danger ? 'rgba(239, 68, 68, 0.14)' : 'rgba(139, 92, 246, 0.12)')};
-        box-shadow: inset 2px 0 0 ${(props) => (props.danger ? 'rgba(239, 68, 68, 0.72)' : 'rgba(139, 92, 246, 0.72)')};
+        color: #f2eee6;
+        background: ${(props) => (props.danger ? 'rgba(216, 195, 184, 0.14)' : 'rgba(242, 238, 230, 0.12)')};
+        box-shadow: inset 2px 0 0 ${(props) => (props.danger ? 'rgba(216, 195, 184, 0.72)' : 'rgba(242, 238, 230, 0.72)')};
     }
 `;
 
@@ -98,9 +98,9 @@ class DropdownMenu extends React.PureComponent<Props, State> {
                         }}
                         style={{
                             width: '12rem',
-                            background: '#0b0b10',
-                            borderColor: 'rgba(139, 92, 246, 0.28)',
-                            boxShadow: '0 18px 48px rgba(0, 0, 0, 0.55), 0 0 22px rgba(139, 92, 246, 0.12)',
+                            background: '#12110f',
+                            borderColor: 'rgba(242, 238, 230, 0.28)',
+                            boxShadow: '0 18px 48px rgba(0, 0, 0, 0.55)',
                         }}
                         css={tw`absolute p-2 rounded border shadow-lg z-50`}
                         data-danex-dropdown={'true'}

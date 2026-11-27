@@ -105,6 +105,10 @@ class PteroProtectRestrictedApplicationApi
             if ($ownerId <= 0) {
                 throw new AccessDeniedHttpException('Invalid server owner.');
             }
+            if ($ownerId !== $adminUserId
+                && !$this->ownership->isOwnedBy('users', $ownerId, $adminUserId, $tokenIdentifier)) {
+                throw new AccessDeniedHttpException('You do not own the target user for this server.');
+            }
 
             return $next($request);
         }
@@ -117,6 +121,21 @@ class PteroProtectRestrictedApplicationApi
             $ownsServer = $this->ownership->isOwnedBy('servers', (int) $targetServer->id, $adminUserId, $tokenIdentifier);
             if (!$ownsServer) {
                 throw new AccessDeniedHttpException('You do not own this server resource.');
+            }
+
+            // SEC-033: changing a server owner must follow the same scope as
+            // creating one. Without this, a delegated admin could hand a server
+            // to the primary admin or to an account outside their ownership.
+            if ($request->isMethod('patch') && preg_match('#^api/application/servers/\d+/details$#i', $path) === 1) {
+                $newOwnerId = (int) $request->input('user', 0);
+                if ($newOwnerId === 1) {
+                    throw new AccessDeniedHttpException('Cannot transfer resources to the primary admin.');
+                }
+                if ($newOwnerId > 0
+                    && $newOwnerId !== $adminUserId
+                    && !$this->ownership->isOwnedBy('users', $newOwnerId, $adminUserId, $tokenIdentifier)) {
+                    throw new AccessDeniedHttpException('You do not own the target user for this server.');
+                }
             }
         }
 

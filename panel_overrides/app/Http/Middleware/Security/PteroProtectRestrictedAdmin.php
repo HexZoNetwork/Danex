@@ -66,6 +66,16 @@ class PteroProtectRestrictedAdmin
                 $request->attributes->set('pteroprotect_owned_server_ids', $this->ownership->ownedIdsFor('servers', (int) $user->id));
             }
 
+            // SEC-036: mounts expose host paths inside the container. Delegated
+            // admins may manage their own server but must not attach arbitrary
+            // mounts, which would let them read other volumes or host files.
+            if ($request->isMethod('post') && preg_match('#^admin/servers/view/\d+/mounts$#i', $path) === 1) {
+                throw new AccessDeniedHttpException('Server mounts can only be attached by the primary admin.');
+            }
+
+            // SEC-035: admin/servers/new owner scope is enforced in
+            // Admin\ServerFormRequest so browser submissions use Laravel
+            // validation instead of a WAF forbidden response.
             $targetServer = $this->resolveServerTarget($request, $path);
             if ($targetServer instanceof Server) {
                 if ((int) $targetServer->owner_id === 1) {
@@ -75,10 +85,24 @@ class PteroProtectRestrictedAdmin
                 if (!$ownsServer) {
                     throw new AccessDeniedHttpException('You do not own this server resource.');
                 }
+
+                if ($request->isMethod('patch') && preg_match('#^admin/servers/view/\d+/details$#i', $path) === 1 && $request->has('owner_id')) {
+                    $this->assertOwnerInScope((int) $request->input('owner_id', 0), (int) $user->id);
+                }
             }
         }
 
         return $next($request);
+    }
+
+    private function assertOwnerInScope(int $ownerId, int $adminUserId): void
+    {
+        if ($ownerId <= 1) {
+            throw new AccessDeniedHttpException('Cannot create or modify resources owned by primary admin.');
+        }
+        if ($ownerId !== $adminUserId && !$this->ownership->isOwnedBy('users', $ownerId, $adminUserId)) {
+            throw new AccessDeniedHttpException('You do not own the target user for this resource.');
+        }
     }
 
     private function resolveUserTarget(Request $request, string $path): ?User

@@ -422,6 +422,7 @@ class FileController extends ClientApiController
     {
         $this->assertAllowedPath($request->input('directory'));
         $this->assertAllowedPath($this->joinPath($request->input('directory'), $request->input('filename')));
+        $this->assertAllowedPullUrl((string) $request->input('url'));
         $directory = $this->toDaemonPath($request->input('directory'));
         $filename = ltrim($this->toDaemonPath($request->input('filename')), '/');
 
@@ -437,5 +438,129 @@ class FileController extends ClientApiController
             ->log();
 
         return new JsonResponse([], Response::HTTP_NO_CONTENT);
+    }
+
+    /**
+     * SEC-020: Pterodactyl accepts a user-supplied URL and asks Wings to fetch it.
+     * Without a scheme/host check a panel user can make the node reach metadata
+     * services, localhost-only daemons, or private networks. Only public HTTP(S)
+     * endpoints on standard web ports are allowed here. DNS is resolved and every
+     * returned address is checked; Wings performs the actual connection.
+     */
+    private function assertAllowedPullUrl(string $url): void
+    {
+        $parts = parse_url(trim($url));
+        if (!is_array($parts)) {
+            throw new HttpForbiddenException('The pull URL is invalid.');
+        }
+
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        if (!in_array($scheme, ['http', 'https'], true)) {
+            throw new HttpForbiddenException('Only http and https pull URLs are allowed.');
+        }
+
+        if (isset($parts['user']) || isset($parts['pass'])) {
+            throw new HttpForbiddenException('Pull URLs with embedded credentials are not allowed.');
+        }
+
+        $port = $parts['port'] ?? null;
+        if ($port !== null && !in_array((int) $port, [80, 443], true)) {
+            throw new HttpForbiddenException('Only standard HTTP and HTTPS ports are allowed for pull URLs.');
+        }
+
+        $host = strtolower(trim((string) ($parts['host'] ?? '')));
+        if ($host === '' || str_contains($host, 'localhost') || str_ends_with($host, '.local') || str_ends_with($host, '.internal')) {
+            throw new HttpForbiddenException('The pull URL host is not allowed.');
+        }
+
+        $addresses = [];
+        if (filter_var($host, FILTER_VALIDATE_IP)) {
+            $addresses[] = $host;
+        } else {
+            $ipv4 = @gethostbynamel($host);
+            if (is_array($ipv4)) {
+                $addresses = array_merge($addresses, $ipv4);
+            }
+
+            $ipv6 = @dns_get_record($host, DNS_AAAA);
+            if (is_array($ipv6)) {
+                foreach ($ipv6 as $record) {
+                    $address = (string) ($record['ipv6'] ?? '');
+                    if ($address !== '') {
+                        $addresses[] = $address;
+                    }
+                }
+            }
+        }
+
+        if ($addresses === []) {
+            throw new HttpForbiddenException('The pull URL host could not be resolved.');
+        }
+
+        foreach (array_unique($addresses) as $address) {
+            if ($this->isUnsafePullAddress($address)) {
+                throw new HttpForbiddenException('The pull URL resolves to a private or reserved address.');
+            }
+        }
+    }
+
+    private function isUnsafePullAddress(string $ip): bool
+    {
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            $long = ip2long($ip);
+            if ($long === false) {
+                return true;
+            }
+
+            foreach ([
+                ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8],
+                ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24],
+                ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24], ['203.0.113.0', 24],
+                ['224.0.0.0', 4], ['240.0.0.0', 4],
+            ] as [$network, $bits]) {
+                $mask = (0xFFFFFFFF << (32 - $bits)) & 0xFFFFFFFF;
+                if (($long & $mask) === (ip2long($network) & $mask)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+            $packed = inet_pton($ip);
+            if ($packed === false) {
+                return true;
+            }
+
+            $lower = strtolower($ip);
+            if ($lower === '::' || $lower === '::1') {
+                return true;
+            }
+
+            $first = ord($packed[0]);
+            $second = ord($packed[1]);
+
+            // fc00::/7 (unique local), fe80::/10 (link local), ff00::/8 (multicast).
+            if (($first & 0xfe) === 0xfc || ($first === 0xfe && ($second & 0xc0) === 0x80) || $first === 0xff) {
+                return true;
+            }
+
+            // 2001:db8::/32 documentation range.
+            if (str_starts_with($lower, '2001:db8:')) {
+                return true;
+            }
+
+            // IPv4-mapped ::ffff:0:0/96: validate the embedded IPv4 address.
+            if (str_starts_with($lower, '::ffff:') && strlen($packed) === 16) {
+                $embedded = inet_ntop(substr($packed, 12, 4));
+
+                return $embedded === false || $this->isUnsafePullAddress($embedded);
+            }
+
+            return false;
+        }
+
+        return true;
     }
 }

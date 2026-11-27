@@ -29,7 +29,7 @@ void signal_handler(int sig) {
 }
 
 std::string get_guard_home() {
-    const char* env_home = std::getenv("DANN_GUARD_HOME");
+    const char* env_home = std::getenv("HEXGR_HOME");
     if (env_home && *env_home) {
         return env_home;
     }
@@ -38,7 +38,7 @@ std::string get_guard_home() {
 }
 
 bool acquire_single_instance_lock(const std::string& guard_home) {
-    std::string lock_path = guard_home + "/dann_guard.lock";
+    std::string lock_path = guard_home + "/hexgr.lock";
     guard_lock_fd = open(lock_path.c_str(), O_RDWR | O_CREAT, 0644);
     if (guard_lock_fd < 0) {
         std::cerr << "Failed to open lock file: " << lock_path << std::endl;
@@ -46,7 +46,7 @@ bool acquire_single_instance_lock(const std::string& guard_home) {
     }
 
     if (flock(guard_lock_fd, LOCK_EX | LOCK_NB) != 0) {
-        std::cerr << "Another dann_guard instance is already running." << std::endl;
+        std::cerr << "Another hexgr instance is already running." << std::endl;
         close(guard_lock_fd);
         guard_lock_fd = -1;
         return false;
@@ -71,7 +71,7 @@ int main() {
         }
 
         // Initialize the audit log before config parsing so failure reasons persist.
-        logger.init(guard_home + "/dann_guard.log");
+        logger.init(guard_home + "/hexgr.log");
 
         // Load config (fail closed when the file is missing or unreadable)
         const std::string config_path = guard_home + "/config.json";
@@ -85,12 +85,12 @@ int main() {
             return 1;
         }
 
-        const char* offline_env = std::getenv("DANN_GUARD_OFFLINE");
+        const char* offline_env = std::getenv("HEXGR_OFFLINE");
         if ((offline_env == nullptr || *offline_env == '\0') && config.runtime.offline_mode) {
-            setenv("DANN_GUARD_OFFLINE", "1", 0);
+            setenv("HEXGR_OFFLINE", "1", 0);
         }
 
-        logger.info("🚀 DANN GUARD STARTING...");
+        logger.info("🚀 HEXGR STARTING...");
         
         // Initialize telegram
         bot.init(config.telegram.token, config.telegram.chat_id,
@@ -106,7 +106,7 @@ int main() {
                      config.database.tls_mode, config.database.tls_ca)) {
             logger.error("❌ Failed to initialize database");
             bot.send_report_message(
-                "<b>🚨 DANN GUARD STARTUP FAILED</b>\n"
+                "<b>🚨 HEXGR STARTUP FAILED</b>\n"
                 "<code>Database init failed. Check database.host/user/password/name in config.</code>"
             );
             return 1;
@@ -145,7 +145,7 @@ int main() {
         return 1;
     }
     
-    logger.info("🛑 DANN GUARD STOPPED");
+    logger.info("🛑 HEXGR STOPPED");
     if (guard_lock_fd >= 0) {
         close(guard_lock_fd);
         guard_lock_fd = -1;

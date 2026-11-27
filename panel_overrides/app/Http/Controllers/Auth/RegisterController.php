@@ -4,6 +4,7 @@ namespace Pterodactyl\Http\Controllers\Auth;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -48,6 +49,7 @@ class RegisterController extends AbstractLoginController
             'email' => ['required', 'email', 'max:191', 'unique:users,email'],
             'username' => ['required', 'string', 'max:191', 'alpha_dash', 'unique:users,username'],
             'name_first' => ['required', 'string', 'max:191'],
+            'name_last' => ['nullable', 'string', 'max:191'],
             'password' => ['required', 'string', 'min:8', 'max:191'],
             'telegram_id' => ['required', 'string', 'regex:/^-?[0-9]{5,20}$/'],
         ]);
@@ -58,7 +60,7 @@ class RegisterController extends AbstractLoginController
         }
 
         $telegramId = trim((string) $validated['telegram_id']);
-        $nameLast = 'madeinweb';
+        $nameLast = trim((string) ($validated['name_last'] ?? ''));
         $requiredChannels = $this->getRequiredJoinChannels();
         $joinCheck = $this->validateRequiredChannelMembership($token, $telegramId, $requiredChannels);
         if (!(bool) ($joinCheck['ok'] ?? false)) {
@@ -75,8 +77,8 @@ class RegisterController extends AbstractLoginController
 
         DB::table('registration_otp_requests')
             ->where('email', trim((string) $validated['email']))
-            ->orWhere('username', trim((string) $validated['username']))
-            ->orWhere('telegram_id', $telegramId)
+            ->where('username', trim((string) $validated['username']))
+            ->where('telegram_id', $telegramId)
             ->delete();
 
         DB::table('registration_otp_requests')->insert([
@@ -86,7 +88,8 @@ class RegisterController extends AbstractLoginController
             'name_first' => trim((string) $validated['name_first']),
             'name_last' => $nameLast,
             'telegram_id' => $telegramId,
-            'password_encrypted' => Crypt::encryptString((string) $validated['password']),
+            // One-way hash in the legacy column name; see SECURITY_REVIEW.md SEC-018.
+            'password_encrypted' => Hash::make((string) $validated['password']),
             'otp_hash' => Hash::make($otp),
             'attempts' => 0,
             'otp_expires_at' => $now->copy()->addMinutes(10),
@@ -166,10 +169,13 @@ class RegisterController extends AbstractLoginController
             $user->email = (string) $row->email;
             $user->username = (string) $row->username;
             $user->name_first = (string) $row->name_first;
-            $user->name_last = 'madeinweb';
-            $user->password = Hash::make(Crypt::decryptString((string) $row->password_encrypted));
+            $user->name_last = (string) ($row->name_last ?? '');
+            $user->password = $this->resolvePasswordHash((string) $row->password_encrypted);
             $user->language = 'en';
             $user->root_admin = false;
+            if (Schema::hasColumn('users', 'role')) {
+                $user->role = User::ROLE_FREESIR;
+            }
             $user->use_totp = false;
             if (Schema::hasColumn('users', 'telegram_id')) {
                 $user->telegram_id = (string) $row->telegram_id;
@@ -182,6 +188,25 @@ class RegisterController extends AbstractLoginController
         });
 
         return $this->sendLoginResponse($user, $request);
+    }
+
+    /**
+     * New registrations store a one-way password hash. Rows created before the
+     * switch may still contain an encrypted password, so upgrade those on use
+     * instead of writing the plaintext back to the users table.
+     */
+    private function resolvePasswordHash(string $stored): string
+    {
+        $info = password_get_info($stored);
+        if (($info['algoName'] ?? 'unknown') !== 'unknown') {
+            return $stored;
+        }
+
+        try {
+            return Hash::make(Crypt::decryptString($stored));
+        } catch (\Throwable) {
+            throw new \RuntimeException('Registration password state is invalid; restart registration.');
+        }
     }
 
     private function getTelegramToken(): ?string
@@ -219,7 +244,11 @@ class RegisterController extends AbstractLoginController
         }
 
         foreach ($tokens as $token) {
-            $profile = $this->getTelegramBotProfile($token);
+            $profile = Cache::remember(
+                'pteroprotect:telegram:bot:' . hash('sha256', $token),
+                now()->addMinutes(10),
+                fn () => $this->getTelegramBotProfile($token)
+            );
             if ((bool) ($profile['ok'] ?? false)) {
                 $username = trim((string) ($profile['username'] ?? ''));
 
@@ -324,8 +353,6 @@ class RegisterController extends AbstractLoginController
         return [
             base_path('config.json'),
             '/pteroprotect/config.json',
-            '/root/Danex/config.json',
-            '/root/porn/config.json',
         ];
     }
 

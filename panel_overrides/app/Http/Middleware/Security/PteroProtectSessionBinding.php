@@ -163,13 +163,6 @@ class PteroProtectSessionBinding
             return true;
         }
 
-        if (
-            $request->isMethod('GET') &&
-            preg_match('#^api/client/servers/[^/]+/(resources|activity)(?:/|$)#i', $path) === 1
-        ) {
-            return true;
-        }
-
         return false;
     }
 
@@ -291,7 +284,7 @@ class PteroProtectSessionBinding
 
     private function isChallengeEnabled(): bool
     {
-        $paths = ['/pteroprotect/config.json', '/root/Danex/config.json'];
+        $paths = ['/pteroprotect/config.json', base_path('config.json')];
         foreach ($paths as $path) {
             if (!is_file($path)) {
                 continue;

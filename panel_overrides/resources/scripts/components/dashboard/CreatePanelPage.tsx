@@ -8,14 +8,14 @@ import { useStoreActions, useStoreState } from 'easy-peasy';
 import { ApplicationStore } from '@/state';
 
 const panelStyle: React.CSSProperties = {
-    background: '#0b0b10',
-    borderColor: 'rgba(139, 92, 246, 0.24)',
+    background: '#12110f',
+    borderColor: 'rgba(242, 238, 230, 0.24)',
     boxShadow: '0 18px 48px rgba(0, 0, 0, 0.5)',
 };
 
 const insetPanelStyle: React.CSSProperties = {
-    background: '#111117',
-    borderColor: 'rgba(139, 92, 246, 0.18)',
+    background: '#181613',
+    borderColor: 'rgba(242, 238, 230, 0.18)',
 };
 
 export default () => {
@@ -34,7 +34,7 @@ export default () => {
     const [eggId, setEggId] = useState<number | null>(null);
     const [ram, setRam] = useState<number>(1024);
 
-    const allowed = useMemo(() => String(user?.lastName || '').toLowerCase() === 'madeinweb', [user?.lastName]);
+    const allowed = useMemo(() => user?.canCreatePanel === true, [user?.canCreatePanel]);
 
     useEffect(() => {
         let cancelled = false;

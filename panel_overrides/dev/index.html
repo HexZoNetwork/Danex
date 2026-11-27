@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark light">
+    <title>DANEX — Control Surface</title>
+    <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+    <div class="grain" aria-hidden="true"></div>
+    <div class="scrim" id="scrim" aria-hidden="true"></div>
+
+    <div class="shell">
+        <aside class="rail" id="rail">
+            <a class="brand" href="#" aria-label="DANEX home">
+                <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="brand-type"><strong>DANEX</strong><small>Fleet control</small></span>
+            </a>
+            <button class="rail-close" id="railClose" type="button" aria-label="Close navigation">
+                <span></span><span></span>
+            </button>
+
+            <div class="rail-block">
+                <p class="rail-label">Workspace</p>
+                <nav class="nav" aria-label="Workspace">
+                    <a class="nav-item is-active" href="#"><span class="nav-num">01</span><span>Overview</span></a>
+                    <a class="nav-item" href="#"><span class="nav-num">02</span><span>Servers</span><span class="nav-count">3</span></a>
+                    <a class="nav-item" href="#"><span class="nav-num">03</span><span>Console</span></a>
+                    <a class="nav-item" href="#"><span class="nav-num">04</span><span>Files</span></a>
+                    <a class="nav-item" href="#"><span class="nav-num">05</span><span>Activity</span></a>
+                </nav>
+            </div>
+
+            <div class="rail-block">
+                <p class="rail-label">System</p>
+                <nav class="nav" aria-label="System">
+                    <a class="nav-item" href="#"><span class="nav-num">06</span><span>Nodes</span></a>
+                    <a class="nav-item" href="#"><span class="nav-num">07</span><span>Access</span></a>
+                    <a class="nav-item" href="#"><span class="nav-num">08</span><span>Preferences</span></a>
+                </nav>
+            </div>
+
+            <div class="rail-foot">
+                <div class="node-state">
+                    <span class="pulse" aria-hidden="true"></span>
+                    <div><strong>All systems nominal</strong><small>sgp-04 · 12 ms</small></div>
+                </div>
+                <button class="theme" id="themeToggle" type="button">
+                    <span>Appearance</span>
+                    <span class="theme-chip" id="themeLabel">Dark</span>
+                </button>
+            </div>
+        </aside>
+
+        <div class="stage">
+            <header class="topbar">
+                <button class="menu" id="menuToggle" type="button" aria-label="Open navigation" aria-controls="rail" aria-expanded="false">
+                    <span></span><span></span><span></span>
+                </button>
+                <div class="crumbs"><span>Workspace</span><i>/</i><strong>Overview</strong></div>
+                <div class="top-actions">
+                    <button class="command" id="commandOpen" type="button">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path></svg>
+                        <span>Search servers</span>
+                        <kbd>⌘ K</kbd>
+                    </button>
+                    <span class="clock" id="clock">--:--</span>
+                    <button class="avatar" type="button" aria-label="Account">HZ</button>
+                </div>
+            </header>
+
+            <main class="content">
+                <section class="masthead" style="--i:0">
+                    <div class="mast-copy">
+                        <p class="eyebrow"><span class="rule"></span>Node SGP-04 / Production</p>
+                        <h1>All clear.<br><em>Three servers online.</em></h1>
+                        <p class="lede">No incidents in the last twenty-four hours. The next maintenance window opens in two days.</p>
+                    </div>
+                    <div class="mast-meta">
+                        <div><span>Region</span><strong>Singapore</strong></div>
+                        <div><span>Build</span><strong>v1.15.2</strong></div>
+                        <div><span>Latency</span><strong>12 ms</strong></div>
+                    </div>
+                </section>
+
+                <div class="grid">
+                    <section class="panel health" style="--i:1">
+                        <header class="panel-head">
+                            <div><p class="kicker">Fleet health</p><h2><span class="count" data-count="99.982" data-decimals="3">99.982</span><span class="unit">%</span></h2></div>
+                            <span class="tag">Last 24 hours</span>
+                        </header>
+                        <div class="spark">
+                            <svg viewBox="-6 0 652 170" preserveAspectRatio="none" role="img" aria-label="Uptime trend, stable at 99.98 percent">
+                                <defs>
+                                    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0" stop-color="currentColor" stop-opacity=".14"></stop>
+                                        <stop offset="1" stop-color="currentColor" stop-opacity="0"></stop>
+                                    </linearGradient>
+                                </defs>
+                                <path class="spark-area" d="M0 88 L0 88 L40 86 L80 90 L120 78 L160 82 L200 66 L240 72 L280 60 L320 64 L360 50 L400 56 L440 44 L480 48 L520 36 L560 40 L600 30 L640 34 L640 150 L0 150 Z" fill="url(#fade)"></path>
+                                <path class="spark-line" pathLength="1" d="M0 88 L40 86 L80 90 L120 78 L160 82 L200 66 L240 72 L280 60 L320 64 L360 50 L400 56 L440 44 L480 48 L520 36 L560 40 L600 30 L640 34"></path>
+                                <circle class="spark-halo" cx="640" cy="34" r="8"></circle>
+                                <circle class="spark-end" cx="640" cy="34" r="2.6"></circle>
+                                <g class="spark-grid">
+                                    <line x1="0" y1="50" x2="640" y2="50"></line>
+                                    <line x1="0" y1="100" x2="640" y2="100"></line>
+                                </g>
+                                <line class="spark-rule" x1="0" y1="150" x2="640" y2="150"></line>
+                            </svg>
+                            <div class="spark-scale"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>Now</span></div>
+                        </div>
+                        <footer class="panel-foot">
+                            <span><i class="dot"></i>3 / 3 online</span>
+                            <span>0 incidents</span>
+                            <span>+0.02% vs yesterday</span>
+                        </footer>
+                    </section>
+
+                    <section class="panel quota" style="--i:2">
+                        <header class="panel-head"><p class="kicker">Allocation</p><span class="tag">Live</span></header>
+                        <div class="meters">
+                            <div class="meter">
+                                <div class="meter-top"><span>CPU</span><strong><span class="count" data-count="34">34</span><span class="unit">%</span></strong></div>
+                                <div class="track"><i style="--v:.34"></i></div>
+                                <small>4.1 / 12 vCPU</small>
+                            </div>
+                            <div class="meter">
+                                <div class="meter-top"><span>Memory</span><strong><span class="count" data-count="62">62</span><span class="unit">%</span></strong></div>
+                                <div class="track"><i style="--v:.62"></i></div>
+                                <small>19.8 / 32 GB</small>
+                            </div>
+                            <div class="meter">
+                                <div class="meter-top"><span>Storage</span><strong><span class="count" data-count="41">41</span><span class="unit">%</span></strong></div>
+                                <div class="track"><i style="--v:.41"></i></div>
+                                <small>164 / 400 GB</small>
+                            </div>
+                        </div>
+                        <div class="quota-foot"><span>Reserved</span><strong>12 vCPU · 32 GB</strong></div>
+                    </section>
+
+                    <section class="panel servers" style="--i:3">
+                        <header class="panel-head">
+                            <div><p class="kicker">Servers</p><h2>Three machines</h2></div>
+                            <button class="ghost" type="button">Manage <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
+                        </header>
+                        <div class="server-list">
+                            <a class="server" href="#">
+                                <span class="server-id">01</span>
+                                <div class="server-main"><div class="server-name"><span class="dot online"></span>Atlas</div><p>Vanilla · 1.21.4 · sgp-04</p></div>
+                                <div class="server-stat"><span>CPU</span><strong><span class="count" data-count="28">28</span>%</strong></div>
+                                <div class="server-stat"><span>Memory</span><strong>3.2 GB</strong></div>
+                                <div class="server-bar"><i style="--v:.28"></i></div>
+                                <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+                            </a>
+                            <a class="server" href="#">
+                                <span class="server-id">02</span>
+                                <div class="server-main"><div class="server-name"><span class="dot online"></span>Foundry</div><p>Paper · 1.21.4 · sgp-04</p></div>
+                                <div class="server-stat"><span>CPU</span><strong><span class="count" data-count="61">61</span>%</strong></div>
+                                <div class="server-stat"><span>Memory</span><strong>8.4 GB</strong></div>
+                                <div class="server-bar"><i style="--v:.61"></i></div>
+                                <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+                            </a>
+                            <a class="server" href="#">
+                                <span class="server-id">03</span>
+                                <div class="server-main"><div class="server-name"><span class="dot idle"></span>Relay</div><p>Velocity · 3.3.0 · sgp-04</p></div>
+                                <div class="server-stat"><span>CPU</span><strong><span class="count" data-count="7">07</span>%</strong></div>
+                                <div class="server-stat"><span>Memory</span><strong>1.1 GB</strong></div>
+                                <div class="server-bar"><i style="--v:.07"></i></div>
+                                <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+                            </a>
+                        </div>
+                    </section>
+
+                    <aside class="panel activity" style="--i:4">
+                        <header class="panel-head"><p class="kicker">Activity</p><span class="tag">Today</span></header>
+                        <ol class="timeline">
+                            <li><time>19:38</time><div><strong>Backup completed</strong><p>Atlas · 2.4 GB · 42s</p></div></li>
+                            <li><time>18:12</time><div><strong>Configuration saved</strong><p>Foundry · server.properties</p></div></li>
+                            <li><time>16:04</time><div><strong>Certificate renewed</strong><p>sgp-04 · expires in 90 days</p></div></li>
+                            <li><time>09:21</time><div><strong>Console session opened</strong><p>Relay · HexZo</p></div></li>
+                        </ol>
+                        <button class="ghost wide" type="button">Open audit log <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
+                    </aside>
+                </div>
+
+                <footer class="foot"><span>DANEX X EL7</span><span>Control surface preview</span><span>No installation required</span></footer>
+            </main>
+        </div>
+    </div>
+
+    <div class="palette" id="palette" hidden>
+        <div class="palette-backdrop" data-close></div>
+        <div class="palette-panel" role="dialog" aria-modal="true" aria-label="Command palette">
+            <div class="palette-input">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path></svg>
+                <input id="commandInput" type="text" placeholder="Search servers or commands" autocomplete="off" spellcheck="false">
+                <kbd>ESC</kbd>
+            </div>
+            <div class="palette-list" id="commandList">
+                <button type="button" data-command="Open Atlas"><span>Open Atlas</span><small>Server · 01</small></button>
+                <button type="button" data-command="Open Foundry"><span>Open Foundry</span><small>Server · 02</small></button>
+                <button type="button" data-command="Open Relay"><span>Open Relay</span><small>Server · 03</small></button>
+                <button type="button" data-command="Open console"><span>Open console</span><small>Workspace</small></button>
+                <button type="button" data-command="View audit log"><span>View audit log</span><small>System</small></button>
+                <button type="button" data-command="Toggle appearance"><span>Toggle appearance</span><small>Preference</small></button>
+            </div>
+            <p class="palette-empty" id="commandEmpty" hidden>No servers or commands match that search.</p>
+            <div class="palette-foot"><span>↑ ↓ to move</span><span>↵ to open</span><span>Monochrome preview</span></div>
+        </div>
+    </div>
+
+    <script src="./app.js"></script>
+</body>
+</html>

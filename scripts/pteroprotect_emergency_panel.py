@@ -32,7 +32,7 @@ def safe_compare(left, right):
         return False
 
 
-GUARD_HOME = os.environ.get("DANN_GUARD_HOME", "/pteroprotect")
+GUARD_HOME = os.environ.get("HEXGR_HOME", "/pteroprotect")
 CONFIG_PATH = Path(GUARD_HOME) / "config.json"
 AUDIT_LOG = Path("/var/log/pteroprotect/emergency_audit.jsonl")
 BLACKLIST_FILE = Path("/dev/shm/pteroprotect/emergency_blacklist.json")
@@ -287,6 +287,17 @@ def action_allowed(ip):
         return rec["count"] <= ACTION_MAX
 
 
+def origin_matches_host(origin: str, host: str) -> bool:
+    try:
+        parsed = urlparse(str(origin or "").strip())
+        host_value = str(host or "").strip().lower()
+        if not host_value or parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            return False
+        return parsed.netloc.lower() == host_value
+    except Exception:
+        return False
+
+
 def valid_ws_key(key):
     try:
         return len(base64.b64decode(key, validate=True)) == 16
@@ -383,7 +394,7 @@ async function dockerQuick(action){docka.value=action;dockt.value='';await docke
 async function recover(target){if(!confirm('Run recovery: '+target+' ?'))return;try{let d=await req('/api/recover',{method:'POST',body:JSON.stringify({target})});document.getElementById('svcout').textContent=JSON.stringify(d,null,2);loadAll()}catch(e){document.getElementById('svcout').textContent=JSON.stringify(e,null,2)}}
 async function reboot(){if(prompt('Type REBOOT to reboot VPS')!=='REBOOT')return;try{alert(JSON.stringify(await req('/api/reboot',{method:'POST',body:JSON.stringify({confirm:'REBOOT'})})))}catch(e){alert(JSON.stringify(e))}}
 async function loadScript(src){return new Promise((res,rej)=>{let s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
-async function startTerminal(){if(prompt('Start full emergency root terminal. Type ROOT to continue.')!=='ROOT')return;if(!window.Terminal){document.getElementById('stat').textContent='Terminal assets missing. Install local xterm assets under /assets/vendor/xterm/ before using the emergency root terminal.';return;}let ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);padding:16px;display:flex;flex-direction:column;gap:8px';ov.innerHTML='<div class=row><strong>Emergency Root Terminal</strong><button id=termClose class=alt>Close</button><span id=termStatus class=muted>connecting</span></div><div id=term style="flex:1;border:1px solid rgba(239,68,68,.45);background:#07070b;border-radius:8px;padding:6px"></div>';document.body.appendChild(ov);let term=new window.Terminal({cursorBlink:true,convertEol:true,fontSize:13,theme:{background:'#07070b',foreground:'#f7f7fb'}});term.open(document.getElementById('term'));term.focus();let proto=location.protocol==='https:'?'wss://':'ws://';let ws=new WebSocket(proto+location.host+'/api/terminal/ws');ws.binaryType='arraybuffer';document.getElementById('termClose').onclick=()=>{try{ws.close()}catch(e){}ov.remove()};ws.onopen=()=>{document.getElementById('termStatus').textContent='connected';term.write('\r\n[PteroProtect Emergency] root terminal connected\r\n');ws.send(JSON.stringify({type:'resize',cols:term.cols||120,rows:term.rows||32}))};ws.onmessage=e=>{if(e.data instanceof ArrayBuffer)term.write(new Uint8Array(e.data));else term.write(String(e.data))};ws.onclose=()=>{document.getElementById('termStatus').textContent='disconnected';term.write('\r\n[disconnected]\r\n')};ws.onerror=()=>{document.getElementById('termStatus').textContent='websocket error'};term.onData(d=>{if(ws.readyState===WebSocket.OPEN)ws.send(d)});window.addEventListener('resize',()=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'resize',cols:term.cols||120,rows:term.rows||32}))},{passive:true})}
+async function startTerminal(){if(prompt('Start full emergency root terminal. Type ROOT to continue.')!=='ROOT')return;if(!window.Terminal){document.getElementById('stat').textContent='Terminal assets missing. Install local xterm assets under /assets/vendor/xterm/ before using the emergency root terminal.';return;}let ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);padding:16px;display:flex;flex-direction:column;gap:8px';ov.innerHTML='<div class=row><strong>Emergency Root Terminal</strong><button id=termClose class=alt>Close</button><span id=termStatus class=muted>connecting</span></div><div id=term style="flex:1;border:1px solid rgba(239,68,68,.45);background:#07070b;border-radius:8px;padding:6px"></div>';document.body.appendChild(ov);let term=new window.Terminal({cursorBlink:true,convertEol:true,fontSize:13,theme:{background:'#07070b',foreground:'#f7f7fb'}});term.open(document.getElementById('term'));term.focus();let proto=location.protocol==='https:'?'wss://':'ws://';let ws=new WebSocket(proto+location.host+'/api/terminal/ws?csrf='+encodeURIComponent(CSRF)+'&confirm=ROOT');ws.binaryType='arraybuffer';document.getElementById('termClose').onclick=()=>{try{ws.close()}catch(e){}ov.remove()};ws.onopen=()=>{document.getElementById('termStatus').textContent='connected';term.write('\r\n[PteroProtect Emergency] root terminal connected\r\n');ws.send(JSON.stringify({type:'resize',cols:term.cols||120,rows:term.rows||32}))};ws.onmessage=e=>{if(e.data instanceof ArrayBuffer)term.write(new Uint8Array(e.data));else term.write(String(e.data))};ws.onclose=()=>{document.getElementById('termStatus').textContent='disconnected';term.write('\r\n[disconnected]\r\n')};ws.onerror=()=>{document.getElementById('termStatus').textContent='websocket error'};term.onData(d=>{if(ws.readyState===WebSocket.OPEN)ws.send(d)});window.addEventListener('resize',()=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'resize',cols:term.cols||120,rows:term.rows||32}))},{passive:true})}
 function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
 </script></body></html>""".replace("__SERVICES__", json.dumps(SERVICES)).replace("<select id=svc></select>", "<select id=svc>__SERVICE_OPTIONS__</select>").replace("<tbody id=services></tbody>", "<tbody id=services>__SERVICE_ROWS__</tbody>").replace("<pre id=audit></pre>", "<pre id=audit>__AUDIT__</pre>")
 
@@ -480,8 +491,45 @@ class Handler(BaseHTTPRequestHandler):
         morsel = c.get("pp_emergency")
         return parse_session(morsel.value if morsel else "", self.server.admin_token)
 
+    def _origin_ok(self):
+        return origin_matches_host(self.headers.get("Origin", ""), self.headers.get("Host", ""))
+
+    def _require_terminal(self):
+        ip = client_ip(self)
+        session = self._cookie_session()
+        if session:
+            if not self._origin_ok():
+                self._silent_drop()
+                return None
+            query = parse_qs(urlparse(self.path).query, keep_blank_values=True)
+            csrf = str((query.get("csrf") or [""])[0])
+            if not safe_compare(csrf, session["csrf"]):
+                self._silent_drop()
+                return None
+            if str((query.get("confirm") or [""])[0]) != "ROOT":
+                self._json({"error": "confirm_required"}, 422)
+                return None
+            if not action_allowed(ip):
+                self._json({"error": "rate_limited"}, 429)
+                return None
+            return {"session": session}
+
+        token = self.headers.get("X-Admin-Token", "")
+        admin_token = getattr(self.server, "admin_token", "")
+        if not admin_token or token == "" or not safe_compare(token, admin_token):
+            if is_banned(ip):
+                self._silent_drop()
+                return None
+            fail_auth(ip, token)
+            self._silent_drop()
+            return None
+        if not action_allowed(ip):
+            self._json({"error": "rate_limited"}, 429)
+            return None
+        return {"token": True}
+
     def _terminal_ws(self):
-        if not self._require():
+        if not self._require_terminal():
             return
         if self.headers.get("Upgrade", "").lower() != "websocket" or "upgrade" not in self.headers.get("Connection", "").lower():
             self._json({"error": "websocket_upgrade_required"}, 426)
@@ -569,7 +617,8 @@ class Handler(BaseHTTPRequestHandler):
             return {"session": session}
 
         token = self.headers.get("X-Admin-Token", "")
-        if not self.server.admin_token or token == "" or not safe_compare(token, self.server.admin_token):
+        admin_token = getattr(self.server, "admin_token", "")
+        if not admin_token or token == "" or not safe_compare(token, admin_token):
             if is_banned(ip):
                 self._silent_drop()
                 return None

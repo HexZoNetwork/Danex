@@ -14,16 +14,16 @@ type Props = Readonly<
 
 const ContentBox = ({ title, borderColor, showFlashes, showLoadingOverlay, children, ...props }: Props) => (
     <div {...props}>
-        {title && <h2 css={tw`text-neutral-100 mb-4 px-4 text-2xl font-semibold`}>{title}</h2>}
+        {title && <h2 css={tw`mb-4 px-1 text-lg font-semibold tracking-tight leading-snug`} style={{ color: 'var(--el7-text)' }}>{title}</h2>}
         {showFlashes && (
             <FlashMessageRender byKey={typeof showFlashes === 'string' ? showFlashes : undefined} css={tw`mb-4`} />
         )}
         <div
             css={[tw`p-4 rounded-lg shadow-lg relative border`, !!borderColor && tw`border-t-4`]}
             style={{
-                background: '#0b0b10',
-                borderColor: borderColor || 'rgba(139, 92, 246, 0.24)',
-                boxShadow: '0 18px 48px rgba(0, 0, 0, 0.5)',
+                background: 'var(--el7-surface)',
+                borderColor: borderColor || 'var(--el7-border-soft)',
+                boxShadow: 'var(--el7-shadow)',
             }}
         >
             <SpinnerOverlay visible={showLoadingOverlay || false} />

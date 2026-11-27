@@ -297,7 +297,7 @@ int get_host_cpu_cores() {
 }
 
 std::string get_guard_home_for_monitor() {
-    const char* env_home = std::getenv("DANN_GUARD_HOME");
+    const char* env_home = std::getenv("HEXGR_HOME");
     if (env_home && *env_home) return env_home;
     return "/pteroprotect";
 }
@@ -733,7 +733,7 @@ long long get_container_uptime_seconds(const std::string& identifier, const std:
 }
 
 bool env_offline_enabled() {
-    const char* v = std::getenv("DANN_GUARD_OFFLINE");
+    const char* v = std::getenv("HEXGR_OFFLINE");
     if (!v) return false;
     std::string s = v;
     std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return (char)std::tolower(c); });
@@ -1850,7 +1850,7 @@ std::string build_alert(const std::string& abuse_type,
 
     std::ostringstream msg;
     msg << std::fixed << std::setprecision(1);
-    msg << "<b>🛡️ DANN GUARD PROTECTION</b>\n"
+    msg << "<b>🛡️ HEXGR PROTECTION</b>\n"
         << "<b>🚨 " << abuse_type << "</b>\n"
         << "<code>⏱️ " << waktu << "</code>\n"
         << "━━━━━━━━━━━━━━━━━━━\n\n"

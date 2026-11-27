@@ -25,7 +25,7 @@ const SettingsHubPage = lazy(() => import('@/components/dashboard/SettingsHubPag
 export default () => {
     const location = useLocation();
     const user = useStoreState((state: ApplicationStore) => state.user.data);
-    const canCreatePanel = String(user?.lastName || '').toLowerCase() === 'madeinweb';
+    const canCreatePanel = user?.canCreatePanel === true;
     const notificationSinceRef = useRef(0);
     const notificationBootedRef = useRef(false);
     const shownRef = useRef<Set<number>>(new Set());
@@ -108,7 +108,9 @@ export default () => {
             {!isAccount && (
                 <SubNavigation>
                     <div>
-                        <NavLink to={'/dashboard'} exact>Danex Security</NavLink>
+                        <NavLink to={'/dashboard'} isActive={() => ['/', '/dashboard'].includes(location.pathname)}>
+                            Danex Security
+                        </NavLink>
                         <NavLink to={'/servers'} exact>Servers</NavLink>
                         <NavLink to={'/chat'} exact>Chat</NavLink>
                         <NavLink to={'/danexcoin'} exact>DanexCoin</NavLink>

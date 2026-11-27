@@ -17,16 +17,16 @@
 @include('admin.protect.partials.styles')
 <style>
     .pp-theme .pp-rum-card {
-        background: linear-gradient(135deg, #0b0b10 0%, #111117 100%);
-        border: 1px solid rgba(139, 92, 246, 0.24);
+        background: #12110f;
+        border: 1px solid rgba(242, 238, 230, 0.24);
         border-radius: 10px;
-        color: #f7f7fb;
+        color: #f2eee6;
         padding: 14px;
         min-height: 112px;
         margin-bottom: 14px;
     }
     .pp-theme .pp-rum-label {
-        color: #a6a6b8;
+        color: #b0aaa0;
         font-size: 12px;
         text-transform: uppercase;
         letter-spacing: .6px;
@@ -44,11 +44,11 @@
         padding: 2px 8px;
         margin-right: 5px;
         margin-bottom: 5px;
-        color: #fff;
+        color: #f2eee6;
     }
-    .pp-theme .pp-pill.good { background: rgba(16, 185, 129, 0.2); }
-    .pp-theme .pp-pill.ni { background: rgba(245, 158, 11, 0.2); }
-    .pp-theme .pp-pill.poor { background: rgba(239, 68, 68, 0.2); }
+    .pp-theme .pp-pill.good { background: rgba(232, 226, 214, 0.2); }
+    .pp-theme .pp-pill.ni { background: rgba(176, 170, 160, 0.2); }
+    .pp-theme .pp-pill.poor { background: rgba(216, 195, 184, 0.2); }
 </style>
 <div class="pp-theme">
 @include('admin.protect.partials.tabs', ['active' => 'rum'])

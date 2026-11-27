@@ -5,6 +5,7 @@ import ipaddress
 import json
 import pathlib
 import sys
+import time
 import urllib.parse
 import urllib.request
 
@@ -168,15 +169,33 @@ def cidrs_from_cache(cache_file: str) -> list[str]:
     return normalize_cidrs(raw)
 
 
-def render(path: pathlib.Path, enabled: bool, v4_raw: str, v6_raw: str, cache_file: str) -> None:
+def render(path: pathlib.Path, enabled: bool, v4_raw: str, v6_raw: str, cache_file: str, cache_max_age_sec: int = 604800, fetch_remote: bool = True) -> dict[str, object]:
     cidrs = normalize_cidrs(parse_csv(v4_raw), 4)
     cidrs.extend(normalize_cidrs(parse_csv(v6_raw), 6))
     cidrs.extend(cidrs_from_cache(cache_file))
     cidrs = normalize_cidrs(cidrs)
     cdn_cidrs = normalize_cidrs(DEFAULT_CDN_BYPASS_CIDRS)
-    cdn_cidrs.extend(fetch_cdn_url_cidrs())
-    cdn_cidrs.extend(fetch_cdn_asn_cidrs())
+    if fetch_remote:
+        cdn_cidrs.extend(fetch_cdn_url_cidrs())
+        cdn_cidrs.extend(fetch_cdn_asn_cidrs())
     cdn_cidrs = normalize_cidrs(cdn_cidrs)
+
+    cache_path = pathlib.Path(str(cache_file or "").strip())
+    cache_present = cache_path.is_file()
+    cache_age_sec = None
+    if cache_present:
+        try:
+            cache_age_sec = max(0, int(time.time() - cache_path.stat().st_mtime))
+        except OSError:
+            cache_present = False
+    cache_stale = bool(
+        enabled
+        and cache_present
+        and cache_age_sec is not None
+        and cache_max_age_sec > 0
+        and cache_age_sec > cache_max_age_sec
+    )
+    degraded = bool(enabled and not cidrs)
 
     lines = [
         "# managed by pteroprotect setup.sh",
@@ -234,18 +253,44 @@ def render(path: pathlib.Path, enabled: bool, v4_raw: str, v6_raw: str, cache_fi
         "}",
     ]
 
+    if degraded:
+        lines.append("")
+        lines.append("# DEGRADED: provider_token_gate_enabled=true but no provider CIDRs were rendered.")
+        lines.append("# The gate is pass-through until network.provider_token_ipv4_cidrs/ipv6_cidrs or the cache is populated.")
+    if cache_stale:
+        lines.append("")
+        lines.append("# STALE: provider range cache is older than provider_token_cache_max_age_sec; refresh bootstrap_provider_cache.py.")
     if not enabled:
         lines.append("")
         lines.append("# disabled (set network.provider_token_gate_enabled=true and add CIDRs)")
 
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
+    status = {
+        "enabled": enabled,
+        "cidr_count": len(cidrs),
+        "degraded": degraded,
+        "cache_present": cache_present,
+        "cache_age_sec": cache_age_sec,
+        "cache_stale": cache_stale,
+        "cache_max_age_sec": cache_max_age_sec,
+    }
+    status_path = path.with_name(path.name.replace(".conf", "") + ".status.json")
+    status_path.write_text(json.dumps(status, sort_keys=True) + "\n", encoding="utf-8")
+    return status
+
 
 def main() -> int:
-    if len(sys.argv) != 6:
-        print("usage: render_provider_gate.py OUT ENABLED IPV4_CIDRS IPV6_CIDRS CACHE_FILE", file=sys.stderr)
+    if len(sys.argv) not in (6, 7):
+        print("usage: render_provider_gate.py OUT ENABLED IPV4_CIDRS IPV6_CIDRS CACHE_FILE [CACHE_MAX_AGE_SEC]", file=sys.stderr)
         return 2
-    render(pathlib.Path(sys.argv[1]), as_bool(sys.argv[2]), sys.argv[3], sys.argv[4], sys.argv[5])
+    max_age = 604800
+    if len(sys.argv) == 7:
+        try:
+            max_age = max(0, int(sys.argv[6]))
+        except ValueError:
+            max_age = 604800
+    render(pathlib.Path(sys.argv[1]), as_bool(sys.argv[2]), sys.argv[3], sys.argv[4], sys.argv[5], max_age)
     return 0
 
 

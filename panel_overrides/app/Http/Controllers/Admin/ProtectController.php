@@ -1566,7 +1566,6 @@ class ProtectController extends Controller
 
         $jsonTargets = [
             (string) env('PTEROPROTECT_CONFIG_PATH', self::DEFAULT_CONFIG_PATH) => 'active-config',
-            '/root/porn/config.json' => 'project-config',
             '/pteroprotect/config.json' => 'runtime-config',
         ];
 
@@ -2021,7 +2020,6 @@ class ProtectController extends Controller
         $paths = array_values(array_unique(array_filter([
             (string) env('PTEROPROTECT_CONFIG_PATH', self::DEFAULT_CONFIG_PATH),
             self::DEFAULT_CONFIG_PATH,
-            '/root/porn/config.json',
         ])));
 
         foreach ($paths as $configPath) {
@@ -2131,7 +2129,6 @@ class ProtectController extends Controller
         return array_values(array_unique(array_filter([
             (string) env('PTEROPROTECT_CONFIG_PATH', self::DEFAULT_CONFIG_PATH),
             self::DEFAULT_CONFIG_PATH,
-            '/root/porn/config.json',
         ])));
     }
 
@@ -2277,7 +2274,6 @@ class ProtectController extends Controller
         $paths = array_values(array_unique(array_filter([
             (string) env('PTEROPROTECT_CONFIG_PATH', self::DEFAULT_CONFIG_PATH),
             self::DEFAULT_CONFIG_PATH,
-            '/root/porn/config.json',
         ])));
 
         foreach ($paths as $configPath) {
@@ -2534,7 +2530,7 @@ class ProtectController extends Controller
         }
 
         return match ($service) {
-            'pteroprotect' => $this->isProcessRunning('/pteroprotect/dann_guard') ? 'active (manual)' : 'inactive (manual)',
+            'pteroprotect' => $this->isProcessRunning('/pteroprotect/hexgr') ? 'active (manual)' : 'inactive (manual)',
             'pteroprotect-hostguard' => $this->rootFileExists('/dev/shm/pteroprotect/mode.flag') ? 'active (oneshot)' : 'inactive (oneshot)',
             'pteroprotect-ddoslog' => $this->isProcessRunning('/pteroprotect/scripts/ddos_host_logger.sh') ? 'active (manual)' : 'inactive (manual)',
             'fail2ban' => (($this->run(['fail2ban-client', 'ping'], 5)['exit'] ?? 1) === 0) ? 'active (manual)' : 'inactive (manual)',
@@ -2579,14 +2575,14 @@ class ProtectController extends Controller
 
         if ($service === 'pteroprotect') {
             if ($action === 'stop') {
-                return ['pkill', '-f', '/pteroprotect/dann_guard'];
+                return ['pkill', '-f', '/pteroprotect/hexgr'];
             }
 
             return [
                 'bash',
                 '-lc',
-                "pkill -f '/pteroprotect/dann_guard' >/dev/null 2>&1 || true; " .
-                "nohup env DANN_GUARD_HOME=/pteroprotect /pteroprotect/dann_guard >> /pteroprotect/dann_guard.log 2>&1 &",
+                "pkill -f '/pteroprotect/hexgr' >/dev/null 2>&1 || true; " .
+                "nohup env HEXGR_HOME=/pteroprotect /pteroprotect/hexgr >> /pteroprotect/hexgr.log 2>&1 &",
             ];
         }
 
@@ -2607,7 +2603,7 @@ class ProtectController extends Controller
                 'bash',
                 '-lc',
                 "pkill -f '/pteroprotect/scripts/ddos_host_logger.sh' >/dev/null 2>&1 || true; " .
-                "nohup env DANN_GUARD_HOME=/pteroprotect /pteroprotect/scripts/ddos_host_logger.sh >> /dev/shm/pteroprotect/ddos_host.log 2>&1 &",
+                "nohup env HEXGR_HOME=/pteroprotect /pteroprotect/scripts/ddos_host_logger.sh >> /dev/shm/pteroprotect/ddos_host.log 2>&1 &",
             ];
         }
 
@@ -2657,7 +2653,6 @@ class ProtectController extends Controller
         $candidates = [
             '/usr/local/bin/pteroprotect-mode',
             '/pteroprotect/scripts/pteroprotect-mode.sh',
-            '/root/porn/scripts/pteroprotect-mode.sh',
         ];
 
         foreach ($candidates as $path) {

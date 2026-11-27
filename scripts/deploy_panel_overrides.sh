@@ -2,8 +2,8 @@
 set -euo pipefail
 
 # Script buat deploy hasil editan panel_overrides ke panel asli
-PANEL_DIR="/var/www/pterodactyl"
-PROJECT_DIR="/root/Danex"
+PANEL_DIR="${PANEL_DIR:-/var/www/pterodactyl}"
+PROJECT_DIR="${PROJECT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 OVERRIDES_DIR="${PROJECT_DIR}/panel_overrides"
 
 echo "[deploy-panel] Start deploying overrides to ${PANEL_DIR}..."

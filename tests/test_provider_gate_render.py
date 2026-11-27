@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import pathlib
 import tempfile
+import time
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -36,7 +38,7 @@ def main() -> int:
         cache = root / "provider_ranges.txt"
         cache.write_text("198.51.100.0/24\n# comment\n2001:db8:42::/48\ninvalid\n", encoding="utf-8")
         out = root / "provider_gate.conf"
-        renderer.render(out, True, "203.0.113.0/24,198.51.100.5", "2001:db8::/32", str(cache))
+        renderer.render(out, True, "203.0.113.0/24,198.51.100.5", "2001:db8::/32", str(cache), fetch_remote=False)
         text = out.read_text(encoding="utf-8")
 
         assert_contains(text, "203.0.113.0/24 1;", "inline IPv4 CIDR should be rendered")
@@ -51,6 +53,22 @@ def main() -> int:
         assert_contains(text, "173.245.48.0/20 1;", "Cloudflare bypass CIDRs should be built in")
         assert_not_contains(text, "$http_x_api_key", "provider token map should not trust X-API-Key")
         assert_not_contains(text, "$arg_token", "provider token map should not trust query token")
+        status_path = root / "provider_gate.status.json"
+        assert_contains(status_path.read_text(encoding="utf-8"), '"degraded": false', "populated gate should not be degraded")
+
+        empty_cache = root / "empty_ranges.txt"
+        empty_out = root / "empty.conf"
+        status = renderer.render(empty_out, True, "", "", str(empty_cache), fetch_remote=False)
+        assert status["degraded"] is True, "enabled gate without CIDRs must report degraded"
+        assert "DEGRADED" in empty_out.read_text(encoding="utf-8"), "degraded gate must be explicit in nginx config"
+
+        stale_cache = root / "stale_ranges.txt"
+        stale_cache.write_text("198.51.100.0/24\n", encoding="utf-8")
+        stale_time = time.time() - 120
+        os.utime(stale_cache, (stale_time, stale_time))
+        status = renderer.render(root / "stale.conf", True, "", "", str(stale_cache), 1, fetch_remote=False)
+        assert status["cache_stale"] is True, "old provider cache must report stale"
+        assert "STALE" in (root / "stale.conf").read_text(encoding="utf-8"), "stale cache must be explicit in nginx config"
 
     print("provider_gate_render tests ok")
     return 0

@@ -55,6 +55,9 @@ Route::prefix('/chat')->group(function () {
     Route::patch('/messages/{message}', [Client\PublicChatController::class, 'update'])->middleware('throttle:40,1');
     Route::delete('/messages/{message}', [Client\PublicChatController::class, 'destroy'])->middleware('throttle:40,1');
     Route::post('/read', [Client\PublicChatController::class, 'markRead']);
+    Route::get('/media/{media}', [Client\PublicChatController::class, 'media'])
+        ->where('media', '[A-Fa-f0-9]{64}|[0-9]+')
+        ->middleware('throttle:120,1');
     Route::post('/upload', [Client\PublicChatController::class, 'upload'])->middleware('throttle:6,1');
 });
 

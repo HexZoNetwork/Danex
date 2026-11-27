@@ -1,4 +1,4 @@
-# PteroProtect Review Checklist
+# Danex Review Checklist
 
 This checklist is a required quality gate for security-sensitive changes. Reviewers should ask for evidence, not intent. Evidence can be a file path, test path, command output, or a written reason when a check is not applicable.
 

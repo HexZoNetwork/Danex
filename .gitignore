@@ -4,7 +4,7 @@ net.tar
 backups/
 *.o
 .gitignore
-dann_guard
+hexgr
 challenge_guard
 installer/danex
 .codex

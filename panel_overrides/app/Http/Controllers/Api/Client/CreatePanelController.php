@@ -16,6 +16,7 @@ use Pterodactyl\Exceptions\Service\Deployment\NoViableAllocationException;
 use Pterodactyl\Exceptions\Service\Deployment\NoViableNodeException;
 use Pterodactyl\Services\Servers\ServerCreationService;
 use Pterodactyl\Services\Servers\SuspensionService;
+use Pterodactyl\Support\Security\CreatePanelEntitlement;
 use Throwable;
 
 class CreatePanelController extends ClientApiController
@@ -35,8 +36,8 @@ class CreatePanelController extends ClientApiController
         }
 
         $user = $request->user();
-        if (!$this->isMadeInWeb($user?->name_last)) {
-            return new JsonResponse(['error' => 'Fitur ini khusus akun madeinweb.'], 403);
+        if (!$this->isCreatePanelEntitled($user)) {
+            return new JsonResponse(['error' => 'Fitur ini hanya tersedia untuk akun yang diizinkan admin.'], 403);
         }
         $hasOwnedServer = Server::query()->where('owner_id', (int) $user->id)->exists();
         $isLocked = (bool) ($user?->madeinweb_panel_created_at !== null);
@@ -119,8 +120,8 @@ class CreatePanelController extends ClientApiController
                 return ['error' => 'User tidak ditemukan.', 'status' => 404];
             }
 
-            if (!$this->isMadeInWeb($user->name_last)) {
-                return ['error' => 'Fitur ini khusus akun madeinweb.', 'status' => 403];
+            if (!$this->isCreatePanelEntitled($user)) {
+                return ['error' => 'Fitur ini hanya tersedia untuk akun yang diizinkan admin.', 'status' => 403];
             }
 
             $hasOwnedServer = Server::query()->where('owner_id', (int) $user->id)->exists();
@@ -254,9 +255,9 @@ class CreatePanelController extends ClientApiController
         return $result;
     }
 
-    private function isMadeInWeb(?string $nameLast): bool
+    private function isCreatePanelEntitled(?User $user): bool
     {
-        return strtolower(trim((string) $nameLast)) === 'madeinweb';
+        return CreatePanelEntitlement::isEntitled($user);
     }
 
     private function resolveDockerImage(Egg $egg): string
@@ -341,7 +342,6 @@ class CreatePanelController extends ClientApiController
         $paths = array_values(array_unique(array_filter([
             (string) env('PTEROPROTECT_CONFIG_PATH', '/pteroprotect/config.json'),
             '/pteroprotect/config.json',
-            '/root/porn/config.json',
             base_path('config.json'),
         ])));
 

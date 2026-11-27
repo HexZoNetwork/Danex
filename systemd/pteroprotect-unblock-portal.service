@@ -18,7 +18,7 @@ ReadWritePaths=/pteroprotect /var/lib/pterodactyl /var/www/pterodactyl /dev/shm/
 Type=simple
 User=root
 Group=root
-Environment=DANN_GUARD_HOME=/pteroprotect
+Environment=HEXGR_HOME=/pteroprotect
 WorkingDirectory=/pteroprotect
 ExecStartPre=/usr/bin/env python3 /pteroprotect/scripts/security_startup_policy.py /pteroprotect/config.json --enforce
 ExecStart=/usr/bin/python3 /pteroprotect/scripts/unblock_portal.py

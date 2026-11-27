@@ -1,0 +1,20 @@
+diff --git a/router/websocket/websocket.go b/router/websocket/websocket.go
+index e053b19..4961cab 100644
+--- a/router/websocket/websocket.go
++++ b/router/websocket/websocket.go
+@@ -169,6 +169,15 @@ func (h *Handler) SendJson(v Message) error {
+ 		}
+ 	}
+ 
++	// Console output must not leak to users who cannot actually use the console.
++	// websocket.connect is granted to every user, including subusers denied
++	// control.console, so without this gate they receive the full console stream.
++	if v.Event == server.ConsoleOutputEvent {
++		if !j.HasPermission(PermissionSendCommand) {
++			return nil
++		}
++	}
++
+ 	// If the user does not have permission to see backup events, do not emit
+ 	// them over the socket.
+ 	if strings.HasPrefix(string(v.Event), server.BackupCompletedEvent) {

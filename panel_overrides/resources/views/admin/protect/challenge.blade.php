@@ -42,8 +42,8 @@
                                     </span>
                                     <span class="pp-toggle-copy">
                                         <span class="pp-toggle-title">Challenge Enabled</span>
-                                        <span class="pp-toggle-state pp-toggle-state-on">ON — bot challenge aktif</span>
-                                        <span class="pp-toggle-state pp-toggle-state-off">OFF — challenge tidak aktif</span>
+                                        <span class="pp-toggle-state pp-toggle-state-on">ON — bot challenge enabled</span>
+                                        <span class="pp-toggle-state pp-toggle-state-off">OFF — challenge disabled</span>
                                     </span>
                                 </label>
                             </div>
@@ -60,8 +60,8 @@
                                     </span>
                                     <span class="pp-toggle-copy">
                                         <span class="pp-toggle-title">Strict Mode</span>
-                                        <span class="pp-toggle-state pp-toggle-state-on">ON — validasi lebih agresif</span>
-                                        <span class="pp-toggle-state pp-toggle-state-off">OFF — mode normal</span>
+                                        <span class="pp-toggle-state pp-toggle-state-on">ON — stricter validation</span>
+                                        <span class="pp-toggle-state pp-toggle-state-off">OFF — normal mode</span>
                                     </span>
                                 </label>
                             </div>
@@ -103,8 +103,8 @@
                             </span>
                             <span class="pp-toggle-copy">
                                 <span class="pp-toggle-title">Custom Challenge Colors</span>
-                                <span class="pp-toggle-state pp-toggle-state-on">ON — pakai warna custom di bawah</span>
-                                <span class="pp-toggle-state pp-toggle-state-off">OFF — tetap graphite DANEX</span>
+                                <span class="pp-toggle-state pp-toggle-state-on">ON — use custom colors below</span>
+                                <span class="pp-toggle-state pp-toggle-state-off">OFF — keep DANEX graphite</span>
                             </span>
                         </label>
                     </div>
@@ -112,19 +112,19 @@
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label for="waf_challenge_theme_gradient_start">Surface Start</label>
-                                <input id="waf_challenge_theme_gradient_start" type="color" class="form-control" name="waf_challenge_theme_gradient_start" value="{{ (string) ($cs['theme_gradient_start'] ?? '#07070b') }}">
+                                <input id="waf_challenge_theme_gradient_start" type="color" class="form-control" name="waf_challenge_theme_gradient_start" value="{{ (string) ($cs['theme_gradient_start'] ?? '#08080a') }}">
                             </div>
                         </div>
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label for="waf_challenge_theme_gradient_end">Surface End</label>
-                                <input id="waf_challenge_theme_gradient_end" type="color" class="form-control" name="waf_challenge_theme_gradient_end" value="{{ (string) ($cs['theme_gradient_end'] ?? '#111117') }}">
+                                <input id="waf_challenge_theme_gradient_end" type="color" class="form-control" name="waf_challenge_theme_gradient_end" value="{{ (string) ($cs['theme_gradient_end'] ?? '#111113') }}">
                             </div>
                         </div>
                         <div class="col-md-4">
                             <div class="form-group">
                                 <label for="waf_challenge_theme_accent">Accent</label>
-                                <input id="waf_challenge_theme_accent" type="color" class="form-control" name="waf_challenge_theme_accent" value="{{ (string) ($cs['theme_accent'] ?? '#8b5cf6') }}">
+                                <input id="waf_challenge_theme_accent" type="color" class="form-control" name="waf_challenge_theme_accent" value="{{ (string) ($cs['theme_accent'] ?? '#e9e4d8') }}">
                             </div>
                         </div>
                     </div>
@@ -134,7 +134,7 @@
                     </a>
                 </form>
                 <p class="text-muted" style="margin-top: 10px;">
-                    Setiap type memakai profile challenge unik (66 varian berbeda) + tuning anti-bot.
+                    Each type uses a unique challenge profile (66 variants) with anti-bot tuning.
                 </p>
             </div>
         </div>
@@ -146,7 +146,7 @@
                 <h3 class="box-title">Quick Preview</h3>
             </div>
             <div class="box-body">
-                <p class="text-muted">Pilih type lalu buka preview di tab baru.</p>
+                <p class="text-muted">Select a type, then open the preview in a new tab.</p>
                 <div class="form-group">
                     <label for="preview_type">Preview Type</label>
                     <select id="preview_type" class="form-control">

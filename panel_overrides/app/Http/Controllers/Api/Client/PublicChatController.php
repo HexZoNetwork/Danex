@@ -20,6 +20,7 @@ class PublicChatController extends ClientApiController
     private const DEFAULT_LIMIT = 8;
     private const MAX_LIMIT = 100;
     private const MAX_MESSAGE_LENGTH = 2000;
+    private const PRIVATE_MEDIA_PREFIX = 'chat-private:';
     private const PRESENCE_ONLINE_WINDOW_SECONDS = 75;
     private const NOTIFICATION_MAX_LIMIT = 120;
     private const UPLOAD_MAX_KILOBYTES = 5120;
@@ -340,6 +341,7 @@ class PublicChatController extends ClientApiController
         $body = $this->sanitizeBody((string) ($validated['message'] ?? ''));
         $mediaUrl = $this->sanitizeMediaUrl((string) ($validated['media_url'] ?? ''));
         $mediaType = $this->inferMediaType($validated['media_type'] ?? null, $mediaUrl, (string) ($validated['media_mime'] ?? ''));
+        $privateMediaPath = '';
         if ($body === '' && $mediaUrl === '') {
             return new JsonResponse(['error' => 'Message or media is required.'], 422);
         }
@@ -348,6 +350,7 @@ class PublicChatController extends ClientApiController
             if ($upload === null) {
                 return new JsonResponse(['error' => 'Media upload is expired or does not belong to this conversation.'], 422);
             }
+            $privateMediaPath = (string) ($upload['path'] ?? '');
         }
 
         $replyToId = (int) ($validated['reply_to_id'] ?? 0) ?: null;
@@ -364,7 +367,7 @@ class PublicChatController extends ClientApiController
             'reply_to_id' => $replyToId,
             'mention_usernames' => $this->extractMentions($body),
             'body' => $body !== '' ? $body : null,
-            'media_url' => $mediaUrl !== '' ? $mediaUrl : null,
+            'media_url' => $privateMediaPath !== '' ? self::PRIVATE_MEDIA_PREFIX . $privateMediaPath : ($mediaUrl !== '' ? $mediaUrl : null),
             'media_type' => $mediaType,
             'media_name' => $this->sanitizeFilename((string) ($validated['media_name'] ?? '')),
             'media_mime' => $this->sanitizeMime((string) ($validated['media_mime'] ?? '')),
@@ -405,14 +408,19 @@ class PublicChatController extends ClientApiController
         }
         $options = array_values(array_map(fn ($v) => trim((string) $v), $validated['options']));
         $mediaUrl = $this->sanitizeMediaUrl((string) ($validated['media_url'] ?? ''));
-        if ($mediaUrl !== '' && $this->validatedPendingUpload((int) $user->id, (int) $conversation->id, (string) ($validated['upload_token'] ?? ''), $mediaUrl) === null) {
-            return new JsonResponse(['error' => 'Poll image upload is expired or does not belong to this conversation.'], 422);
+        $privateMediaPath = '';
+        if ($mediaUrl !== '') {
+            $upload = $this->validatedPendingUpload((int) $user->id, (int) $conversation->id, (string) ($validated['upload_token'] ?? ''), $mediaUrl);
+            if ($upload === null) {
+                return new JsonResponse(['error' => 'Poll image upload is expired or does not belong to this conversation.'], 422);
+            }
+            $privateMediaPath = (string) ($upload['path'] ?? '');
         }
 
         $message = PublicChatMessage::query()->create([
             'conversation_id' => (int) $conversation->id,
             'user_id' => (int) $user->id,
-            'media_url' => $mediaUrl !== '' ? $mediaUrl : null,
+            'media_url' => $privateMediaPath !== '' ? self::PRIVATE_MEDIA_PREFIX . $privateMediaPath : ($mediaUrl !== '' ? $mediaUrl : null),
             'media_type' => $mediaUrl !== '' ? 'image' : 'text',
             'media_name' => $this->sanitizeFilename((string) ($validated['media_name'] ?? '')),
             'media_mime' => $this->sanitizeMime((string) ($validated['media_mime'] ?? '')),
@@ -777,7 +785,12 @@ class PublicChatController extends ClientApiController
 
     private function canMutateMessage(User $user, PublicChatMessage $message): bool
     {
-        if ((bool) ($user->root_admin ?? false)) {
+        // SEC-029: moderation must follow the same rules as the other global-chat
+        // actions. Only the primary administrator can moderate the global room;
+        // group owners/admins can moderate their group; ordinary users can only
+        // touch their own messages. A matching username or root_admin flag is not
+        // an ownership proof.
+        if ((int) $user->id === 1) {
             return true;
         }
 
@@ -785,12 +798,11 @@ class PublicChatController extends ClientApiController
             return true;
         }
 
-        $author = $message->user;
-        if (!$author) {
-            return false;
-        }
+        $type = (string) ChatConversation::query()
+            ->whereKey((int) $message->conversation_id)
+            ->value('type');
 
-        return strtolower((string) $author->username) === strtolower((string) $user->username);
+        return $type !== '' && $this->canModerateConversation((int) $message->conversation_id, $type, (int) $user->id);
     }
 
     public function markRead(Request $request): JsonResponse
@@ -854,14 +866,35 @@ class PublicChatController extends ClientApiController
 
         $mime = (string) $file->getMimeType();
         $realPath = $file->getRealPath();
-        if (Str::startsWith($mime, 'image/') && (!is_string($realPath) || @getimagesize($realPath) === false)) {
-            Cache::decrement($quotaKey, $size);
-            return new JsonResponse(['error' => 'Invalid image upload.'], 422);
+        if (Str::startsWith($mime, 'image/')) {
+            $imageInfo = is_string($realPath) ? @getimagesize($realPath) : false;
+            $width = (int) ($imageInfo[0] ?? 0);
+            $height = (int) ($imageInfo[1] ?? 0);
+            if ($imageInfo === false || $width < 1 || $height < 1 || $width > 12000 || $height > 12000 || ($width * $height) > 24000000) {
+                Cache::decrement($quotaKey, $size);
+                return new JsonResponse(['error' => 'Invalid image upload.'], 422);
+            }
         }
 
-        $storedPath = $file->storePublicly('chat-media/' . (int) $conversation->id . '/' . (int) $user->id, 'public');
-        $url = Storage::disk('public')->url($storedPath);
+        $storedPath = $file->store('chat-media/' . (int) $conversation->id . '/' . (int) $user->id, 'local');
+        if (!is_string($storedPath) || $storedPath === '') {
+            Cache::decrement($quotaKey, $size);
+            return new JsonResponse(['error' => 'Failed to store upload.'], 500);
+        }
+
         $uploadToken = bin2hex(random_bytes(32));
+        $url = url('/api/client/chat/media/' . $uploadToken);
+
+        // SEC-021: chat attachments live on the private disk and are only served
+        // through an authenticated endpoint that re-checks conversation membership.
+        Cache::put($this->chatMediaCacheKey($uploadToken), [
+            'conversation_id' => (int) $conversation->id,
+            'path' => $storedPath,
+            'mime' => $this->sanitizeMime($mime),
+            'size' => $size,
+            'name' => $this->sanitizeFilename($file->getClientOriginalName()),
+        ], now()->addDays(7));
+
         Cache::put($this->pendingUploadCacheKey((int) $user->id, $uploadToken), [
             'conversation_id' => (int) $conversation->id,
             'url' => $url,
@@ -879,6 +912,60 @@ class PublicChatController extends ClientApiController
                 'media_mime' => $this->sanitizeMime($mime),
             ],
         ], 201);
+    }
+
+    public function media(Request $request, string $media)
+    {
+        $relativePath = '';
+        $conversationId = 0;
+        $mime = null;
+
+        if (ctype_digit($media)) {
+            $message = PublicChatMessage::query()->whereKey((int) $media)->firstOrFail();
+            $raw = (string) ($message->media_url ?? '');
+            if (!str_starts_with($raw, self::PRIVATE_MEDIA_PREFIX)) {
+                abort(404);
+            }
+
+            $relativePath = substr($raw, strlen(self::PRIVATE_MEDIA_PREFIX));
+            $conversationId = (int) $message->conversation_id;
+            $mime = $this->sanitizeMime((string) ($message->media_mime ?? ''));
+        } elseif (preg_match('/^[A-Fa-f0-9]{64}$/', $media) === 1) {
+            $cached = Cache::get($this->chatMediaCacheKey($media));
+            if (!is_array($cached)) {
+                abort(404);
+            }
+
+            $relativePath = (string) ($cached['path'] ?? '');
+            $conversationId = (int) ($cached['conversation_id'] ?? 0);
+        } else {
+            abort(404);
+        }
+
+        if ($relativePath === '' || $conversationId <= 0) {
+            abort(404);
+        }
+
+        $user = $request->user();
+        $this->conversationForUser($user, $conversationId);
+
+        if (str_contains($relativePath, '..') || str_starts_with($relativePath, '/')) {
+            abort(404);
+        }
+
+        $absolutePath = Storage::disk('local')->path($relativePath);
+        if (!is_file($absolutePath)) {
+            abort(404);
+        }
+
+        if (!ctype_digit($media)) {
+            $cached = $cached ?? [];
+            $mime = $this->sanitizeMime((string) ($cached['mime'] ?? ''));
+        }
+        return response()->file($absolutePath, [
+            'Content-Type' => $mime ?? 'application/octet-stream',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function callState(Request $request): JsonResponse
@@ -2009,7 +2096,7 @@ class PublicChatController extends ClientApiController
             'avatar_url' => $this->avatarUrlForUser($message->user),
             'mentions' => array_values(array_unique(array_map('strval', (array) ($message->mention_usernames ?? [])))),
             'body' => $message->body,
-            'media_url' => $message->media_url,
+            'media_url' => $this->publicMediaUrl($message),
             'media_type' => $message->media_type,
             'media_mime' => $message->media_mime,
             'media_name' => $message->media_name,
@@ -2067,6 +2154,20 @@ class PublicChatController extends ClientApiController
         return mb_substr($url, 0, 2000);
     }
 
+    private function publicMediaUrl(PublicChatMessage $message): ?string
+    {
+        $raw = trim((string) ($message->media_url ?? ''));
+        if ($raw === '') {
+            return null;
+        }
+
+        if (str_starts_with($raw, self::PRIVATE_MEDIA_PREFIX)) {
+            return url('/api/client/chat/media/' . (int) $message->id);
+        }
+
+        return $raw;
+    }
+
     private function sanitizeFilename(string $name): ?string
     {
         $clean = trim(str_replace(["\r", "\n", "\t"], '', $name));
@@ -2113,6 +2214,11 @@ class PublicChatController extends ClientApiController
     private function pendingUploadCacheKey(int $userId, string $token): string
     {
         return 'chat-upload-pending:' . $userId . ':' . hash('sha256', $token);
+    }
+
+    private function chatMediaCacheKey(string $token): string
+    {
+        return 'chat-media-file:' . hash('sha256', $token);
     }
 
     /** @return array<string,mixed>|null */

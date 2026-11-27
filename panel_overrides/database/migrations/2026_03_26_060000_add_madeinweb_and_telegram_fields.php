@@ -23,7 +23,7 @@ return new class extends Migration {
                 $table->string('email', 191);
                 $table->string('username', 191);
                 $table->string('name_first', 191);
-                $table->string('name_last', 191)->default('madeinweb');
+                $table->string('name_last', 191)->default('');
                 $table->string('telegram_id', 64);
                 $table->text('password_encrypted');
                 $table->string('otp_hash', 255);

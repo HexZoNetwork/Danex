@@ -70,30 +70,29 @@ const preloadCoreAssets = async (onProgress: (progress: number) => void): Promis
 const BootOverlay = ({ progress }: { progress: number }) => (
     <div
         css={tw`fixed inset-0 z-50 flex items-center justify-center px-6`}
-        style={{ background: 'rgba(7, 7, 11, 0.94)', backdropFilter: 'blur(16px)' }}
+        style={{ background: 'rgba(10, 9, 8, 0.94)', backdropFilter: 'blur(16px)' }}
     >
         <div
-            css={tw`w-full max-w-md rounded-lg border p-5 text-center`}
+            css={tw`w-full max-w-md rounded-lg border p-6`}
             style={{
-                background: '#0b0b10',
-                borderColor: 'rgba(139, 92, 246, 0.36)',
-                boxShadow: '0 26px 80px rgba(0, 0, 0, 0.65), 0 0 34px rgba(139, 92, 246, 0.16)',
+                background: 'var(--el7-surface)',
+                borderColor: 'var(--el7-border-soft)',
+                boxShadow: 'var(--el7-shadow)',
             }}
         >
-            <p css={tw`text-[11px] uppercase tracking-widest text-neutral-500`}>DANEX X EL7</p>
-            <h1 css={tw`mt-2 text-2xl font-semibold text-neutral-100`}>Registering The Core</h1>
-            <p css={tw`mt-2 text-sm text-neutral-400`}>Preparing dashboard assets...</p>
-            <div css={tw`mt-5 h-2 rounded-full overflow-hidden border`} style={{ background: '#111117', borderColor: 'rgba(139, 92, 246, 0.2)' }}>
+            <p css={tw`text-[10px] tracking-wide text-neutral-500`}>DANEX</p>
+            <h1 css={tw`mt-2 text-xl font-medium text-neutral-100`}>Preparing workspace</h1>
+            <p css={tw`mt-2 text-sm text-neutral-400`}>Loading dashboard assets.</p>
+            <div css={tw`mt-5 h-1 rounded-full overflow-hidden border`} style={{ background: 'var(--el7-surface-strong)', borderColor: 'var(--el7-border-soft)' }}>
                 <div
                     css={tw`h-full transition-all duration-200`}
                     style={{
                         width: `${Math.max(8, progress)}%`,
-                        background: '#8b5cf6',
-                        boxShadow: '0 0 18px rgba(139, 92, 246, 0.56)',
+                        background: 'var(--el7-accent)',
                     }}
                 />
             </div>
-            <p css={tw`mt-3 text-xs text-purple-200 tabular-nums`}>{progress}%</p>
+            <p css={tw`mt-3 text-xs text-neutral-400 tabular-nums`}>{progress}%</p>
         </div>
     </div>
 );
@@ -237,29 +236,24 @@ const LoginContainer = ({ history }: RouteComponentProps) => {
                         />
                     )}
                     {captchaLoadError && (
-                        <p css={tw`mt-3 text-center text-xs text-red-500`}>
+                        <p css={tw`mt-3 text-center text-xs text-neutral-400`}>
                             Captcha belum siap. Tunggu sebentar lalu klik Login lagi.
                         </p>
                     )}
                     <div css={tw`mt-6 text-center`}>
                         <Link
                             to={'/auth/password'}
-                            css={tw`text-xs text-neutral-500 tracking-wide no-underline uppercase hover:text-neutral-600`}
+                            css={tw`text-xs text-neutral-400 tracking-wide no-underline uppercase hover:text-neutral-200 hover:underline`}
                         >
                             Forgot password?
                         </Link>
                     </div>
-                    <div css={tw`mt-3 text-center`}>
+                    <div css={tw`mt-4 text-center`}>
                         <Link
                             to={'/auth/register'}
-                            css={tw`inline-flex items-center justify-center px-5 py-2 rounded-md text-white text-xs font-semibold tracking-wide uppercase no-underline shadow-md transition-colors border`}
-                            style={{
-                                background: '#111117',
-                                borderColor: 'rgba(139, 92, 246, 0.46)',
-                                boxShadow: '0 0 20px rgba(139, 92, 246, 0.14)',
-                            }}
+                            css={tw`inline-flex items-center justify-center px-5 py-2 rounded-md text-neutral-100 text-xs font-semibold tracking-wide uppercase no-underline transition-colors border border-neutral-600 bg-neutral-900 hover:border-neutral-400 hover:bg-neutral-800`}
                         >
-                            Daftar
+                            Register
                         </Link>
                     </div>
                     </LoginFormContainer>

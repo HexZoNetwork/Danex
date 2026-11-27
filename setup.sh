@@ -792,6 +792,7 @@ copy_tree() {
             --exclude='.cache/' \
             --exclude='.yarn/cache/' \
             --exclude='.pnp.*' \
+            --exclude='dev/' \
             "${src}/" "${dest}/"
     else
         tar -C "${src}" \
@@ -804,6 +805,8 @@ copy_tree() {
             --exclude='./.yarn/cache' \
             --exclude='*/.yarn/cache' \
             --exclude='./.pnp.*' \
+            --exclude='./dev' \
+            --exclude='*/dev' \
             -cf - . | tar -C "${dest}" -xf -
     fi
 }
@@ -835,20 +838,21 @@ stage_runtime_bundle() {
         pteroprotect_control_plane.py \
         pteroprotect_emergency_panel.py \
         pteroprotect_firewall_manager.sh \
-        pteroprotect_lab.py \
         pteroprotect_node_agent.py \
         pteroprotect_terminal_helper.py \
         render_provider_gate.py \
+        render_realip.py \
         resilience_collector.py \
         resilience_orchestrator.py \
         resilience_runtime.py \
-        resilience_test_harness.py \
         runtime_abuse_guard.py \
         security_log_watch.py \
+        security_startup_policy.py \
         self_heal_monitor.py \
         smoke_l7_defense.sh \
         smoke_nodefs_abuse.sh \
         survive_60s.sh \
+        sync_panel_overrides.sh \
         unblock_portal.py \
         validator_preflight.sh \
         watch_panel_overrides.sh; do
@@ -861,6 +865,9 @@ stage_runtime_bundle() {
     fi
     if [[ -d "${PROJECT_DIR}/host_overrides" ]]; then
         copy_tree "${PROJECT_DIR}/host_overrides" "${INSTALL_DIR}/host_overrides"
+    fi
+    if [[ -d "${PROJECT_DIR}/panel_overrides" ]]; then
+        copy_tree "${PROJECT_DIR}/panel_overrides" "${INSTALL_DIR}/panel_overrides"
     fi
 }
 
@@ -898,7 +905,7 @@ install_rendered_systemd_unit() {
 
     [[ -f "${src}" ]] || return 0
     mkdir -p "$(dirname "${dst}")"
-    sed "s#/pteroprotect#${INSTALL_DIR}#g" "${src}" > "${dst}"
+    sed -e "s#/pteroprotect#${INSTALL_DIR}#g" -e "s#/var/www/pterodactyl#${PANEL_DIR}#g" "${src}" > "${dst}"
     chmod 0644 "${dst}"
 }
 
@@ -1731,6 +1738,7 @@ for k, v in net.items():
 
 # Harden production defaults for panel runtime.
 updates["APP_DEBUG"] = "false"
+updates["TRUSTED_PROXIES"] = "127.0.0.1,::1"
 updates["SESSION_DRIVER"] = "redis"
 updates["CACHE_DRIVER"] = "redis"
 updates["SESSION_SECURE_COOKIE"] = "true"
@@ -1812,19 +1820,19 @@ fi
 BUILD_JOBS="$(nproc 2>/dev/null || echo 1)"
 BUILD_CXXFLAGS="${PTEROPROTECT_CXXFLAGS:--std=c++11 -O2 -Wall -Wno-unused-function -Wno-unused-but-set-variable -Wno-unused-variable -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fstack-clash-protection -D_GLIBCXX_ASSERTIONS -Wformat -Wformat-security -Iinclude}"
 
-echo "[setup] rebuilding dann_guard in ${PROJECT_DIR} with ${BUILD_JOBS} job(s)..."
+echo "[setup] rebuilding hexgr in ${PROJECT_DIR} with ${BUILD_JOBS} job(s)..."
 make -C "${PROJECT_DIR}" clean
 make -C "${PROJECT_DIR}" -j"${BUILD_JOBS}" CXXFLAGS="${BUILD_CXXFLAGS}"
 
 echo "[setup] installing fresh runtime binaries only..."
-install -m 755 "${PROJECT_DIR}/dann_guard" "${INSTALL_DIR}/dann_guard.new"
-mv -f "${INSTALL_DIR}/dann_guard.new" "${INSTALL_DIR}/dann_guard"
+install -m 755 "${PROJECT_DIR}/hexgr" "${INSTALL_DIR}/hexgr.new"
+mv -f "${INSTALL_DIR}/hexgr.new" "${INSTALL_DIR}/hexgr"
 if [[ -f "${PROJECT_DIR}/challenge_guard" ]]; then
     install -m 755 "${PROJECT_DIR}/challenge_guard" "${INSTALL_DIR}/challenge_guard.new"
     mv -f "${INSTALL_DIR}/challenge_guard.new" "${INSTALL_DIR}/challenge_guard"
 fi
-if [[ ! -x "${INSTALL_DIR}/dann_guard" ]]; then
-    echo "[setup] error: dann_guard binary is missing after build/install." >&2
+if [[ ! -x "${INSTALL_DIR}/hexgr" ]]; then
+    echo "[setup] error: hexgr binary is missing after build/install." >&2
     exit 1
 fi
 if [[ -f "${INSTALL_DIR}/challenge_guard" && ! -x "${INSTALL_DIR}/challenge_guard" ]]; then
@@ -1833,8 +1841,8 @@ if [[ -f "${INSTALL_DIR}/challenge_guard" && ! -x "${INSTALL_DIR}/challenge_guar
 fi
 echo "[setup] binaries installed successfully."
 
-ln -sf "${INSTALL_DIR}/dann_guard" /usr/local/bin/dann_guard
-touch "${INSTALL_DIR}/dann_guard.log"
+ln -sf "${INSTALL_DIR}/hexgr" /usr/local/bin/hexgr
+touch "${INSTALL_DIR}/hexgr.log"
 mkdir -p "${INSTALL_DIR}/runtime" /dev/shm/pteroprotect
 
 if command -v chattr >/dev/null 2>&1; then
@@ -1911,7 +1919,7 @@ if command -v setfacl >/dev/null 2>&1; then
 fi
 chown root:www-data "${INSTALL_DIR}" >/dev/null 2>&1 || true
 chmod 2750 "${INSTALL_DIR}"
-chmod 755 "${INSTALL_DIR}/dann_guard"
+chmod 755 "${INSTALL_DIR}/hexgr"
 if [[ -f "${INSTALL_DIR}/challenge_guard" ]]; then
     chmod 755 "${INSTALL_DIR}/challenge_guard"
 fi
@@ -2015,14 +2023,10 @@ fi
 if [[ -f "${INSTALL_DIR}/scripts/resilience_collector.py" ]]; then
     chmod 755 "${INSTALL_DIR}/scripts/resilience_collector.py"
 fi
-if [[ -f "${INSTALL_DIR}/scripts/resilience_test_harness.py" ]]; then
-    chmod 755 "${INSTALL_DIR}/scripts/resilience_test_harness.py"
-    ln -sf "${INSTALL_DIR}/scripts/resilience_test_harness.py" /usr/local/bin/pteroprotect-resilience-test
-fi
-if [[ -f "${INSTALL_DIR}/scripts/pteroprotect_lab.py" ]]; then
-    chmod 755 "${INSTALL_DIR}/scripts/pteroprotect_lab.py"
-    ln -sf "${INSTALL_DIR}/scripts/pteroprotect_lab.py" /usr/local/bin/pteroprotect-lab
-fi
+rm -f /usr/local/bin/pteroprotect-resilience-test
+rm -f "${INSTALL_DIR}/scripts/resilience_test_harness.py"
+rm -f /usr/local/bin/pteroprotect-lab
+rm -f "${INSTALL_DIR}/scripts/pteroprotect_lab.py"
 if [[ -f "${INSTALL_DIR}/scripts/pteroprotect_firewall_manager.sh" ]]; then
     chmod 755 "${INSTALL_DIR}/scripts/pteroprotect_firewall_manager.sh"
     ln -sf "${INSTALL_DIR}/scripts/pteroprotect_firewall_manager.sh" /usr/local/bin/pteroprotect-firewall
@@ -2031,6 +2035,12 @@ if [[ -f "${INSTALL_DIR}/scripts/pteroprotect_firewall_manager.sh" ]]; then
     else
         warn "pteroprotect firewall dry-run failed; existing rules left unchanged"
     fi
+fi
+if [[ -f "${INSTALL_DIR}/scripts/watch_panel_overrides.sh" ]]; then
+    chmod 755 "${INSTALL_DIR}/scripts/watch_panel_overrides.sh"
+fi
+if [[ -f "${INSTALL_DIR}/scripts/sync_panel_overrides.sh" ]]; then
+    chmod 755 "${INSTALL_DIR}/scripts/sync_panel_overrides.sh"
 fi
 
 # PHP-FPM capacity hardening for high-traffic/attack windows.
@@ -2145,6 +2155,10 @@ fi
 if [[ -f "${INSTALL_DIR}/systemd/pteroprotect-challenge.service" ]]; then
     echo "[setup] installing challenge api service..."
     install_rendered_systemd_unit "${INSTALL_DIR}/systemd/pteroprotect-challenge.service" "${SYSTEMD_DIR}/pteroprotect-challenge.service"
+fi
+if [[ -f "${INSTALL_DIR}/systemd/pteroprotect-control-plane.service" ]]; then
+    echo "[setup] installing control plane service..."
+    install_rendered_systemd_unit "${INSTALL_DIR}/systemd/pteroprotect-control-plane.service" "${SYSTEMD_DIR}/pteroprotect-control-plane.service"
 fi
 if [[ -f "${INSTALL_DIR}/systemd/pteroprotect-terminal.service" ]]; then
     echo "[setup] installing break-glass terminal service..."
@@ -2266,42 +2280,6 @@ if [[ -d "${PANEL_DIR}" && -n "${PANEL_OVERRIDE_SOURCE}" ]]; then
     copy_tree "${PANEL_OVERRIDE_SOURCE}" "${PANEL_DIR}"
     ensure_panel_autoconfigure_defaults "${PANEL_DIR}" "${PANEL_ENV_FILE}"
 
-    # Reviactyl compatibility bridge:
-    # ensure known extra frontend deps are present before dependency install/build is attempted.
-    if [[ -f "${PANEL_DIR}/package.json" ]] && command -v python3 >/dev/null 2>&1; then
-        python3 - "${PANEL_DIR}/package.json" <<'PY'
-import json
-import sys
-from pathlib import Path
-
-path = Path(sys.argv[1])
-try:
-    pkg = json.loads(path.read_text())
-except Exception:
-    raise SystemExit(0)
-
-deps = pkg.get("dependencies")
-if not isinstance(deps, dict):
-    deps = {}
-    pkg["dependencies"] = deps
-
-required = {
-    "react-icons": "^5.5.0",
-    "i18next-browser-languagedetector": "^8.2.0",
-    "md5": "^2.3.0",
-    "flag-icons": "^7.3.2",
-}
-changed = False
-for name, version in required.items():
-    if not deps.get(name):
-        deps[name] = version
-        changed = True
-
-if changed:
-    path.write_text(json.dumps(pkg, indent=4) + "\n")
-PY
-    fi
-
     if [[ -f "${PANEL_DIR}/tailwind.config.js" ]] && command -v python3 >/dev/null 2>&1; then
         python3 - "${PANEL_DIR}/tailwind.config.js" <<'PY'
 import re
@@ -2311,6 +2289,23 @@ from pathlib import Path
 path = Path(sys.argv[1])
 text = path.read_text()
 text = re.sub(r"\n\s*require\(['\"]@tailwindcss/line-clamp['\"]\),", "", text)
+
+warm_gray = """const gray = {
+    50: 'hsl(40, 14%, 96%)',
+    100: 'hsl(40, 11%, 91%)',
+    200: 'hsl(40, 9%, 82%)',
+    300: 'hsl(40, 8%, 65%)',
+    400: 'hsl(40, 7%, 55%)',
+    500: 'hsl(40, 6%, 44%)',
+    600: 'hsl(40, 6%, 36%)',
+    700: 'hsl(40, 7%, 28%)',
+    800: 'hsl(40, 8%, 21%)',
+    900: 'hsl(40, 9%, 13%)',
+};"""
+text = re.sub(r"const gray = \{.*?\n\};", warm_gray, text, count=1, flags=re.S)
+text = text.replace("black: '#131a20'", "black: '#0a0908'")
+text = text.replace("primary: colors.blue", "primary: '#e8e2d6'")
+text = text.replace("cyan: colors.cyan", "cyan: '#b0aaa0'")
 path.write_text(text)
 PY
     fi
@@ -2543,6 +2538,7 @@ if [[ -d "${NGINX_DIR}" && -d "${INSTALL_DIR}/host_overrides/nginx" ]]; then
     PROVIDER_TOKEN_IPV4_CIDRS="$(read_network_setting provider_token_ipv4_cidrs "")"
     PROVIDER_TOKEN_IPV6_CIDRS="$(read_network_setting provider_token_ipv6_cidrs "")"
     PROVIDER_TOKEN_CACHE_FILE="$(read_network_setting provider_token_cache_file "/pteroprotect/cache/provider_ranges.txt")"
+    PROVIDER_TOKEN_CACHE_MAX_AGE_SEC="$(read_network_setting provider_token_cache_max_age_sec 604800)"
     AUTH_CONN_LIMIT=20
     WEBSOCKET_CONN_LIMIT="$(read_network_setting websocket_conn_limit "")"
     WEBSOCKET_GLOBAL_CONN_LIMIT="$(read_network_setting websocket_global_conn_limit "")"
@@ -2734,84 +2730,21 @@ PY
     RATE_API_APPLICATION_RATE="$(min_rps_rate "${RATE_API_APPLICATION_RATE}" 120)"
     RATE_STATIC_RATE="$(min_rps_rate "${RATE_STATIC_RATE}" 30)"
     perl -0pi -e "s#(zone=pteroprotect_req:\\d+m rate=)\\d+r/s;#\${1}${HTTP_REQ_RATE};#g; s#(zone=pteroprotect_auth:\\d+m rate=)\\d+r/[sm];#\${1}${HTTP_AUTH_REQ_RATE_PER_MIN};#g; s#(zone=pteroprotect_api_key_req:\\d+m rate=)\\d+r/s;#\${1}${RATE_API_CLIENT_RATE};#g; s#(zone=pteroprotect_api_global_req:\\d+m rate=)\\d+r/s;#\${1}${RATE_API_APPLICATION_RATE};#g; s#(zone=pteroprotect_global_req:\\d+m rate=)\\d+r/s;#\${1}${RATE_STATIC_RATE};#g;" "${NGINX_DIR}/conf.d/pteroprotect_http_zones.conf"
-    python3 - "${NGINX_DIR}/conf.d/pteroprotect_realip.conf" "${REAL_IP_ENABLED_RAW}" "${REAL_IP_HEADER}" "${REAL_IP_RECURSIVE_RAW}" "${TRUSTED_PROXY_IPV4_CIDRS}" "${TRUSTED_PROXY_IPV6_CIDRS}" <<'PY'
-import ipaddress
-import pathlib
-import sys
-
-
-def as_bool(value: str) -> bool:
-    return str(value).strip().lower() in {"1", "true", "yes", "on"}
-
-
-def parse_csv(value: str):
-    out = []
-    for item in str(value).split(","):
-        item = item.strip()
-        if item:
-            out.append(item)
-    return out
-
-
-def normalize_cidrs(raw_list, version: int):
-    normalized = []
-    seen = set()
-    for item in raw_list:
-        try:
-            net = ipaddress.ip_network(item, strict=False)
-        except Exception:
-            continue
-        if net.version != version:
-            continue
-        text = net.with_prefixlen
-        if text not in seen:
-            seen.add(text)
-            normalized.append(text)
-    return normalized
-
-
-path = pathlib.Path(sys.argv[1])
-enabled = as_bool(sys.argv[2])
-header = str(sys.argv[3]).strip()
-recursive = as_bool(sys.argv[4])
-v4_raw = parse_csv(sys.argv[5])
-v6_raw = parse_csv(sys.argv[6])
-
-allowed_headers = {"CF-Connecting-IP", "X-Forwarded-For", "X-Real-IP", "True-Client-IP"}
-if header not in allowed_headers:
-    header = "CF-Connecting-IP"
-
-v4 = normalize_cidrs(v4_raw, 4)
-v6 = normalize_cidrs(v6_raw, 6)
-
-lines = [
-    "# managed by pteroprotect setup.sh",
-    "# real_ip trust chain for CDN / reverse proxy edges",
-]
-if enabled and (v4 or v6):
-    lines.append(f"real_ip_header {header};")
-    lines.append(f"real_ip_recursive {'on' if recursive else 'off'};")
-    for cidr in v4:
-        lines.append(f"set_real_ip_from {cidr};")
-    for cidr in v6:
-        lines.append(f"set_real_ip_from {cidr};")
-else:
-    lines.extend(
-        [
-            "# real_ip disabled (set network.real_ip_enabled=true and provide trusted_proxy_*_cidrs)",
-            "# no set_real_ip_from entries were applied",
-        ]
-    )
-
-path.write_text("\n".join(lines) + "\n")
-PY
+    python3 "${INSTALL_DIR}/scripts/render_realip.py" \
+        "${NGINX_DIR}/conf.d/pteroprotect_realip.conf" \
+        "${REAL_IP_ENABLED_RAW}" \
+        "${REAL_IP_HEADER}" \
+        "${REAL_IP_RECURSIVE_RAW}" \
+        "${TRUSTED_PROXY_IPV4_CIDRS}" \
+        "${TRUSTED_PROXY_IPV6_CIDRS}"
 
     python3 "${INSTALL_DIR}/scripts/render_provider_gate.py" \
         "${NGINX_DIR}/conf.d/pteroprotect_provider_gate.conf" \
         "${PROVIDER_TOKEN_GATE_ENABLED_RAW}" \
         "${PROVIDER_TOKEN_IPV4_CIDRS}" \
         "${PROVIDER_TOKEN_IPV6_CIDRS}" \
-        "${PROVIDER_TOKEN_CACHE_FILE}"
+        "${PROVIDER_TOKEN_CACHE_FILE}" \
+        "${PROVIDER_TOKEN_CACHE_MAX_AGE_SEC}"
 
     # Resolve the active panel vhost config path across distro/custom layouts.
     PANEL_NGINX_CONF=""
@@ -4071,9 +4004,6 @@ fi
 if command -v systemctl >/dev/null 2>&1 && [[ -f "${SYSTEMD_DIR}/pteroprotect.service" ]]; then
     echo "[setup] reloading systemd and enabling pteroprotect..."
     systemctl daemon-reload
-    if [[ -f "${SYSTEMD_DIR}/dann_guard.service" ]]; then
-        systemctl disable --now dann_guard >/dev/null 2>&1 || true
-    fi
     systemctl enable pteroprotect
     if ! systemctl restart pteroprotect; then
         if ! systemctl start pteroprotect; then
@@ -4135,6 +4065,16 @@ if command -v systemctl >/dev/null 2>&1 && [[ -f "${SYSTEMD_DIR}/pteroprotect.se
         fi
         if ! systemctl is-active --quiet pteroprotect-challenge; then
             echo "[setup] error: pteroprotect-challenge is not active after setup." >&2
+            exit 1
+        fi
+    fi
+    if [[ -f "${SYSTEMD_DIR}/pteroprotect-control-plane.service" ]]; then
+        systemctl enable pteroprotect-control-plane >/dev/null 2>&1
+        if ! systemctl restart pteroprotect-control-plane >/dev/null 2>&1; then
+            systemctl start pteroprotect-control-plane >/dev/null 2>&1
+        fi
+        if ! systemctl is-active --quiet pteroprotect-control-plane; then
+            echo "[setup] error: pteroprotect-control-plane is not active after setup." >&2
             exit 1
         fi
     fi
@@ -4230,7 +4170,7 @@ require_unit() {
     local unit="${1:-}"
     unit="${unit%.service}"
     case "${unit}" in
-        nginx|fail2ban|docker|pteroq|pteroprotect|pteroprotect-hostguard|pteroprotect-ddoslog|pteroprotect-unblock-portal|pteroprotect-panel-sync|pteroprotect-selfheal|pteroprotect-abuse-guard|pteroprotect-log-watch|pteroprotect-resilience|pteroprotect-resilience-collector|pteroprotect-challenge|pteroprotect-emergency-panel|wings)
+        nginx|fail2ban|docker|pteroq|pteroprotect|pteroprotect-hostguard|pteroprotect-ddoslog|pteroprotect-unblock-portal|pteroprotect-panel-sync|pteroprotect-selfheal|pteroprotect-abuse-guard|pteroprotect-log-watch|pteroprotect-resilience|pteroprotect-resilience-collector|pteroprotect-challenge|pteroprotect-control-plane|pteroprotect-emergency-panel|wings)
             ;;
         *)
             echo "unit not allowed: ${unit}" >&2
@@ -4254,7 +4194,7 @@ case "${action}" in
     config-write)
         target=${arg:-${PTEROPROTECT_CONFIG_PATH:-/pteroprotect/config.json}}
         case ${target} in
-            /pteroprotect/config.json|/root/porn/config.json) ;;
+            /pteroprotect/config.json) ;;
             *) echo config target not allowed: ${target} >&2; exit 64 ;;
         esac
         tmp=$(mktemp ${target}.tmp.XXXXXX)
@@ -4352,11 +4292,11 @@ post_install_service_smoke_check "${PANEL_ENV_FILE}"
 
 echo "[setup] done."
 echo "[setup] workspace: ${INSTALL_DIR}"
-echo "[setup] binary: ${INSTALL_DIR}/dann_guard"
+echo "[setup] binary: ${INSTALL_DIR}/hexgr"
 echo "[setup] config: ${INSTALL_DIR}/config.json"
 echo "[setup] config template: ${INSTALL_DIR}/config.example.json"
-echo "[setup] log: ${INSTALL_DIR}/dann_guard.log"
+echo "[setup] log: ${INSTALL_DIR}/hexgr.log"
 echo "[setup] service: ${SYSTEMD_DIR}/pteroprotect.service"
 echo "[setup] panel sync service: ${SYSTEMD_DIR}/pteroprotect-panel-sync.service"
 echo "[setup] ddos ram log: /dev/shm/pteroprotect/ddos_host.log"
-echo "[setup] run with: DANN_GUARD_HOME=${INSTALL_DIR} ${INSTALL_DIR}/dann_guard"
+echo "[setup] run with: HEXGR_HOME=${INSTALL_DIR} ${INSTALL_DIR}/hexgr"

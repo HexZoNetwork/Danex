@@ -113,7 +113,7 @@ def should_skip(path: Path, include_live_config: bool) -> bool:
         return True
     if path.suffix.lower() in SKIP_SUFFIXES:
         return True
-    if path.name in {"challenge_guard", "dann_guard"}:
+    if path.name in {"challenge_guard", "hexgr"}:
         return True
     if path.is_symlink() and not include_live_config:
         return True

@@ -45,6 +45,7 @@ class UserTransformer extends BaseTransformer
             'last_name' => $user->name_last,
             'language' => $user->language,
             'root_admin' => (bool) $user->root_admin,
+            'role' => (string) ($user->role ?? User::ROLE_USER),
             '2fa' => (bool) $user->use_totp,
             'avatar_url' => !empty($user->avatar_url)
                 ? (string) $user->avatar_url

@@ -26,20 +26,8 @@
    - `cat /pteroprotect/runtime/mode.json`
    - `cat /pteroprotect/runtime/lockdown.json`
 
-## Attack Validation Harness
-Run synthetic scenarios:
-```bash
-python3 /pteroprotect/scripts/resilience_test_harness.py \
-  --base-url https://panel.example.com \
-  --control-plane http://127.0.0.1:18446 \
-  --scenario mixed \
-  --duration 120 \
-  --concurrency 16 \
-  --rps-per-worker 25
-```
-
 ## Recovery SLO Tracking
-Track these timestamps from harness and `resilience_events.jsonl`:
+Track these timestamps from `resilience_events.jsonl`:
 - time-to-detect
 - time-to-shed
 - time-to-stabilize

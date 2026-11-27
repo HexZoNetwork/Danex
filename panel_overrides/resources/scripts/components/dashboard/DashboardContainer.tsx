@@ -56,23 +56,60 @@ export default () => {
         if (!error) clearFlashes('dashboard');
     }, [error]);
 
+    const serverList = servers?.items ?? [];
+    const totalCount = serverList.length;
+    const readyCount = serverList.filter((server) => server.status === null).length;
+    const allReady = totalCount > 0 && readyCount === totalCount;
+    const heroHeadline = !servers ? 'Loading fleet.' : allReady ? 'Fleet ready.' : 'Attention needed.';
+    const heroDetail = !servers
+        ? 'Reading server telemetry.'
+        : totalCount === 0
+        ? 'No servers on this account.'
+        : allReady
+        ? 'Every server is responding.'
+        : `${readyCount} of ${totalCount} servers responding.`;
+
     return (
         <PageContentBlock title={'Dashboard'} showFlashKey={'dashboard'}>
-            <div css={tw`mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between`}>
+            <section className={'danex-hero'}>
                 <div>
-                    <p css={tw`text-[11px] uppercase tracking-widest text-neutral-500 font-semibold`}>DANEX X EL7 SERVER MONITOR</p>
-                    <h1 css={tw`mt-1 text-2xl sm:text-3xl text-neutral-50 font-semibold`}>Servers</h1>
+                    <p className={'danex-eyebrow'}>Fleet / Overview</p>
+                    <h1>
+                        {heroHeadline}
+                        <br />
+                        <span>{heroDetail}</span>
+                    </h1>
+                    <p className={'danex-hero-lede'}>Live resource telemetry from every server on this account.</p>
                 </div>
-            </div>
-            <div css={tw`mb-3 flex items-center justify-between gap-2 rounded-lg border px-2 py-2 sm:flex-wrap sm:px-3`} style={{ background: '#0b0b10', borderColor: 'rgba(139, 92, 246, 0.24)' }}>
+                <div className={'danex-hero-meta'} aria-label={'Fleet summary'}>
+                    <div>
+                        <span>Fleet</span>
+                        <strong>{servers ? String(totalCount).padStart(2, '0') : '—'}</strong>
+                    </div>
+                    <div>
+                        <span>Ready</span>
+                        <strong>{servers ? String(readyCount).padStart(2, '0') : '—'}</strong>
+                    </div>
+                    <div>
+                        <span>Scope</span>
+                        <strong>{rootAdmin && showOnlyAdmin ? 'ADMIN' : 'PERSONAL'}</strong>
+                    </div>
+                </div>
+            </section>
+            <div css={tw`my-4 flex items-center justify-between gap-2 rounded-lg border px-2 py-2 sm:flex-wrap sm:px-3`} style={{ background: 'var(--el7-surface)', borderColor: 'var(--el7-border-soft)' }}>
                 <div>
                     {rootAdmin && (
                         <button
                             type={'button'}
-                            css={tw`h-8 max-w-[10.5rem] rounded-md border px-2 text-[10px] uppercase tracking-wider transition sm:h-9 sm:max-w-none sm:px-3 sm:text-xs`}
-                            style={{ background: showOnlyAdmin ? '#8b5cf6' : '#07070b', color: showOnlyAdmin ? '#ffffff' : '#d6d3e8', borderColor: showOnlyAdmin ? 'rgba(167, 139, 250, 0.72)' : 'rgba(139, 92, 246, 0.24)', boxShadow: showOnlyAdmin ? '0 0 18px rgba(139, 92, 246, 0.35)' : 'none' }}
+                            css={tw`h-8 max-w-[10.5rem] rounded-md border px-2 text-[10px] tracking-wide transition sm:h-9 sm:max-w-none sm:px-3 sm:text-xs`}
+                            style={{
+                                background: showOnlyAdmin ? 'var(--el7-accent)' : 'transparent',
+                                color: showOnlyAdmin ? 'var(--el7-bg-1)' : 'var(--el7-text-muted)',
+                                borderColor: showOnlyAdmin ? 'var(--el7-accent)' : 'var(--el7-border-soft)',
+                                boxShadow: 'none',
+                            }}
                             aria-pressed={showOnlyAdmin}
-                            aria-label={showOnlyAdmin ? "Show only your servers" : "Show all admin servers"}
+                            aria-label={showOnlyAdmin ? 'Show only your servers' : 'Show all admin servers'}
                             onClick={() => setShowOnlyAdmin((s) => !s)}
                         >
                             <span className={'hidden sm:inline'}>{showOnlyAdmin ? 'Showing all admin servers' : 'Showing your servers'}</span>
@@ -81,13 +118,13 @@ export default () => {
                     )}
                 </div>
                 <div css={tw`flex flex-wrap items-center justify-end gap-2`}>
-                    <div css={tw`flex items-center gap-1 rounded-md border p-1`} style={{ background: '#07070b', borderColor: 'rgba(139, 92, 246, 0.22)' }}>
+                    <div css={tw`flex items-center gap-1 rounded-md border p-1`} style={{ background: 'var(--el7-bg-1)', borderColor: 'var(--el7-border-soft)' }}>
                         <button
                             type={'button'}
                             aria-label={'Comfort box view'}
                             aria-pressed={!denseMode}
-                            css={tw`w-8 h-8 sm:w-9 rounded flex items-center justify-center transition`}
-                            style={!denseMode ? { background: '#8b5cf6', color: '#ffffff', boxShadow: '0 0 18px rgba(139, 92, 246, 0.42)' } : { color: '#a6a6b8' }}
+                            data-active={!denseMode}
+                            className={'danex-view-toggle w-8 h-8 sm:w-9 rounded flex items-center justify-center transition'}
                             onClick={() => setDenseMode(false)}
                         >
                             <FontAwesomeIcon icon={faBorderAll} />
@@ -96,8 +133,8 @@ export default () => {
                             type={'button'}
                             aria-label={'Dense row view'}
                             aria-pressed={denseMode}
-                            css={tw`w-8 h-8 sm:w-9 rounded flex items-center justify-center transition`}
-                            style={denseMode ? { background: '#8b5cf6', color: '#ffffff', boxShadow: '0 0 18px rgba(139, 92, 246, 0.42)' } : { color: '#a6a6b8' }}
+                            data-active={denseMode}
+                            className={'danex-view-toggle w-8 h-8 sm:w-9 rounded flex items-center justify-center transition'}
                             onClick={() => setDenseMode(true)}
                         >
                             <FontAwesomeIcon icon={faList} />

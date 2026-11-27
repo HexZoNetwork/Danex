@@ -26,7 +26,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 
-GUARD_HOME = os.environ.get("DANN_GUARD_HOME", "/pteroprotect")
+GUARD_HOME = os.environ.get("HEXGR_HOME", "/pteroprotect")
 CONFIG_PATH = Path(GUARD_HOME) / "config.json"
 RUNTIME_LOG = Path("/dev/shm/pteroprotect/ddos_host.log")
 BLACKLIST_FILE = Path("/dev/shm/pteroprotect/unblock_blacklist.json")

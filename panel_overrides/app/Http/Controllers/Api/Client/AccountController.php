@@ -118,6 +118,13 @@ class AccountController extends ClientApiController
             return new JsonResponse(['error' => 'Unsupported image type.'], 422);
         }
 
+        // SEC-030: reject decompression bombs before GD allocates the full bitmap.
+        $sourceWidth = (int) ($imageInfo[0] ?? 0);
+        $sourceHeight = (int) ($imageInfo[1] ?? 0);
+        if ($sourceWidth < 1 || $sourceHeight < 1 || $sourceWidth > 12000 || $sourceHeight > 12000 || ($sourceWidth * $sourceHeight) > 24000000) {
+            return new JsonResponse(['error' => 'Image dimensions are too large.'], 422);
+        }
+
         if (!function_exists('imagecreatefromstring') || !function_exists('imagejpeg')) {
             return new JsonResponse(['error' => 'Image processing extension is required on server.'], 500);
         }
@@ -152,7 +159,11 @@ class AccountController extends ClientApiController
         $newUrl = Storage::disk('public')->url($path);
         $user->forceFill(['avatar_url' => $newUrl])->saveOrFail();
 
-        if ($old !== '' && preg_match('#/storage/(profile-avatars/.+)$#', $old, $matches) === 1) {
+        // SEC-022: only delete an avatar that lives under this user's own UUID
+        // directory. The previous pattern accepted any /storage/ path, so a crafted
+        // avatar_url could make the upload flow delete another user's file.
+        $expectedPrefix = 'profile-avatars/' . (string) $user->uuid . '/';
+        if ($old !== '' && preg_match('#/storage/(' . preg_quote($expectedPrefix, '#') . '[A-Za-z0-9._-]+)$#', $old, $matches) === 1) {
             Storage::disk('public')->delete($matches[1]);
         }
 

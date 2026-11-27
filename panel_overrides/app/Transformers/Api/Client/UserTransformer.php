@@ -4,6 +4,7 @@ namespace Pterodactyl\Transformers\Api\Client;
 
 use Illuminate\Support\Str;
 use Pterodactyl\Models\User;
+use Pterodactyl\Support\Security\CreatePanelEntitlement;
 
 class UserTransformer extends BaseClientTransformer
 {
@@ -33,6 +34,7 @@ class UserTransformer extends BaseClientTransformer
             'image' => $avatar,
             'avatar_url' => $avatar,
             '2fa_enabled' => $model->use_totp,
+            'can_create_panel' => CreatePanelEntitlement::isEntitled($model),
             'created_at' => $model->created_at->toAtomString(),
         ];
     }

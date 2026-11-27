@@ -32,100 +32,75 @@ ChartJS.register(LineElement, LinearScale, PointElement, Tooltip, Legend, Catego
 
 const Surface = styled.div<{ $delay?: number }>`
     ${tw`rounded-lg border p-4 relative overflow-hidden`};
-    background: #0b0b10;
-    border-color: rgba(139, 92, 246, 0.24);
-    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    background: var(--el7-surface);
+    border-color: var(--el7-border-soft);
+    box-shadow: var(--el7-shadow);
     animation: danex-fade-up 420ms var(--el7-ease) both;
     animation-delay: ${({ $delay }) => `${$delay || 0}ms`};
-    transition: transform 260ms var(--el7-ease), border-color 260ms var(--el7-ease), box-shadow 260ms var(--el7-ease);
-
-    &::before {
-        content: '';
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        border-top: 1px solid rgba(255, 255, 255, 0.05);
-    }
+    transition: transform 220ms var(--el7-ease), border-color 220ms var(--el7-ease);
 
     &:hover {
-        transform: translateY(-4px);
-        border-color: rgba(139, 92, 246, 0.72);
-        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58), 0 0 30px rgba(139, 92, 246, 0.2);
+        transform: translateY(-2px);
+        border-color: var(--el7-border);
     }
 `;
 
 const Hero = styled.div`
     ${tw`relative overflow-hidden rounded-2xl border p-5 sm:p-6`};
-    background:
-        radial-gradient(circle at 12% 0%, rgba(139, 92, 246, 0.3), transparent 24rem),
-        radial-gradient(circle at 88% 12%, rgba(6, 182, 212, 0.14), transparent 22rem),
-        linear-gradient(135deg, #09090d 0%, #111117 58%, #07070b 100%);
-    border-color: rgba(139, 92, 246, 0.34);
-    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.62), 0 0 54px rgba(139, 92, 246, 0.16);
-
-    &::before {
-        content: '';
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        background:
-            repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 64px),
-            repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.016) 0 1px, transparent 1px 64px),
-            linear-gradient(110deg, transparent 0 44%, rgba(139, 92, 246, 0.12) 45%, transparent 47% 100%);
-        opacity: 0.78;
-    }
+    background: var(--el7-surface-strong);
+    border-color: var(--el7-border-soft);
+    box-shadow: var(--el7-shadow);
 `;
 
 const Pill = styled.button<{ $active?: boolean }>`
-    ${tw`rounded-full border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition`};
-    color: ${({ $active }) => ($active ? '#ffffff' : '#a3a3b2')};
-    background: ${({ $active }) => ($active ? 'rgba(139, 92, 246, 0.34)' : 'rgba(7, 7, 11, 0.72)')};
-    border-color: ${({ $active }) => ($active ? 'rgba(167, 139, 250, 0.72)' : 'rgba(139, 92, 246, 0.22)')};
-    box-shadow: ${({ $active }) => ($active ? '0 0 22px rgba(139, 92, 246, 0.28)' : 'none')};
+    ${tw`rounded-full border px-3 py-1.5 text-[11px] font-semibold transition`};
+    color: ${({ $active }) => ($active ? '#0a0908' : '#b0aaa0')};
+    background: ${({ $active }) => ($active ? 'var(--el7-accent)' : 'var(--el7-surface)')};
+    border-color: ${({ $active }) => ($active ? 'var(--el7-accent)' : 'var(--el7-border-soft)')};
 
     &:hover {
-        color: #ffffff;
-        border-color: rgba(167, 139, 250, 0.64);
+        color: ${({ $active }) => ($active ? '#0a0908' : '#f2eee6')};
+        border-color: ${({ $active }) => ($active ? 'var(--el7-accent)' : 'var(--el7-border)')};
     }
 `;
 
 const MiniMetric = styled.div`
     ${tw`rounded-xl border px-3 py-2`};
-    background: rgba(7, 7, 11, 0.72);
-    border-color: rgba(139, 92, 246, 0.2);
+    background: var(--el7-surface-strong);
+    border-color: var(--el7-border-soft);
 `;
 
 const Label = styled.p`
-    ${tw`text-[11px] uppercase tracking-widest font-semibold`};
-    color: #a3a3b2;
+    ${tw`text-[11px] tracking-wide font-semibold`};
+    color: #b0aaa0;
 `;
 
 const StatValue = styled.p`
     ${tw`font-bold text-3xl leading-tight`};
-    color: #f9fafb;
+    color: #f2eee6;
     letter-spacing: 0;
 `;
 
 const Segment = styled.button<{ $active: boolean }>`
-    ${tw`px-3 py-1.5 text-[11px] font-semibold uppercase transition-all duration-200`};
-    color: ${({ $active }) => ($active ? '#ffffff' : '#a3a3b2')};
-    background: ${({ $active }) => ($active ? '#1a1428' : '#0f0f16')};
-    border-left: 1px solid rgba(139, 92, 246, 0.2);
+    ${tw`px-3 py-1.5 text-[11px] font-semibold transition-all duration-200`};
+    color: ${({ $active }) => ($active ? '#0a0908' : '#b0aaa0')};
+    background: ${({ $active }) => ($active ? 'var(--el7-accent)' : '#12110f')};
+    border-left: 1px solid rgba(242, 238, 230, 0.2);
 
     &:first-child {
         border-left: 0;
     }
 
     &:hover {
-        color: #ffffff;
-        background: rgba(139, 92, 246, 0.14);
+        color: ${({ $active }) => ($active ? '#0a0908' : '#f2eee6')};
+        background: ${({ $active }) => ($active ? 'var(--el7-accent)' : 'rgba(242, 238, 230, 0.1)')};
     }
 `;
 
 const BarTrack = styled.div`
     ${tw`h-2 rounded-full overflow-hidden`};
-    background: #15151d;
-    border: 1px solid rgba(139, 92, 246, 0.22);
+    background: #1e1c18;
+    border: 1px solid rgba(242, 238, 230, 0.22);
 `;
 
 const emptyState: DanexCOverviewResponse = {
@@ -175,9 +150,9 @@ const normalizeOverview = (data: Partial<DanexCOverviewResponse> | null | undefi
 };
 
 const threatColor = (level: string): string => {
-    if (level === 'high') return '#ef4444';
-    if (level === 'medium') return '#f59e0b';
-    return '#10b981';
+    if (level === 'high') return '#d8c3b8';
+    if (level === 'medium') return '#b0aaa0';
+    return '#e8e2d6';
 };
 
 const counterStep = (target: number, progress: number) => Math.round(target * (1 - Math.pow(1 - progress, 3)));
@@ -355,20 +330,20 @@ export default () => {
                 {
                     label: 'Allowed',
                     data: source.map((p) => Number(p.allowed || 0)),
-                    borderColor: '#8b5cf6',
-                    backgroundColor: 'rgba(139, 92, 246, 0.1)',
-                    pointBackgroundColor: '#a78bfa',
-                    pointBorderColor: '#0b0b10',
+                    borderColor: '#e8e2d6',
+                    backgroundColor: 'rgba(242, 238, 230, 0.1)',
+                    pointBackgroundColor: '#b0aaa0',
+                    pointBorderColor: '#12110f',
                     fill: true,
                     tension: 0.34,
                 },
                 {
                     label: 'Denied',
                     data: source.map((p) => Number(p.denied || 0)),
-                    borderColor: '#ef4444',
-                    backgroundColor: 'rgba(239, 68, 68, 0.08)',
-                    pointBackgroundColor: '#ef4444',
-                    pointBorderColor: '#0b0b10',
+                    borderColor: '#d8c3b8',
+                    backgroundColor: 'rgba(216, 195, 184, 0.08)',
+                    pointBackgroundColor: '#d8c3b8',
+                    pointBorderColor: '#12110f',
                     fill: true,
                     tension: 0.34,
                 },
@@ -384,24 +359,24 @@ export default () => {
             interaction: { intersect: false, mode: 'index' as const },
             plugins: {
                 legend: {
-                    labels: { color: '#a3a3b2', boxWidth: 10, boxHeight: 10 },
+                    labels: { color: '#b0aaa0', boxWidth: 10, boxHeight: 10 },
                 },
                 tooltip: {
-                    backgroundColor: '#0b0b10',
-                    borderColor: 'rgba(139, 92, 246, 0.45)',
+                    backgroundColor: '#12110f',
+                    borderColor: 'rgba(242, 238, 230, 0.45)',
                     borderWidth: 1,
-                    titleColor: '#ffffff',
-                    bodyColor: '#d4d4df',
+                    titleColor: '#f2eee6',
+                    bodyColor: '#d8d2c7',
                 },
             },
             scales: {
                 x: {
-                    ticks: { color: '#74748a', maxRotation: 0, autoSkip: true },
-                    grid: { color: 'rgba(139, 92, 246, 0.08)' },
+                    ticks: { color: '#857f75', maxRotation: 0, autoSkip: true },
+                    grid: { color: 'rgba(242, 238, 230, 0.08)' },
                 },
                 y: {
-                    ticks: { color: '#74748a' },
-                    grid: { color: 'rgba(139, 92, 246, 0.08)' },
+                    ticks: { color: '#857f75' },
+                    grid: { color: 'rgba(242, 238, 230, 0.08)' },
                 },
             },
         }),
@@ -409,10 +384,10 @@ export default () => {
     );
 
     const stats = [
-        ['Total Requests', overview.metrics.total_requests || 0, '#a78bfa', faChartLine, 'Live sampled traffic'],
-        ['Denied Requests', overview.metrics.denied_requests || 0, '#ef4444', faTimes, `${overview.metrics.denied_percentage || 0}% of total`],
-        ['Allowed Requests', overview.metrics.allowed_requests || 0, '#10b981', faCheck, `${overview.metrics.allowed_percentage || 0}% of total`],
-        ['Bypassed Requests', overview.metrics.bypassed_requests || 0, '#f59e0b', faExclamationTriangle, `${overview.metrics.bypassed_percentage || 0}% of total`],
+        ['Total Requests', overview.metrics.total_requests || 0, '#b0aaa0', faChartLine, 'Live sampled traffic'],
+        ['Denied Requests', overview.metrics.denied_requests || 0, '#d8c3b8', faTimes, `${overview.metrics.denied_percentage || 0}% of total`],
+        ['Allowed Requests', overview.metrics.allowed_requests || 0, '#e8e2d6', faCheck, `${overview.metrics.allowed_percentage || 0}% of total`],
+        ['Bypassed Requests', overview.metrics.bypassed_requests || 0, '#b0aaa0', faExclamationTriangle, `${overview.metrics.bypassed_percentage || 0}% of total`],
     ] as const;
 
     return (
@@ -421,13 +396,13 @@ export default () => {
                 {toast && (
                     <div
                         css={tw`fixed right-4 top-20 z-50 rounded-lg border px-4 py-3 text-sm text-neutral-100 shadow-xl`}
-                        style={{ background: '#0b0b10', borderColor: 'rgba(139, 92, 246, 0.46)' }}
+                        style={{ background: '#12110f', borderColor: 'rgba(242, 238, 230, 0.46)' }}
                     >
                         {toast}
                     </div>
                 )}
                 {error && (
-                    <div css={tw`rounded-lg border border-red-700 bg-red-900/20 px-3 py-2 text-sm text-red-200`}>
+                    <div css={tw`rounded-lg border border-neutral-700 bg-neutral-900/20 px-3 py-2 text-sm text-neutral-200`}>
                         {error}
                     </div>
                 )}
@@ -453,22 +428,22 @@ export default () => {
                         </div>
                         <div css={tw`grid grid-cols-2 gap-2 sm:grid-cols-4 xl:min-w-[520px]`}>
                             <MiniMetric>
-                                <p css={tw`text-[10px] uppercase tracking-wider text-neutral-500`}>Connection</p>
+                                <p css={tw`text-[10px] tracking-wide text-neutral-500`}>Connection</p>
                                 <p css={tw`mt-1 text-sm font-semibold text-neutral-100`}>
-                                    <span css={tw`mr-2 inline-block h-2 w-2 rounded-full`} style={{ background: isConnected ? '#10b981' : '#f59e0b', boxShadow: `0 0 14px ${isConnected ? '#10b981' : '#f59e0b'}` }} />
+                                    <span css={tw`mr-2 inline-block h-2 w-2 rounded-full`} style={{ background: isConnected ? '#e8e2d6' : '#b0aaa0' }} />
                                     {isConnected ? 'Live WS' : 'Polling'}
                                 </p>
                             </MiniMetric>
                             <MiniMetric>
-                                <p css={tw`text-[10px] uppercase tracking-wider text-neutral-500`}>Requests/min</p>
-                                <p css={tw`mt-1 text-lg font-bold text-purple-100`}>{derived.rpm.toLocaleString()}</p>
+                                <p css={tw`text-[10px] tracking-wide text-neutral-500`}>Requests/min</p>
+                                <p css={tw`mt-1 text-lg font-bold text-neutral-100`}>{derived.rpm.toLocaleString()}</p>
                             </MiniMetric>
                             <MiniMetric>
-                                <p css={tw`text-[10px] uppercase tracking-wider text-neutral-500`}>Denied rate</p>
+                                <p css={tw`text-[10px] tracking-wide text-neutral-500`}>Denied rate</p>
                                 <p css={tw`mt-1 text-lg font-bold`} style={{ color: threatColor(overview.threat.level) }}>{derived.denyRate}%</p>
                             </MiniMetric>
                             <MiniMetric>
-                                <p css={tw`text-[10px] uppercase tracking-wider text-neutral-500`}>Updated</p>
+                                <p css={tw`text-[10px] tracking-wide text-neutral-500`}>Updated</p>
                                 <p css={tw`mt-1 text-sm font-semibold text-neutral-100`}>{lastUpdated ? lastUpdated.toLocaleTimeString() : 'booting'}</p>
                             </MiniMetric>
                         </div>
@@ -493,7 +468,7 @@ export default () => {
                                 <p css={tw`mt-2 text-xl font-bold text-neutral-100`}>{derived.allowedRate}% allowed</p>
                                 <p css={tw`mt-1 text-xs text-neutral-400`}>{derived.bypassRate}% bypassed by safe-path logic</p>
                             </div>
-                            <FontAwesomeIcon icon={faBolt} css={tw`text-3xl text-purple-300`} />
+                            <FontAwesomeIcon icon={faBolt} css={tw`text-3xl text-neutral-300`} />
                         </div>
                     </Surface>
                     <Surface $delay={240}>
@@ -503,7 +478,7 @@ export default () => {
                                 <p css={tw`mt-2 text-xl font-bold text-neutral-100`}>{derived.protectedPaths.toLocaleString()} tracked</p>
                                 <p css={tw`mt-1 text-xs text-neutral-400`}>Sorted by volume or denied ratio</p>
                             </div>
-                            <FontAwesomeIcon icon={faFire} css={tw`text-3xl text-yellow-300`} />
+                            <FontAwesomeIcon icon={faFire} css={tw`text-3xl text-neutral-300`} />
                         </div>
                     </Surface>
                 </div>
@@ -519,7 +494,7 @@ export default () => {
                                     </StatValue>
                                     <p css={tw`mt-1 text-[12px] text-neutral-400`}>{subtitle}</p>
                                 </div>
-                                <div css={tw`rounded-lg border p-3`} style={{ borderColor: 'rgba(139, 92, 246, 0.28)', color, background: '#111117' }}>
+                                <div css={tw`rounded-lg border p-3`} style={{ borderColor: 'rgba(242, 238, 230, 0.28)', color, background: '#181613' }}>
                                     <FontAwesomeIcon icon={icon} />
                                 </div>
                             </div>
@@ -532,7 +507,7 @@ export default () => {
                         <div css={tw`relative z-10 h-full`}>
                             <div css={tw`flex items-center justify-between mb-3`}>
                                 <Label>Traffic Timeline</Label>
-                                <p css={tw`text-[11px] uppercase tracking-wider text-neutral-500`}>{windowMinutes === 360 ? '6h' : `${windowMinutes}m`} rolling</p>
+                                <p css={tw`text-[11px] tracking-wide text-neutral-500`}>{windowMinutes === 360 ? '6h' : `${windowMinutes}m`} rolling</p>
                             </div>
                             <div css={tw`h-[272px]`}>
                                 <Line data={chartData} options={chartOptions} />
@@ -546,19 +521,19 @@ export default () => {
                                 <Label>Threat Level</Label>
                                 <FontAwesomeIcon icon={faShieldAlt} style={{ color: threatColor(overview.threat.level) }} />
                             </div>
-                            <p css={tw`mt-3 text-4xl font-bold uppercase`} style={{ color: threatColor(overview.threat.level) }}>
+                            <p css={tw`mt-3 text-4xl font-bold`} style={{ color: threatColor(overview.threat.level) }}>
                                 {overview.threat.level}
                             </p>
                             <BarTrack css={tw`mt-4 h-4`}>
                                 <div
                                     css={tw`h-full transition-all duration-700`}
-                                    style={{ width: `${overview.threat.score}%`, background: threatColor(overview.threat.level), boxShadow: `0 0 20px ${threatColor(overview.threat.level)}` }}
+                                    style={{ width: `${overview.threat.score}%`, background: threatColor(overview.threat.level) }}
                                 />
                             </BarTrack>
                             <p css={tw`mt-2 text-xs text-neutral-400`}>Score: {overview.threat.score}/100 · {derived.denyRate}% denied</p>
                             <div css={tw`mt-4 space-y-1`}>
                                 {(overview.threat.reason_codes || []).slice(0, 6).map((r) => (
-                                    <div key={r} css={tw`rounded border px-2 py-1 text-[11px] text-purple-200 font-mono`} style={{ borderColor: 'rgba(139, 92, 246, 0.2)', background: '#111117' }}>
+                                    <div key={r} css={tw`rounded border px-2 py-1 text-[11px] text-neutral-200 font-mono`} style={{ borderColor: 'rgba(242, 238, 230, 0.2)', background: '#181613' }}>
                                         {r}
                                     </div>
                                 ))}
@@ -572,7 +547,7 @@ export default () => {
                         <div css={tw`relative z-10`}>
                             <div css={tw`flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-3`}>
                                 <Label>Most Targeted Paths</Label>
-                                <div css={tw`inline-flex rounded-lg border overflow-hidden self-start`} style={{ borderColor: 'rgba(139, 92, 246, 0.24)' }}>
+                                <div css={tw`inline-flex rounded-lg border overflow-hidden self-start`} style={{ borderColor: 'rgba(242, 238, 230, 0.24)' }}>
                                     <Segment type={'button'} $active={sortBy === 'count'} onClick={() => setSortBy('count')}>count</Segment>
                                     <Segment type={'button'} $active={sortBy === 'denied_ratio'} onClick={() => setSortBy('denied_ratio')}>denied ratio</Segment>
                                 </div>
@@ -580,7 +555,7 @@ export default () => {
                             <div css={tw`hidden overflow-auto sm:block`}>
                                 <table css={tw`w-full text-sm`}>
                                     <thead>
-                                        <tr css={tw`text-left text-[11px] uppercase tracking-wider text-neutral-500`}>
+                                        <tr css={tw`text-left text-[11px] tracking-wide text-neutral-500`}>
                                             <th css={tw`py-2 pr-3`}>Path</th>
                                             <th css={tw`py-2 px-3`}>Requests</th>
                                             <th css={tw`py-2 px-3`}>Denied</th>
@@ -589,17 +564,17 @@ export default () => {
                                     </thead>
                                     <tbody>
                                         {sortedPaths.map((row: DanexCTargetPath, index) => (
-                                            <tr key={row.path} css={tw`border-t transition-colors duration-150`} style={{ borderColor: 'rgba(139, 92, 246, 0.14)', animation: `danex-fade-up 280ms var(--el7-ease) ${index * 35}ms both` }}>
+                                            <tr key={row.path} css={tw`border-t transition-colors duration-150`} style={{ borderColor: 'rgba(242, 238, 230, 0.14)', animation: `danex-fade-up 280ms var(--el7-ease) ${index * 35}ms both` }}>
                                                 <td css={tw`py-2 pr-3 font-mono text-[12px] text-neutral-200 break-all`}>{row.path || '/'}</td>
-                                                <td css={tw`py-2 px-3 text-purple-200`}>{Number(row.count || 0).toLocaleString()}</td>
-                                                <td css={tw`py-2 px-3 text-red-300`}>{Number(row.denied || 0).toLocaleString()}</td>
+                                                <td css={tw`py-2 px-3 text-neutral-200`}>{Number(row.count || 0).toLocaleString()}</td>
+                                                <td css={tw`py-2 px-3 text-neutral-300`}>{Number(row.denied || 0).toLocaleString()}</td>
                                                 <td css={tw`py-2 pl-3 min-w-[140px]`}>
                                                     <BarTrack>
                                                         <div
                                                             css={tw`h-full transition-all duration-500`}
                                                             style={{
                                                                 width: `${Math.min(100, row.denied_ratio)}%`,
-                                                                background: row.denied_ratio >= 70 ? '#ef4444' : row.denied_ratio >= 40 ? '#f59e0b' : '#10b981',
+                                                                background: row.denied_ratio >= 70 ? '#d8c3b8' : row.denied_ratio >= 40 ? '#b0aaa0' : '#e8e2d6',
                                                             }}
                                                         />
                                                     </BarTrack>
@@ -618,16 +593,16 @@ export default () => {
                             </div>
                             <div css={tw`space-y-2 sm:hidden`}>
                                 {sortedPaths.map((row: DanexCTargetPath) => (
-                                    <div key={row.path} css={tw`rounded-lg border p-3`} style={{ background: '#111117', borderColor: 'rgba(139, 92, 246, 0.16)' }}>
+                                    <div key={row.path} css={tw`rounded-lg border p-3`} style={{ background: '#181613', borderColor: 'rgba(242, 238, 230, 0.16)' }}>
                                         <p css={tw`font-mono text-xs text-neutral-100 break-all`}>{row.path || '/'}</p>
                                         <div css={tw`mt-2 grid grid-cols-2 gap-2 text-xs`}>
                                             <div>
                                                 <Label>Requests</Label>
-                                                <p css={tw`mt-1 font-semibold text-purple-200`}>{Number(row.count || 0).toLocaleString()}</p>
+                                                <p css={tw`mt-1 font-semibold text-neutral-200`}>{Number(row.count || 0).toLocaleString()}</p>
                                             </div>
                                             <div>
                                                 <Label>Denied</Label>
-                                                <p css={tw`mt-1 font-semibold text-red-300`}>{Number(row.denied || 0).toLocaleString()}</p>
+                                                <p css={tw`mt-1 font-semibold text-neutral-300`}>{Number(row.denied || 0).toLocaleString()}</p>
                                             </div>
                                         </div>
                                         <BarTrack css={tw`mt-3`}>
@@ -635,14 +610,14 @@ export default () => {
                                                 css={tw`h-full transition-all duration-500`}
                                                 style={{
                                                     width: `${Math.min(100, row.denied_ratio)}%`,
-                                                    background: row.denied_ratio >= 70 ? '#ef4444' : row.denied_ratio >= 40 ? '#f59e0b' : '#10b981',
+                                                    background: row.denied_ratio >= 70 ? '#d8c3b8' : row.denied_ratio >= 40 ? '#b0aaa0' : '#e8e2d6',
                                                 }}
                                             />
                                         </BarTrack>
                                     </div>
                                 ))}
                                 {sortedPaths.length === 0 && (
-                                    <p css={tw`rounded-lg border px-3 py-4 text-center text-sm text-neutral-400`} style={{ background: '#111117', borderColor: 'rgba(139, 92, 246, 0.16)' }}>
+                                    <p css={tw`rounded-lg border px-3 py-4 text-center text-sm text-neutral-400`} style={{ background: '#181613', borderColor: 'rgba(242, 238, 230, 0.16)' }}>
                                         {loading ? 'Loading telemetry...' : 'No path data available.'}
                                     </p>
                                 )}
@@ -654,7 +629,7 @@ export default () => {
                         <div css={tw`relative z-10 space-y-3`}>
                             <div css={tw`flex items-center justify-between`}>
                                 <Label>System Config</Label>
-                                <FontAwesomeIcon icon={faSlidersH} css={tw`text-purple-300`} />
+                                <FontAwesomeIcon icon={faSlidersH} css={tw`text-neutral-300`} />
                             </div>
                             {[
                                 ['Rate limit', overview.system_config.rate_limit],
@@ -666,8 +641,8 @@ export default () => {
                                 ['Mode', overview.system_config.protection_mode],
                                 ['Uptime', overview.system_config.uptime],
                             ].map(([k, v]) => (
-                                <div key={String(k)} css={tw`flex items-center justify-between gap-3 rounded border px-3 py-2 text-xs`} style={{ background: '#111117', borderColor: 'rgba(139, 92, 246, 0.16)' }}>
-                                    <span css={tw`text-neutral-500 uppercase tracking-wider`}>{k}</span>
+                                <div key={String(k)} css={tw`flex items-center justify-between gap-3 rounded border px-3 py-2 text-xs`} style={{ background: '#181613', borderColor: 'rgba(242, 238, 230, 0.16)' }}>
+                                    <span css={tw`text-neutral-500 tracking-wide`}>{k}</span>
                                     <span css={tw`text-neutral-100 font-mono text-right`}>{v}</span>
                                 </div>
                             ))}
@@ -679,18 +654,18 @@ export default () => {
                     <div css={tw`relative z-10`}>
                         <div css={tw`flex items-center justify-between`}>
                             <Label>Live Request Feed</Label>
-                            <div css={tw`flex items-center gap-2 text-[11px] uppercase tracking-wider text-neutral-500`}>
+                            <div css={tw`flex items-center gap-2 text-[11px] tracking-wide text-neutral-500`}>
                                 <FontAwesomeIcon icon={faClock} />
                                 {lastUpdated ? lastUpdated.toLocaleTimeString() : 'waiting'}
                             </div>
                         </div>
                         <div css={tw`mt-3 max-h-[230px] overflow-auto space-y-1`}>
                             {feed.slice(0, 40).map((item, idx) => (
-                                <div key={`${item.timestamp}-${idx}`} css={tw`rounded border px-3 py-2 text-xs font-mono flex items-start gap-2`} style={{ background: '#111117', borderColor: 'rgba(139, 92, 246, 0.12)' }}>
+                                <div key={`${item.timestamp}-${idx}`} css={tw`rounded border px-3 py-2 text-xs font-mono flex items-start gap-2`} style={{ background: '#181613', borderColor: 'rgba(242, 238, 230, 0.12)' }}>
                                     <span css={tw`text-neutral-500 flex-shrink-0`}>{new Date(item.timestamp).toLocaleTimeString()}</span>
                                     <span
                                         css={tw`flex-shrink-0`}
-                                        style={{ color: item.severity === 'danger' ? '#ef4444' : item.severity === 'warning' ? '#f59e0b' : '#8b5cf6' }}
+                                        style={{ color: item.severity === 'danger' ? '#d8c3b8' : item.severity === 'warning' ? '#b0aaa0' : '#e8e2d6' }}
                                     >
                                         [{item.severity.toUpperCase()}]
                                     </span>
@@ -698,7 +673,7 @@ export default () => {
                                 </div>
                             ))}
                             {feed.length === 0 && (
-                                <p css={tw`rounded border px-3 py-3 text-sm text-neutral-400`} style={{ background: '#111117', borderColor: 'rgba(139, 92, 246, 0.12)' }}>
+                                <p css={tw`rounded border px-3 py-3 text-sm text-neutral-400`} style={{ background: '#181613', borderColor: 'rgba(242, 238, 230, 0.12)' }}>
                                     No live events available.
                                 </p>
                             )}

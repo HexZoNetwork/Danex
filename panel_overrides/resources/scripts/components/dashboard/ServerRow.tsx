@@ -13,10 +13,10 @@ import isEqual from 'react-fast-compare';
 const isAlarmState = (current: number, limit: number): boolean => limit > 0 && current / (limit * 1024 * 1024) >= 0.9;
 
 const statusColor = (status: ServerPowerState | undefined, suspended: boolean) => {
-    if (suspended) return '#ef4444';
-    if (!status || status === 'offline') return '#74748a';
-    if (status === 'running') return '#10b981';
-    return '#f59e0b';
+    if (suspended) return '#d8c3b8';
+    if (!status || status === 'offline') return '#857f75';
+    if (status === 'running') return '#e8e2d6';
+    return '#b0aaa0';
 };
 
 const StatusIndicatorBox = styled(Link)<{ $status: ServerPowerState | undefined; $suspended: boolean; $compact?: boolean }>`
@@ -27,79 +27,25 @@ const StatusIndicatorBox = styled(Link)<{ $status: ServerPowerState | undefined;
     min-height: auto;
     height: ${({ $compact }) => ($compact ? 'auto' : '100%')};
     gap: ${({ $compact }) => ($compact ? '0.75rem' : '0.65rem')};
-    padding: ${({ $compact }) => ($compact ? '0.85rem' : '0.85rem')};
-    background: #0b0b10;
-    border: 1px solid rgba(139, 92, 246, 0.24);
-    box-shadow: 0 16px 34px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-    transition: transform 240ms var(--el7-ease), border-color 240ms var(--el7-ease), box-shadow 240ms var(--el7-ease), background 240ms var(--el7-ease);
-
-    &::before {
-        content: '';
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        border-top: 1px solid rgba(255, 255, 255, 0.05);
-        background:
-            linear-gradient(90deg, transparent, rgba(139, 92, 246, 0.05), transparent),
-            repeating-linear-gradient(90deg, rgba(255,255,255,0.018) 0 1px, transparent 1px 44px);
-        opacity: 0.7;
-        transform: translateX(-20%);
-        transition: transform 700ms var(--el7-ease), opacity 240ms var(--el7-ease);
-    }
-
-    & .status-bar {
-        position: absolute;
-        left: ${({ $compact }) => ($compact ? '0' : '1rem')};
-        right: ${({ $compact }) => ($compact ? 'auto' : '1rem')};
-        top: ${({ $compact }) => ($compact ? '0.5rem' : '0')};
-        bottom: ${({ $compact }) => ($compact ? '0.5rem' : 'auto')};
-        width: ${({ $compact }) => ($compact ? '3px' : 'auto')};
-        height: ${({ $compact }) => ($compact ? 'auto' : '3px')};
-        border-radius: 999px;
-        background: ${({ $status, $suspended }) => statusColor($status, $suspended)};
-        box-shadow: 0 0 18px ${({ $status, $suspended }) => statusColor($status, $suspended)};
-    }
-
-    & .server-card-open {
-        opacity: ${({ $compact }) => ($compact ? 1 : 0)};
-        transform: ${({ $compact }) => ($compact ? 'none' : 'translateX(-4px)')};
-        transition: opacity 220ms var(--el7-ease), transform 220ms var(--el7-ease);
-    }
+    padding: ${({ $compact }) => ($compact ? '0.9rem' : '1rem')};
+    background: var(--el7-surface);
+    border: 1px solid var(--el7-border-soft);
+    box-shadow: var(--el7-shadow);
+    transition: transform 220ms var(--el7-ease), border-color 220ms var(--el7-ease), box-shadow 220ms var(--el7-ease), background 220ms var(--el7-ease);
 
     &:hover {
-        transform: translateY(${({ $compact }) => ($compact ? '-3px' : '-4px')});
-        background: #111117;
-        border-color: rgba(139, 92, 246, 0.7);
-        box-shadow: 0 24px 58px rgba(0, 0, 0, 0.54), 0 0 32px rgba(139, 92, 246, 0.24);
-    }
-
-    &:hover::before {
-        opacity: 1;
-        transform: translateX(10%);
-    }
-
-    &:hover .server-card-open {
-        opacity: 1;
-        transform: translateY(0);
+        transform: translateY(${({ $compact }) => ($compact ? '-2px' : '-3px')});
+        background: var(--el7-surface-strong);
+        border-color: var(--el7-border);
+        box-shadow: 0 22px 48px rgba(0, 0, 0, 0.38);
     }
 
     @media (max-width: 640px) {
         display: flex;
         flex-direction: column;
         gap: ${({ $compact }) => ($compact ? '0.65rem' : '0.7rem')};
-        padding: ${({ $compact }) => ($compact ? '0.72rem' : '0.78rem')};
+        padding: ${({ $compact }) => ($compact ? '0.8rem' : '0.85rem')};
         border-radius: 0.85rem;
-        border-color: rgba(139, 92, 246, 0.32);
-        box-shadow: 0 14px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-
-        & .status-bar {
-            left: 0.7rem;
-            right: 0.7rem;
-            top: 0;
-            bottom: auto;
-            width: auto;
-            height: 3px;
-        }
 
         &:hover {
             transform: none;
@@ -109,10 +55,9 @@ const StatusIndicatorBox = styled(Link)<{ $status: ServerPowerState | undefined;
 
 const IconBox = styled.div`
     ${tw`rounded-lg w-11 h-11 flex items-center justify-center p-3 flex-shrink-0`};
-    background: #111117;
-    border: 1px solid rgba(139, 92, 246, 0.36);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 0 20px rgba(139, 92, 246, 0.16);
-    color: #a78bfa;
+    background: var(--el7-surface-strong);
+    border: 1px solid var(--el7-border-soft);
+    color: var(--el7-text-muted);
 
     @media (max-width: 640px) {
         width: 2.25rem;
@@ -124,34 +69,30 @@ const IconBox = styled.div`
 
 const ResourceCell = styled.div<{ $alarm?: boolean; $compact?: boolean }>`
     ${tw`rounded-lg border px-2 py-2 min-w-0`};
-    background: #111117;
-    border-color: ${({ $alarm }) => ($alarm ? 'rgba(239, 68, 68, 0.42)' : 'rgba(139, 92, 246, 0.18)')};
+    background: var(--el7-surface-strong);
+    border-color: ${({ $alarm }) => ($alarm ? 'rgba(216, 195, 184, 0.4)' : 'var(--el7-border-soft)')};
 
     svg {
-        color: ${({ $alarm }) => ($alarm ? '#ef4444' : '#a78bfa')};
+        color: ${({ $alarm }) => ($alarm ? '#d8c3b8' : 'var(--el7-text-dim)')};
     }
 
     @media (max-width: 640px) {
         padding: ${({ $compact }) => ($compact ? '0.5rem 0.55rem' : '0.55rem 0.6rem')};
         border-radius: 0.7rem;
-        background: #111117;
-        border-color: ${({ $alarm }) => ($alarm ? 'rgba(239, 68, 68, 0.48)' : 'rgba(139, 92, 246, 0.26)')};
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
     }
 `;
 
 const Meter = styled.div<{ $value: number; $alarm?: boolean }>`
-    ${tw`mt-2 h-1.5 rounded-full overflow-hidden`};
-    background: #09090d;
-    border: 1px solid rgba(139, 92, 246, 0.12);
+    ${tw`mt-2 h-1 rounded-full overflow-hidden`};
+    background: rgba(242, 238, 230, 0.08);
+    border: 1px solid var(--el7-border-soft);
 
     &::after {
         content: '';
         display: block;
         height: 100%;
         width: ${({ $value }) => `${Math.max(0, Math.min(100, $value))}%`};
-        background: ${({ $alarm }) => ($alarm ? '#ef4444' : '#8b5cf6')};
-        box-shadow: 0 0 14px ${({ $alarm }) => ($alarm ? 'rgba(239, 68, 68, 0.5)' : 'rgba(139, 92, 246, 0.5)')};
+        background: ${({ $alarm }) => ($alarm ? '#d8c3b8' : 'var(--el7-accent)')};
         transition: width 400ms var(--el7-ease);
     }
 `;
@@ -187,7 +128,7 @@ const ResourceMetric = ({
             <div css={compact ? tw`flex flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2` : tw`flex items-center justify-between gap-2`}>
                 <div css={tw`flex items-center min-w-0`}>
                     <FontAwesomeIcon icon={icon} css={compact ? tw`mr-1.5 flex-shrink-0 text-[10px]` : tw`mr-2 flex-shrink-0`} />
-                    <span css={compact ? tw`text-[10px] uppercase tracking-wider text-neutral-500` : tw`text-[11px] sm:text-xs uppercase tracking-wider text-neutral-500`}>{label}</span>
+                    <span css={compact ? tw`text-[10px] tracking-wide text-neutral-500` : tw`text-[11px] sm:text-xs tracking-wide text-neutral-500`}>{label}</span>
                 </div>
                 <span css={compact ? tw`max-w-full truncate text-left text-[10px] font-mono text-neutral-100 sm:max-w-[52%] sm:text-right` : tw`max-w-[52%] truncate text-right text-[11px] sm:text-xs font-mono text-neutral-100`}>{value}</span>
             </div>
@@ -315,15 +256,14 @@ const ServerRow = ({ server, className, eager = false, compact = false }: { serv
     return (
         <div className={className} ref={rowRef}>
             <StatusIndicatorBox to={`/server/${server.id}`} $status={statusForColor} $suspended={isSuspended} $compact={compact}>
-                <div className={'status-bar'} />
-                <div css={identityCss} style={compact ? undefined : { borderColor: 'rgba(139, 92, 246, 0.18)' }}>
+                <div css={identityCss} style={compact ? undefined : { borderColor: 'var(--el7-border-soft)' }}>
                     <IconBox>
                         <FontAwesomeIcon icon={faServer} />
                     </IconBox>
                     <div css={tw`ml-2.5 sm:ml-3 min-w-0 flex-1`}>
                         <div css={tw`flex flex-wrap items-start justify-between gap-2`}>
-                            <p css={tw`min-w-0 flex-1 text-sm sm:text-base leading-snug break-words text-white font-semibold`}>{server.name}</p>
-                            <span css={tw`rounded border px-2 py-0.5 text-[10px] uppercase tracking-wider flex-shrink-0 leading-4`} style={{ color: resourceError && !stats ? '#f59e0b' : statusColor(statusForColor, isSuspended), borderColor: 'rgba(139, 92, 246, 0.2)', background: '#111117' }}>
+                            <p css={tw`min-w-0 flex-1 text-sm sm:text-base leading-snug break-words font-semibold`} style={{ color: 'var(--el7-text)' }}>{server.name}</p>
+                            <span css={tw`rounded border px-2 py-0.5 text-[10px] tracking-wide flex-shrink-0 leading-4`} style={{ color: resourceError && !stats ? '#b0aaa0' : statusColor(statusForColor, isSuspended), borderColor: 'var(--el7-border-soft)', background: 'var(--el7-surface-strong)' }}>
                                 {status}
                             </span>
                         </div>
@@ -331,19 +271,16 @@ const ServerRow = ({ server, className, eager = false, compact = false }: { serv
                             {server.description || 'No description configured.'}
                         </p>
                         <div css={compact ? tw`mt-1 flex items-center text-xs text-neutral-500 lg:hidden` : tw`mt-2 flex items-center text-xs text-neutral-500`}>
-                            <FontAwesomeIcon icon={faEthernet} css={tw`mr-2 text-purple-300`} />
+                            <FontAwesomeIcon icon={faEthernet} css={tw`mr-2 text-neutral-300`} />
                             <span css={tw`font-mono truncate`}>{allocation || 'no allocation'}</span>
                         </div>
-                        {!compact && (
-                            <div className={'server-card-open'} css={tw`mt-2 h-0.5 w-12 rounded-full`} style={{ background: 'rgba(139, 92, 246, 0.75)', boxShadow: '0 0 14px rgba(139, 92, 246, 0.45)' }} />
-                        )}
                     </div>
                 </div>
 
                 <div css={networkCss}>
-                    <div css={tw`rounded-lg border px-3 py-2 w-full`} style={{ background: '#111117', borderColor: 'rgba(139, 92, 246, 0.18)' }}>
-                        <div css={tw`flex items-center text-xs text-neutral-500 uppercase tracking-wider`}>
-                            <FontAwesomeIcon icon={faEthernet} css={tw`mr-2 text-purple-300`} />
+                    <div css={tw`rounded-lg border px-3 py-2 w-full`} style={{ background: 'var(--el7-surface-strong)', borderColor: 'var(--el7-border-soft)' }}>
+                        <div css={tw`flex items-center text-xs text-neutral-500 tracking-wide`}>
+                            <FontAwesomeIcon icon={faEthernet} css={tw`mr-2 text-neutral-300`} />
                             Network
                         </div>
                         <p css={tw`mt-1 text-xs font-mono text-neutral-200 truncate`}>{allocation || 'no allocation'}</p>
@@ -353,15 +290,15 @@ const ServerRow = ({ server, className, eager = false, compact = false }: { serv
                 <div css={resourcesCss}>
                     {!stats || isSuspended ? (
                         isSuspended ? (
-                            <div css={tw`rounded-lg border px-3 py-4 text-center text-sm text-red-200`} style={{ background: '#111117', borderColor: 'rgba(239, 68, 68, 0.38)' }}>
+                            <div css={tw`rounded-lg border px-3 py-4 text-center text-sm text-neutral-300`} style={{ background: 'var(--el7-surface-strong)', borderColor: 'rgba(216, 195, 184, 0.34)' }}>
                                 {server.status === 'suspended' ? 'Suspended' : 'Connection Error'}
                             </div>
                         ) : resourceError ? (
-                            <div css={tw`rounded-lg border px-3 py-4 text-center text-sm text-yellow-200`} style={{ background: '#111117', borderColor: 'rgba(245, 158, 11, 0.34)' }}>
+                            <div css={tw`rounded-lg border px-3 py-4 text-center text-sm text-neutral-300`} style={{ background: 'var(--el7-surface-strong)', borderColor: 'rgba(176, 170, 160, 0.32)' }}>
                                 Poll delayed
                             </div>
                         ) : server.isTransferring || server.status ? (
-                            <div css={tw`rounded-lg border px-3 py-4 text-center text-sm text-neutral-300`} style={{ background: '#111117', borderColor: 'rgba(139, 92, 246, 0.18)' }}>
+                            <div css={tw`rounded-lg border px-3 py-4 text-center text-sm text-neutral-300`} style={{ background: 'var(--el7-surface-strong)', borderColor: 'var(--el7-border-soft)' }}>
                                 {server.isTransferring
                                     ? 'Transferring'
                                     : server.status === 'installing'

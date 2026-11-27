@@ -29,12 +29,14 @@ class VerifyReCaptcha
                     'secret' => $this->config->get('recaptcha.secret_key'),
                     'response' => $request->input('g-recaptcha-response'),
                 ],
+                'timeout' => 5,
+                'connect_timeout' => 3,
             ]);
 
             if ($res->getStatusCode() === 200) {
                 $result = json_decode($res->getBody());
 
-                if ($result->success && (!$this->config->get('recaptcha.verify_domain') || $this->isResponseVerified($result, $request))) {
+                if (is_object($result) && (bool) ($result->success ?? false) && (!$this->config->get('recaptcha.verify_domain') || $this->isResponseVerified($result, $request))) {
                     return $next($request);
                 }
             }
@@ -51,8 +53,16 @@ class VerifyReCaptcha
             return false;
         }
 
-        $url = parse_url($request->url());
+        // SEC-025: the Host header is client-controlled and must not decide which
+        // hostname a reCAPTCHA token is valid for. Compare against the configured
+        // application host instead.
+        $expectedHost = parse_url((string) $this->config->get('app.url'), PHP_URL_HOST);
+        $responseHost = strtolower(trim((string) ($result->hostname ?? '')));
 
-        return $result->hostname === array_get($url, 'host');
+        if (!is_string($expectedHost) || $expectedHost === '' || $responseHost === '') {
+            return false;
+        }
+
+        return hash_equals(strtolower($expectedHost), $responseHost);
     }
 }

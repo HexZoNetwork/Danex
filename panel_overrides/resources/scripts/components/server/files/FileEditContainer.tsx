@@ -156,62 +156,62 @@ const eslintConfigForFile = (file: string) => ({
         },
     },
     rules: {
-        'constructor-super': 'error',
-        'for-direction': 'error',
-        'getter-return': 'error',
-        'no-async-promise-executor': 'error',
-        'no-class-assign': 'error',
-        'no-compare-neg-zero': 'error',
-        'no-cond-assign': 'error',
-        'no-const-assign': 'error',
-        'no-constant-binary-expression': 'error',
-        'no-constant-condition': 'error',
-        'no-control-regex': 'error',
-        'no-debugger': 'warn',
-        'no-dupe-args': 'error',
-        'no-dupe-class-members': 'error',
-        'no-dupe-else-if': 'error',
-        'no-dupe-keys': 'error',
-        'no-duplicate-case': 'error',
-        'no-empty-character-class': 'error',
-        'no-empty-pattern': 'error',
-        'no-ex-assign': 'error',
-        'no-extra-boolean-cast': 'error',
-        'no-fallthrough': 'error',
-        'no-func-assign': 'error',
-        'no-import-assign': 'error',
-        'no-inner-declarations': 'error',
-        'no-invalid-regexp': 'error',
-        'no-irregular-whitespace': 'error',
-        'no-loss-of-precision': 'error',
-        'no-misleading-character-class': 'error',
-        'no-new-native-nonconstructor': 'error',
-        'no-obj-calls': 'error',
-        'no-prototype-builtins': 'error',
-        'no-redeclare': 'error',
-        'no-regex-spaces': 'error',
-        'no-self-assign': 'error',
-        'no-setter-return': 'error',
-        'no-shadow-restricted-names': 'error',
-        'no-sparse-arrays': 'error',
-        'no-this-before-super': 'error',
-        'no-undef': 'error',
-        'no-unexpected-multiline': 'error',
-        'no-unreachable': 'error',
-        'no-unsafe-finally': 'error',
-        'no-unsafe-negation': 'error',
-        'no-unsafe-optional-chaining': 'error',
-        'no-unused-labels': 'error',
-        'no-useless-backreference': 'error',
-        'require-yield': 'error',
-        'use-isnan': 'error',
-        'valid-typeof': 'error',
+        'constructor-super': 2,
+        'for-direction': 2,
+        'getter-return': 2,
+        'no-async-promise-executor': 2,
+        'no-class-assign': 2,
+        'no-compare-neg-zero': 2,
+        'no-cond-assign': 2,
+        'no-const-assign': 2,
+        'no-constant-binary-expression': 2,
+        'no-constant-condition': 2,
+        'no-control-regex': 2,
+        'no-debugger': 1,
+        'no-dupe-args': 2,
+        'no-dupe-class-members': 2,
+        'no-dupe-else-if': 2,
+        'no-dupe-keys': 2,
+        'no-duplicate-case': 2,
+        'no-empty-character-class': 2,
+        'no-empty-pattern': 2,
+        'no-ex-assign': 2,
+        'no-extra-boolean-cast': 2,
+        'no-fallthrough': 2,
+        'no-func-assign': 2,
+        'no-import-assign': 2,
+        'no-inner-declarations': 2,
+        'no-invalid-regexp': 2,
+        'no-irregular-whitespace': 2,
+        'no-loss-of-precision': 2,
+        'no-misleading-character-class': 2,
+        'no-new-native-nonconstructor': 2,
+        'no-obj-calls': 2,
+        'no-prototype-builtins': 2,
+        'no-redeclare': 2,
+        'no-regex-spaces': 2,
+        'no-self-assign': 2,
+        'no-setter-return': 2,
+        'no-shadow-restricted-names': 2,
+        'no-sparse-arrays': 2,
+        'no-this-before-super': 2,
+        'no-undef': 2,
+        'no-unexpected-multiline': 2,
+        'no-unreachable': 2,
+        'no-unsafe-finally': 2,
+        'no-unsafe-negation': 2,
+        'no-unsafe-optional-chaining': 2,
+        'no-unused-labels': 2,
+        'no-useless-backreference': 2,
+        'require-yield': 2,
+        'use-isnan': 2,
+        'valid-typeof': 2,
     },
 });
 
 const parseJavaScriptProblems = (file: string, content: string): Problem[] => {
     try {
-        return eslintLinter.verify(content, eslintConfigForFile(file), { filename: file })
+        return eslintLinter.verify(content, eslintConfigForFile(file) as any, { filename: file })
             .filter((message) => message.severity > 0)
             .map((message) => ({
                 file,
@@ -268,21 +268,18 @@ const DockTabButton = styled.button<{ active?: boolean }>`
     width: 3rem;
     align-items: center;
     justify-content: center;
-    border: 1px solid ${({ active }) => active ? 'rgba(167, 139, 250, 0.68)' : 'rgba(139, 92, 246, 0.34)'};
-    border-radius: 9999px;
+    border: 1px solid ${({ active }) => active ? 'var(--el7-accent)' : 'rgba(242, 238, 230, 0.16)'};
+    border-radius: 10px;
     padding: 0;
-    background: ${({ active }) => active
-        ? 'radial-gradient(circle at 35% 25%, rgba(196, 181, 253, 0.42), rgba(139, 92, 246, 0.24) 42%, rgba(9, 9, 14, 0.98) 74%)'
-        : 'radial-gradient(circle at 35% 25%, rgba(167, 139, 250, 0.28), rgba(24, 24, 32, 0.96) 48%, rgba(7, 7, 11, 0.98) 78%)'};
-    color: ${({ active }) => active ? '#f5f3ff' : '#ddd6fe'};
-    box-shadow: ${({ active }) => active ? '0 0 26px rgba(139, 92, 246, 0.32)' : '0 12px 28px rgba(0, 0, 0, 0.45)'};
+    background: ${({ active }) => active ? 'var(--el7-accent)' : 'var(--el7-surface-strong)'};
+    color: ${({ active }) => active ? '#0a0908' : '#d8d2c7'};
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
     cursor: grab;
-    transition: transform 140ms ease, border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+    transition: transform 140ms ease, border-color 140ms ease, background 140ms ease;
 
     &:hover {
-        transform: translateX(-5px) scale(1.04);
-        border-color: rgba(167, 139, 250, 0.72);
-        box-shadow: 0 0 28px rgba(139, 92, 246, 0.34), 0 12px 28px rgba(0, 0, 0, 0.45);
+        transform: translateX(-2px);
+        border-color: rgba(242, 238, 230, 0.34);
     }
 
     &:active { cursor: grabbing; }
@@ -294,9 +291,9 @@ const DockTabButton = styled.button<{ active?: boolean }>`
         width: 1.65rem;
         align-items: center;
         justify-content: center;
-        border-radius: 9999px;
-        background: rgba(139, 92, 246, 0.18);
-        color: #ede9fe;
+        border-radius: 7px;
+        background: transparent;
+        color: inherit;
     }
 `;
 
@@ -307,12 +304,12 @@ const DockTabGlyph = ({ icon }: { icon: any }) => (
 const NavPill = ({ active, children, onClick }: { active: boolean; children: React.ReactNode; onClick: () => void }) => (
     <button
         type={'button'}
-        css={tw`relative rounded-md px-3 py-1 text-2xs font-semibold uppercase tracking-widest transition-colors duration-150 focus:outline-none`}
+        css={tw`relative rounded-md px-3 py-1 text-2xs font-semibold tracking-wide transition-colors duration-150 focus:outline-none`}
         style={{
-            background: active ? 'rgba(139, 92, 246, 0.22)' : 'rgba(11, 11, 16, 0.82)',
-            border: `1px solid ${active ? 'rgba(167, 139, 250, 0.58)' : 'rgba(139, 92, 246, 0.18)'}`,
-            color: active ? '#f4f4f5' : '#a3a3b2',
-            boxShadow: active ? 'inset 0 -2px 0 rgba(167, 139, 250, 0.72), 0 0 18px rgba(139, 92, 246, 0.16)' : 'none',
+            background: active ? 'rgba(242, 238, 230, 0.22)' : 'rgba(24, 22, 19, 0.86)',
+            border: `1px solid ${active ? 'rgba(176, 170, 160, 0.58)' : 'rgba(242, 238, 230, 0.18)'}`,
+            color: active ? '#f2eee6' : '#b0aaa0',
+            boxShadow: active ? 'inset 0 -2px 0 rgba(176, 170, 160, 0.72)' : 'none',
         }}
         onClick={onClick}
     >
@@ -336,14 +333,14 @@ const Panel = ({
         style={{
             height: compact ? '100%' : 'calc(100vh - 15.5rem)',
             maxHeight: compact ? undefined : '42rem',
-            background: 'linear-gradient(145deg, rgba(17, 17, 24, 0.98), rgba(7, 7, 11, 0.98))',
-            borderColor: 'rgba(139, 92, 246, 0.24)',
-            boxShadow: 'inset 0 1px 0 rgba(255,255,255,.045)',
+            background: '#12110f',
+            borderColor: 'rgba(242, 238, 230, 0.14)',
+            boxShadow: '0 18px 44px rgba(0, 0, 0, 0.4)',
         }}
     >
-        <div css={tw`flex items-center justify-between border-b px-3 py-2`} style={{ borderColor: 'rgba(139, 92, 246, 0.18)', background: 'rgba(11, 11, 16, 0.92)' }}>
-            <p css={tw`text-2xs font-semibold uppercase tracking-widest`} style={{ color: '#c4b5fd' }}>{title}</p>
-            {actions || <span css={tw`h-1.5 w-1.5 rounded-full`} style={{ background: '#8b5cf6', boxShadow: '0 0 14px rgba(139,92,246,.8)' }} />}
+        <div css={tw`flex items-center justify-between border-b px-3 py-2`} style={{ borderColor: 'rgba(242, 238, 230, 0.14)', background: '#181613' }}>
+            <p css={tw`text-2xs font-semibold tracking-wide`} style={{ color: '#b0aaa0' }}>{title}</p>
+            {actions || <span css={tw`h-1.5 w-1.5 rounded-full`} style={{ background: '#e8e2d6' }} />}
         </div>
         {children}
     </div>
@@ -497,8 +494,8 @@ const QuickExplorer = ({
                                 css={tw`flex items-center gap-1 rounded-full px-2 py-1.5 text-xs transition-all duration-200 hover:translate-x-1 hover:bg-neutral-900 hover:text-neutral-100`}
                                 style={{
                                     paddingLeft: `${10 + indent}px`,
-                                    color: isCurrent ? '#ddd6fe' : '#a3a3af',
-                                    background: isCurrent ? 'rgba(139, 92, 246, 0.16)' : 'rgba(255, 255, 255, 0.015)',
+                                    color: isCurrent ? '#d8d2c7' : '#b0aaa0',
+                                    background: isCurrent ? 'rgba(242, 238, 230, 0.16)' : 'rgba(242, 238, 230, 0.015)',
                                 }}
                             >
                                 <button
@@ -540,13 +537,13 @@ const QuickExplorer = ({
             <button
                 type={'button'}
                 css={tw`mx-3 mt-3 rounded-full border px-3 py-2 text-left text-2xs text-neutral-400 transition hover:text-neutral-100`}
-                style={{ background: '#07070b', borderColor: 'rgba(139, 92, 246, 0.18)' }}
+                style={{ background: '#0a0908', borderColor: 'rgba(242, 238, 230, 0.18)' }}
                 onClick={() => toggleDirectory(rootDirectory)}
             >
                 /home/container{rootDirectory === '/' ? '' : rootDirectory}
             </button>
             <div css={tw`min-h-0 flex-1 overflow-y-auto p-3`}>
-                {!!error && <p css={tw`mb-2 rounded-2xl px-3 py-2 text-xs text-red-300`} style={{ background: 'rgba(239, 68, 68, 0.1)' }}>{error}</p>}
+                {!!error && <p css={tw`mb-2 rounded-2xl px-3 py-2 text-xs text-neutral-300`} style={{ background: 'rgba(216, 195, 184, 0.1)' }}>{error}</p>}
                 {rootDirectory !== '/' && (
                     <button
                         type={'button'}
@@ -579,7 +576,7 @@ const ProblemList = ({ problems, onProblemClick }: { problems: Problem[]; onProb
     <div css={tw`min-h-0 flex-1 overflow-y-auto px-2 py-2`}>
         {problems.length === 0 ? (
             <div css={tw`flex h-full flex-col items-center justify-center text-center text-sm text-neutral-500`}>
-                <FontAwesomeIcon icon={faExclamationTriangle} css={tw`mb-3 text-2xl`} style={{ color: '#34d399' }} />
+                <FontAwesomeIcon icon={faExclamationTriangle} css={tw`mb-3 text-2xl`} style={{ color: '#b1aca3' }} />
                 <p css={tw`font-semibold text-neutral-300`}>No Problems</p>
                 <p css={tw`mt-1 max-w-md text-xs`}>Syntax issues from the currently open code file will appear here.</p>
             </div>
@@ -590,10 +587,10 @@ const ProblemList = ({ problems, onProblemClick }: { problems: Problem[]; onProb
                         key={`${problem.file}:${problem.line}:${index}`}
                         type={'button'}
                         css={tw`flex w-full items-start gap-3 rounded-2xl px-3 py-2 text-left text-xs transition-all duration-150 hover:bg-neutral-900 hover:text-neutral-100 focus:outline-none`}
-                        style={{ color: problem.severity === 'error' ? '#fecaca' : problem.severity === 'warning' ? '#fde68a' : '#bfdbfe' }}
+                        style={{ color: problem.severity === 'error' ? '#d8d2c7' : problem.severity === 'warning' ? '#d8d2c7' : '#d8d2c7' }}
                         onClick={() => onProblemClick(problem)}
                     >
-                        <span css={tw`mt-0.5 h-2 w-2 flex-shrink-0 rounded-full`} style={{ background: problem.severity === 'error' ? '#ef4444' : problem.severity === 'warning' ? '#f59e0b' : '#60a5fa' }} />
+                        <span css={tw`mt-0.5 h-2 w-2 flex-shrink-0 rounded-full`} style={{ background: problem.severity === 'error' ? '#d8c3b8' : problem.severity === 'warning' ? '#b0aaa0' : '#a09c94' }} />
                         <span css={tw`min-w-0 flex-1`}>
                             <span css={tw`block truncate font-semibold text-neutral-200`}>{problem.file}</span>
                             <span css={tw`block text-neutral-400`}>Line {problem.line} · {problem.message}</span>
@@ -883,14 +880,14 @@ export default () => {
             {isDesktop && (
                 <button
                     type={'button'}
-                    css={tw`relative rounded-full px-2 py-1 text-2xs font-bold uppercase tracking-widest transition hover:bg-primary-800 hover:bg-opacity-20 focus:outline-none`}
-                    style={{ color: '#c4b5fd' }}
+                    css={tw`relative rounded-full px-2 py-1 text-2xs font-bold tracking-wide transition hover:bg-primary-800 hover:bg-opacity-20 focus:outline-none`}
+                    style={{ color: '#b0aaa0' }}
                     onClick={() => minimizePane(target)}
                 >
                     Dock
                 </button>
             )}
-            <span css={tw`h-2 w-2 rounded-full`} style={{ background: 'rgba(167, 139, 250, 0.82)', boxShadow: '0 0 16px rgba(167, 139, 250, 0.82)' }} />
+            <span css={tw`h-2 w-2 rounded-full`} style={{ background: 'rgba(176, 170, 160, 0.82)' }} />
         </div>
     );
 
@@ -907,7 +904,7 @@ export default () => {
                 </div>
             </ErrorBoundary>
             {hash.replace(/^#/, '').endsWith('.pteroignore') && (
-                <div css={tw`mb-4 p-4 border-l-4 bg-neutral-900 rounded border-cyan-400`}>
+                <div css={tw`mb-4 p-4 border-l-4 bg-neutral-900 rounded border-neutral-400`}>
                     <p css={tw`text-neutral-300 text-sm`}>
                         You&apos;re editing a <code css={tw`font-mono bg-black rounded py-px px-1`}>.pteroignore</code>{' '}
                         file. Any files or directories listed in here will be excluded from backups. Wildcards are
@@ -1012,7 +1009,7 @@ export default () => {
                             <NavPill active={!minimizedPanes.console} onClick={() => restorePane('console')}>
                                 Console{dockedPanes.console ? ' · docked' : minimizedPanes.console ? ' · minimized' : ''}
                             </NavPill>
-                            <span css={tw`ml-auto hidden text-2xs uppercase tracking-widest text-neutral-500 md:block`}>
+                            <span css={tw`ml-auto hidden text-2xs tracking-wide text-neutral-500 md:block`}>
                                 Top panes resize horizontally · docked panes expand below
                             </span>
                         </div>
@@ -1050,7 +1047,7 @@ export default () => {
                                     type={'button'}
                                     aria-label={'Resize file pane'}
                                     css={tw`mx-1 h-full rounded-full focus:outline-none`}
-                                    style={{ cursor: 'col-resize', background: resizeTarget === 'files' ? 'rgba(167, 139, 250, 0.42)' : 'rgba(139, 92, 246, 0.12)' }}
+                                    style={{ cursor: 'col-resize', background: resizeTarget === 'files' ? 'rgba(176, 170, 160, 0.42)' : 'rgba(242, 238, 230, 0.12)' }}
                                     onMouseDown={(event) => {
                                         event.preventDefault();
                                         setResizeTarget('files');
@@ -1115,7 +1112,7 @@ export default () => {
                                 </div>
                                 {splitPath && (
                                     <div css={tw`border-t p-3`} style={{ borderColor: 'var(--el7-border-soft)' }}>
-                                        <div css={tw`mb-2 flex items-center justify-between rounded-full border px-3 py-2 text-xs text-neutral-300`} style={{ background: '#07070b', borderColor: 'rgba(139, 92, 246, 0.2)' }}>
+                                        <div css={tw`mb-2 flex items-center justify-between rounded-full border px-3 py-2 text-xs text-neutral-300`} style={{ background: '#0a0908', borderColor: 'rgba(242, 238, 230, 0.2)' }}>
                                             <span css={tw`truncate`}>{splitPath}</span>
                                             <button type={'button'} css={tw`ml-2 text-neutral-500 hover:text-neutral-100 focus:outline-none`} onClick={() => setSplitPath('')}>
                                                 <FontAwesomeIcon icon={faTimes} />
@@ -1144,7 +1141,7 @@ export default () => {
                                     type={'button'}
                                     aria-label={'Resize console pane'}
                                     css={tw`mx-1 h-full rounded-full focus:outline-none`}
-                                    style={{ cursor: 'col-resize', background: resizeTarget === 'console' ? 'rgba(167, 139, 250, 0.42)' : 'rgba(139, 92, 246, 0.12)' }}
+                                    style={{ cursor: 'col-resize', background: resizeTarget === 'console' ? 'rgba(176, 170, 160, 0.42)' : 'rgba(242, 238, 230, 0.12)' }}
                                     onMouseDown={(event) => {
                                         event.preventDefault();
                                         setResizeTarget('console');
@@ -1163,9 +1160,9 @@ export default () => {
                             css={tw`mx-3 mb-3 flex min-h-0 flex-col overflow-hidden rounded-xl border transition-all duration-200`}
                             style={{
                                 height: activeDockPanel === 'console' && dockedPanes.console ? 'min(36rem, calc(100vh - 18rem))' : activeDockPanel === 'files' && dockedPanes.files ? '28rem' : '16rem',
-                                borderColor: bubbleDrag ? 'rgba(167, 139, 250, 0.52)' : 'var(--el7-border-soft)',
-                                background: '#07070b',
-                                boxShadow: bubbleDrag ? '0 0 24px rgba(139, 92, 246, 0.18)' : undefined,
+                                borderColor: bubbleDrag ? 'rgba(176, 170, 160, 0.52)' : 'var(--el7-border-soft)',
+                                background: '#0a0908',
+                                boxShadow: bubbleDrag ? '0 12px 24px rgba(0, 0, 0, 0.4)' : undefined,
                             }}
                         >
                             <div css={tw`flex items-center gap-2 border-b px-3 py-2`} style={{ borderColor: 'var(--el7-border-soft)', background: 'var(--el7-surface-strong)' }}>
@@ -1182,7 +1179,7 @@ export default () => {
                                         Console dock
                                     </NavPill>
                                 )}
-                                <span css={tw`ml-auto text-2xs uppercase tracking-widest text-neutral-600`}>
+                                <span css={tw`ml-auto text-2xs tracking-wide text-neutral-600`}>
                                     Problems scans open code only
                                 </span>
                             </div>

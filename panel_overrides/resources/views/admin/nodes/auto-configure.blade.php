@@ -63,7 +63,7 @@
             <div class="box-body">
                 <p><strong>Latest Run:</strong> {{ $latestRun?->id ?? 'none' }}</p>
                 <p><strong>Status:</strong> <span id="run-status">{{ $latestRun?->status ?? 'n/a' }}</span></p>
-                <pre id="run-logs" style="max-height:380px;overflow:auto;background:#101822;color:#d0f0ff;padding:12px;">Waiting for run...</pre>
+                <pre id="run-logs" style="max-height:380px;overflow:auto;background:#12110f;color:#d8d2c7;padding:12px;border:1px solid rgba(242,238,230,.12);border-radius:8px;">Waiting for run...</pre>
                 @if($latestRun)
                     <button id="cancel-btn" data-run-id="{{ $latestRun->id }}" class="btn btn-danger btn-sm" type="button">Cancel Run</button>
                 @endif

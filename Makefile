@@ -23,7 +23,7 @@ GUARD_SOURCES = \
 	$(SRCDIR)/telegram.cpp \
 	$(SRCDIR)/tracking.cpp
 GUARD_OBJECTS = $(GUARD_SOURCES:$(SRCDIR)/%.cpp=$(OBJDIR)/%.o)
-TARGET = $(BINDIR)/dann_guard
+TARGET = $(BINDIR)/hexgr
 CHALLENGE_TARGET = $(BINDIR)/challenge_guard
 CHALLENGE_SOURCE = $(SRCDIR)/challenge_guard.cpp
 CHALLENGE_OBJECT = $(OBJDIR)/challenge_guard.o
@@ -49,8 +49,8 @@ install: all
 	INSTALL_DIR="$(PREFIX)" PANEL_DIR="$(PANEL_DIR)" SYSTEMD_DIR="$(SYSTEMD_DIR)" NGINX_DIR="$(NGINX_DIR)" bash ./setup.sh
 
 uninstall:
-	rm -f /usr/local/bin/dann_guard
-	rm -f $(PREFIX)/dann_guard
+	rm -f /usr/local/bin/hexgr
+	rm -f $(PREFIX)/hexgr
 	if [ -f $(PREFIX)/config.json ]; then cp -a $(PREFIX)/config.json $(PREFIX)/config.json.uninstall-backup; fi
 	rm -f $(SYSTEMD_DIR)/pteroprotect.service
 

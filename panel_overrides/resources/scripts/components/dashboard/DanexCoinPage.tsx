@@ -13,80 +13,85 @@ import starImage from '@/assets/danexcoin/star.svg';
 
 const Panel = styled.div`
     ${tw`rounded-xl border p-3 sm:p-4 shadow-lg`};
-    background: #0b0b10;
-    border-color: rgba(139, 92, 246, 0.24);
-    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+    background: var(--el7-surface);
+    border-color: var(--el7-border-soft);
+    box-shadow: var(--el7-shadow);
     transition: transform 220ms cubic-bezier(0.4, 0, 0.2, 1), border-color 220ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 220ms cubic-bezier(0.4, 0, 0.2, 1);
 
     &:hover {
         transform: translateY(-2px);
-        border-color: rgba(139, 92, 246, 0.42);
-        box-shadow: 0 22px 54px rgba(0, 0, 0, 0.55), 0 0 24px rgba(139, 92, 246, 0.12);
+        border-color: var(--el7-border);
+        box-shadow: 0 22px 48px rgba(0, 0, 0, 0.38);
     }
 `;
 const CasinoPanel = styled(Panel)`
-    background:
-        radial-gradient(circle at 20% 0%, rgba(234, 179, 8, 0.12), transparent 22rem),
-        linear-gradient(145deg, rgba(127, 29, 29, 0.2), rgba(11, 11, 16, 0.98) 42%),
-        #0b0b10;
-    border-color: rgba(234, 179, 8, 0.28);
+    background: var(--el7-surface);
+    border-color: var(--el7-border-soft);
 `;
 const ReelWrap = styled.div`
     ${tw`rounded-xl border p-1.5 sm:p-3`};
-    background: #111117;
-    border-color: rgba(139, 92, 246, 0.3);
+    background: var(--el7-surface-strong);
+    border-color: var(--el7-border-soft);
 `;
 const Reel = styled.div`
     ${tw`rounded-lg border py-3 sm:py-4 text-center shadow-inner min-h-[88px] sm:min-h-[116px] flex items-center justify-center`};
-    background: #07070b;
-    border-color: rgba(139, 92, 246, 0.24);
-    box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.5);
+    background: var(--el7-bg-1);
+    border-color: var(--el7-border-soft);
+    box-shadow: inset 0 1px 0 rgba(242, 238, 230, 0.03);
 `;
-const ReelImage = styled.img<{ $spinning?: boolean }>`
+const ReelImage = styled.img`
     ${tw`w-12 h-12 sm:w-20 sm:h-20 object-contain`};
-    animation: ${({ $spinning }) => ($spinning ? 'danex-slot-pulse 520ms ease-in-out infinite' : 'none')};
 `;
-const ReelFallback = styled.div<{ $spinning?: boolean }>`
-    ${tw`text-lg text-purple-300 font-bold`};
-    animation: ${({ $spinning }) => ($spinning ? 'danex-slot-pulse 520ms ease-in-out infinite' : 'none')};
+const ReelFallback = styled.div`
+    ${tw`text-2xl font-normal tracking-[0.3em]`};
+    color: var(--el7-text-dim);
 `;
 
 const HistoryRow = styled.div`
     ${tw`rounded-lg border px-3 py-2 grid gap-2 sm:flex sm:items-center sm:justify-between sm:gap-3 sm:flex-wrap`};
-    background: #111117;
-    border-color: rgba(139, 92, 246, 0.18);
+    background: var(--el7-surface-strong);
+    border-color: var(--el7-border-soft);
     transition: border-color 180ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 180ms cubic-bezier(0.4, 0, 0.2, 1);
 
     &:hover {
-        border-color: rgba(139, 92, 246, 0.48);
-        box-shadow: inset 2px 0 0 rgba(139, 92, 246, 0.7);
+        border-color: var(--el7-border);
+        box-shadow: inset 2px 0 0 var(--el7-accent);
     }
 `;
 
 const MessageBox = styled.div`
     ${tw`mt-3 rounded-lg border px-3 py-2`};
-    background: #111117;
-    border-color: rgba(139, 92, 246, 0.2);
+    background: var(--el7-surface-strong);
+    border-color: var(--el7-border-soft);
 `;
 const StatTile = styled.div`
     ${tw`rounded-lg border px-3 py-2`};
-    background: rgba(17, 17, 23, 0.78);
-    border-color: rgba(234, 179, 8, 0.18);
+    background: var(--el7-surface-strong);
+    border-color: var(--el7-border-soft);
 `;
 const QuickBet = styled.button<{ $active?: boolean }>`
     ${tw`rounded-lg border px-3 py-2 text-xs font-semibold transition-colors`};
     min-width: 4.5rem;
-    background: ${({ $active }) => ($active ? 'rgba(234, 179, 8, 0.18)' : '#111117')};
-    border-color: ${({ $active }) => ($active ? 'rgba(234, 179, 8, 0.58)' : 'rgba(139, 92, 246, 0.24)')};
-    color: ${({ $active }) => ($active ? '#fde68a' : '#d8d8e8')};
+    background: ${({ $active }) => ($active ? 'var(--el7-accent)' : 'var(--el7-surface-strong)')};
+    border-color: ${({ $active }) => ($active ? 'var(--el7-accent)' : 'var(--el7-border-soft)')};
+    color: ${({ $active }) => ($active ? 'var(--el7-bg-1)' : 'var(--el7-text-muted)')};
+
+    &:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+    }
 `;
 const JackpotStrip = styled.div`
     ${tw`mt-3 rounded-lg border px-3 py-2 flex flex-wrap items-center justify-between gap-2`};
-    background: linear-gradient(90deg, rgba(127, 29, 29, 0.24), rgba(234, 179, 8, 0.08), rgba(17, 17, 23, 0.88));
-    border-color: rgba(234, 179, 8, 0.24);
+    background: var(--el7-surface-strong);
+    border-color: var(--el7-border-soft);
 `;
 
 const toNumber = (value: string): number => Number.parseFloat(value || '0') || 0;
+const formatBet = (value: string): string => {
+    const parsed = toNumber(value);
+    return parsed > 0 ? parsed.toFixed(2) : value;
+};
 const SYMBOLS = ['7', 'BAR', 'CHERRY', 'DIAMOND', 'BELL', 'STAR'] as const;
 type SymbolKey = (typeof SYMBOLS)[number];
 const SPIN_DURATION_MS = 5500;
@@ -106,7 +111,7 @@ export default () => {
     const spinLockRef = useRef(false);
     const [loading, setLoading] = useState(true);
     const [spinning, setSpinning] = useState(false);
-    const [bet, setBet] = useState('10');
+    const [bet, setBet] = useState('10.00');
     const [balance, setBalance] = useState('0.00');
     const [enabled, setEnabled] = useState(true);
     const [settings, setSettings] = useState({
@@ -158,10 +163,10 @@ export default () => {
     const renderSymbol = (value: string | '?') => {
         const image = symbolImageMap[value as SymbolKey];
         if (image) {
-            return <ReelImage src={image} alt={value} $spinning={spinning} />;
+            return <ReelImage src={image} alt={value} />;
         }
 
-        return <ReelFallback $spinning={spinning}>{value}</ReelFallback>;
+        return <ReelFallback>{value === '?' ? '—' : value}</ReelFallback>;
     };
     const setBalanceBet = (fraction: number) => {
         const maxBet = toNumber(settings.max_bet);
@@ -288,54 +293,48 @@ export default () => {
                 <CasinoPanel>
                     <div css={tw`flex flex-wrap items-center justify-between gap-3`}>
                         <div>
-                            <p css={tw`text-xs uppercase tracking-wider text-yellow-300`}>DanexCoin Casino</p>
+                            <p css={tw`text-xs tracking-wide text-neutral-300`}>DanexCoin Casino</p>
                             <p css={tw`text-lg font-semibold text-neutral-100`}>High volatility slot table</p>
                             <p css={tw`text-xs text-neutral-400 mt-1`}>Mode {settings.house_edge_label} | fast spin table | private odds</p>
                         </div>
                         <div css={tw`text-right`}>
-                            <p css={tw`text-xs uppercase tracking-wider text-neutral-400`}>Balance</p>
-                            <p css={tw`text-2xl font-bold text-yellow-300`}>{balance}</p>
+                            <p css={tw`text-xs tracking-wide text-neutral-400`}>Balance</p>
+                            <p css={tw`text-2xl font-bold text-neutral-300`}>{balance}</p>
                         </div>
                     </div>
                     <div css={tw`mt-4 grid grid-cols-2 md:grid-cols-4 gap-2`}>
                         <StatTile>
-                            <p css={tw`text-[10px] uppercase tracking-wider text-neutral-500`}>Hotness</p>
-                            <p css={tw`text-lg font-bold text-red-300`}>{summary.hotness}%</p>
+                            <p css={tw`text-[10px] tracking-wide text-neutral-500`}>Hotness</p>
+                            <p css={tw`text-lg font-bold text-neutral-300`}>{summary.hotness}%</p>
                         </StatTile>
                         <StatTile>
-                            <p css={tw`text-[10px] uppercase tracking-wider text-neutral-500`}>Win Streak</p>
-                            <p css={tw`text-lg font-bold text-green-300`}>{summary.streak}</p>
+                            <p css={tw`text-[10px] tracking-wide text-neutral-500`}>Win Streak</p>
+                            <p css={tw`text-lg font-bold text-neutral-300`}>{summary.streak}</p>
                         </StatTile>
                         <StatTile>
-                            <p css={tw`text-[10px] uppercase tracking-wider text-neutral-500`}>Jackpots</p>
-                            <p css={tw`text-lg font-bold text-yellow-300`}>{summary.jackpots}</p>
+                            <p css={tw`text-[10px] tracking-wide text-neutral-500`}>Jackpots</p>
+                            <p css={tw`text-lg font-bold text-neutral-300`}>{summary.jackpots}</p>
                         </StatTile>
                         <StatTile>
-                            <p css={tw`text-[10px] uppercase tracking-wider text-neutral-500`}>Best Cashout</p>
-                            <p css={tw`text-lg font-bold text-purple-300`}>{summary.biggest_payout}</p>
+                            <p css={tw`text-[10px] tracking-wide text-neutral-500`}>Best Cashout</p>
+                            <p css={tw`text-lg font-bold text-neutral-300`}>{summary.biggest_payout}</p>
                         </StatTile>
                     </div>
                     <JackpotStrip>
                         <div>
-                            <p css={tw`text-[10px] uppercase tracking-wider text-yellow-300`}>Table Signal</p>
+                            <p css={tw`text-[10px] tracking-wide text-neutral-300`}>Table Signal</p>
                             <p css={tw`text-sm text-neutral-100`}>{summary.hotness >= 50 ? 'Hot table, cashouts are moving.' : 'Cold table, play tight.'}</p>
                         </div>
                         <div css={tw`text-right`}>
-                            <p css={tw`text-[10px] uppercase tracking-wider text-neutral-500`}>Session Spins</p>
+                            <p css={tw`text-[10px] tracking-wide text-neutral-500`}>Session Spins</p>
                             <p css={tw`text-sm font-semibold text-neutral-100`}>{summary.total_spins}</p>
                         </div>
                     </JackpotStrip>
-                    {loadError && <p css={tw`mt-3 text-xs text-red-300`}>{loadError}</p>}
-                    {!enabled && <p css={tw`mt-3 text-xs text-red-300`}>Table closed by admin.</p>}
+                    {loadError && <p css={tw`mt-3 text-xs text-neutral-300`}>{loadError}</p>}
+                    {!enabled && <p css={tw`mt-3 text-xs text-neutral-300`}>Table closed by admin.</p>}
                 </CasinoPanel>
 
                 <Panel>
-                    <style>{`
-                        @keyframes danex-slot-pulse {
-                            0%, 100% { transform: translateY(0) scale(1); filter: drop-shadow(0 0 0 rgba(139, 92, 246, 0)); }
-                            50% { transform: translateY(-3px) scale(1.04); filter: drop-shadow(0 0 16px rgba(139, 92, 246, 0.35)); }
-                        }
-                    `}</style>
                     <div css={tw`grid grid-cols-3 gap-2 sm:gap-3`}>
                         <ReelWrap>
                             <Reel>{renderSymbol(reels[0])}</Reel>
@@ -349,13 +348,13 @@ export default () => {
                     </div>
 
                     <div css={tw`mt-4 flex gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-6 sm:overflow-visible sm:pb-0`}>
-                        {[settings.default_bet, '25', '100', '1000'].map((value) => (
+                        {[formatBet(settings.default_bet), '25.00', '100.00', '1000.00'].map((value) => (
                             <QuickBet key={value} type={'button'} $active={bet === value} onClick={() => setBet(value)} disabled={spinning || loading}>
                                 {value}
                             </QuickBet>
                         ))}
-                        <QuickBet type={'button'} onClick={() => setBalanceBet(0.5)} disabled={spinning || loading}>Half</QuickBet>
-                        <QuickBet type={'button'} onClick={() => setBalanceBet(1)} disabled={spinning || loading}>Max</QuickBet>
+                        <QuickBet type={'button'} onClick={() => setBalanceBet(0.5)} disabled={spinning || loading || toNumber(balance) <= 0}>Half</QuickBet>
+                        <QuickBet type={'button'} onClick={() => setBalanceBet(1)} disabled={spinning || loading || toNumber(balance) <= 0}>Max</QuickBet>
                     </div>
 
                     <div css={tw`mt-3 grid grid-cols-1 sm:grid-cols-[auto_1fr_auto] items-center gap-2`}>
@@ -401,7 +400,7 @@ export default () => {
                                         <code>{reelsForRow(row)[1]}</code>
                                         <code>{reelsForRow(row)[2]}</code>
                                         {row.is_jackpot && (
-                                            <span css={tw`text-[10px] px-2 py-0.5 rounded-full bg-green-600/30 text-green-300 border border-green-500/40`}>
+                                            <span css={tw`text-[10px] px-2 py-0.5 rounded-full bg-neutral-600/30 text-neutral-300 border border-neutral-500/40`}>
                                                 PRIME
                                             </span>
                                         )}

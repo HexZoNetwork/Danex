@@ -1,15 +1,15 @@
 .container {
     @apply flex min-h-full items-center justify-center p-4 text-center;
-    background: rgba(7, 7, 11, 0.72);
+    background: rgba(10, 9, 8, 0.76);
     backdrop-filter: blur(14px);
 }
 
 .panel {
     @apply relative max-w-xl w-full mx-auto text-left;
     border-radius: 10px;
-    background: #0b0b10;
-    border: 1px solid rgba(139, 92, 246, 0.34);
-    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.62), 0 0 34px rgba(139, 92, 246, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    background: #12110f;
+    border: 1px solid rgba(242, 238, 230, 0.34);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(242, 238, 230, 0.05);
 }
 
 .panel::before {
@@ -17,48 +17,48 @@
     position: absolute;
     inset: 0;
     pointer-events: none;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-top: 1px solid rgba(242, 238, 230, 0.08);
 }
 
 .title {
     @apply font-header text-xl font-medium mb-2 pr-4;
-    color: #f9fafb;
+    color: #f2eee6;
 }
 
 .close_icon {
     @apply w-5 h-5 group-hover:rotate-90 transition-transform;
-    color: #a78bfa;
+    color: #b0aaa0;
     transition-duration: 180ms;
 }
 
 .dialog_icon {
     @apply flex items-center justify-center w-10 h-10 rounded-full mr-4;
-    background: #111117;
-    border: 1px solid rgba(139, 92, 246, 0.32);
-    color: #a78bfa;
-    box-shadow: 0 0 20px rgba(139, 92, 246, 0.14);
+    background: #181613;
+    border: 1px solid rgba(242, 238, 230, 0.32);
+    color: #b0aaa0;
+    box-shadow: none;
 
     &.danger {
-        background: rgba(239, 68, 68, 0.12);
-        border-color: rgba(239, 68, 68, 0.5);
-        color: #fecaca;
+        background: rgba(216, 195, 184, 0.12);
+        border-color: rgba(216, 195, 184, 0.5);
+        color: #d8d2c7;
     }
 
     &.warning {
-        background: rgba(245, 158, 11, 0.12);
-        border-color: rgba(245, 158, 11, 0.5);
-        color: #fde68a;
+        background: rgba(176, 170, 160, 0.12);
+        border-color: rgba(176, 170, 160, 0.5);
+        color: #d8d2c7;
     }
 
     &.success {
-        background: rgba(16, 185, 129, 0.12);
-        border-color: rgba(16, 185, 129, 0.5);
-        color: #bbf7d0;
+        background: rgba(232, 226, 214, 0.12);
+        border-color: rgba(232, 226, 214, 0.5);
+        color: #d8d2c7;
     }
 
     &.info {
-        background: rgba(139, 92, 246, 0.12);
-        border-color: rgba(139, 92, 246, 0.54);
-        color: #ddd6fe;
+        background: rgba(242, 238, 230, 0.12);
+        border-color: rgba(242, 238, 230, 0.54);
+        color: #d8d2c7;
     }
 }

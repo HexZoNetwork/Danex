@@ -47,11 +47,11 @@ export default ({ renderLeft, withinFileEditor, isNewFile }: Props) => {
             });
 
     return (
-        <div css={tw`flex min-w-0 flex-1 items-center rounded-md border px-2 py-2 text-xs sm:text-sm`} style={{ background: '#07070b', borderColor: 'rgba(139, 92, 246, 0.18)' }}>
+        <div css={tw`flex min-w-0 flex-1 items-center rounded-md border px-2 py-2 text-xs sm:text-sm`} style={{ background: '#0a0908', borderColor: 'rgba(242, 238, 230, 0.18)' }}>
             <div css={tw`mr-2 flex flex-shrink-0 items-center`}>{renderLeft || <div css={tw`w-6`} />}</div>
             <div css={tw`relative min-w-0 flex-1`}>
-                <div css={tw`pointer-events-none absolute left-0 top-0 bottom-0 z-10 w-5 bg-gradient-to-r from-[#07070b] to-transparent`} />
-                <div css={tw`pointer-events-none absolute right-0 top-0 bottom-0 z-10 w-7 bg-gradient-to-l from-[#07070b] to-transparent`} />
+                <div css={tw`pointer-events-none absolute left-0 top-0 bottom-0 z-10 w-5 bg-gradient-to-r from-[#0a0908] to-transparent`} />
+                <div css={tw`pointer-events-none absolute right-0 top-0 bottom-0 z-10 w-7 bg-gradient-to-l from-[#0a0908] to-transparent`} />
                 <div ref={scrollerRef} css={tw`flex min-w-0 flex-1 items-center overflow-x-auto whitespace-nowrap px-1 text-neutral-500`} style={{ scrollbarWidth: 'none' }}>
                     /<span css={tw`px-1 text-neutral-300`}>home</span>/
                     <NavLink to={`/server/${id}/files`} css={tw`px-1 text-neutral-200 no-underline hover:text-neutral-100`}>

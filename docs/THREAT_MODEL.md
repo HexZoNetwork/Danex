@@ -1,9 +1,9 @@
-# PteroProtect Threat Model
+# Danex Threat Model
 
-Motto: selamatkan tanpa perak, hidupkan tanpa emas. Protection must keep the panel alive without punishing legitimate users or requiring expensive infrastructure by default.
+Motto: protect without punishment, stay online without gold. Protection must keep the panel alive without punishing legitimate users or requiring expensive infrastructure by default.
 
 ## Scope
-This model covers the PteroProtect repo, native daemons, host scripts, nginx/fail2ban/firewall integration, systemd units, and Pterodactyl panel overrides. It excludes upstream Pterodactyl vulnerabilities unless this repo changes their exposure.
+This model covers the Danex repo, native daemons, host scripts, nginx/fail2ban/firewall integration, systemd units, and Pterodactyl panel overrides. It excludes upstream Pterodactyl vulnerabilities unless this repo changes their exposure.
 
 ## Assets
 - Live secrets: `/pteroprotect/config.json`, panel `.env`, Telegram tokens, PTLC keys, daemon tokens, challenge secrets, unblock tokens, RCE/terminal keys.

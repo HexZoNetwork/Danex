@@ -12,7 +12,7 @@
 
 namespace {
 bool offline_mode_enabled() {
-    const char* v = std::getenv("DANN_GUARD_OFFLINE");
+    const char* v = std::getenv("HEXGR_OFFLINE");
     if (!v) return false;
     std::string s = v;
     std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return (char)std::tolower(c); });
@@ -123,7 +123,7 @@ bool TelegramBot::send_html_message_to(const std::string& target_chat_id, const 
 
 void TelegramBot::notify_startup() {
     std::ostringstream msg;
-    msg << "🛡️ DANN GUARD\n"
+    msg << "🛡️ HEXGR\n"
         << "🚨 SYSTEM STARTED\n"
         << "⏱️ " << std::time(nullptr) << "\n"
         << "━━━━━━━━━━━━━━━━━━━\n\n"

@@ -26,37 +26,27 @@
     .qf-card {
         position: relative;
         overflow: hidden;
-        background: #09090d;
-        border: 1px solid rgba(139, 92, 246, 0.28);
+        background: #0d0c0a;
+        border: 1px solid rgba(242, 238, 230, 0.28);
         border-radius: 12px;
         padding: 13px 14px;
-        box-shadow: 0 14px 34px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+        box-shadow: 0 14px 34px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(242, 238, 230, 0.035);
         transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
-    }
-    .qf-card::before {
-        content: "";
-        position: absolute;
-        left: 0;
-        top: 10px;
-        bottom: 10px;
-        width: 3px;
-        background: #8b5cf6;
-        box-shadow: 0 0 18px rgba(139, 92, 246, 0.48);
     }
     .qf-card:hover {
         transform: translateY(-2px);
-        border-color: rgba(139, 92, 246, 0.58);
-        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.34), 0 0 22px rgba(139, 92, 246, 0.13);
+        border-color: rgba(242, 238, 230, 0.58);
+        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.34);
     }
     .qf-card .label {
         display: block;
-        color: #a6a6b8;
+        color: #b0aaa0;
         font-size: 11px;
         margin-bottom: 6px;
         letter-spacing: .2px;
     }
     .qf-card .value {
-        color: #f7f7fb;
+        color: #f2eee6;
         font-size: 13px;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -66,93 +56,83 @@
     .qf-shell,
     .qf-shell .box-header,
     .qf-shell .box-body {
-        background: #0b0b10 !important;
-        border-color: rgba(139, 92, 246, 0.24) !important;
-        color: #f7f7fb !important;
+        background: #12110f !important;
+        border-color: rgba(242, 238, 230, 0.24) !important;
+        color: #f2eee6 !important;
     }
     .qf-shell .box-title {
-        color: #f7f7fb !important;
+        color: #f2eee6 !important;
     }
     .qf-group .panel-heading {
         position: relative;
-        background: #111117;
+        background: #181613;
         padding: 13px 14px;
-    }
-    .qf-group .panel-heading::before {
-        content: "";
-        position: absolute;
-        left: 0;
-        top: 0;
-        bottom: 0;
-        width: 3px;
-        background: linear-gradient(180deg, #8b5cf6, rgba(139, 92, 246, 0.18));
-        box-shadow: 0 0 18px rgba(139, 92, 246, 0.4);
     }
     .qf-group.panel,
     .qf-group .panel-body,
     .qf-group .panel-collapse,
     .qf-group .panel-default {
-        background: #0b0b10 !important;
-        border-color: rgba(139, 92, 246, 0.24) !important;
+        background: #12110f !important;
+        border-color: rgba(242, 238, 230, 0.24) !important;
     }
     .qf-group .panel-heading {
-        border-color: rgba(139, 92, 246, 0.24) !important;
+        border-color: rgba(242, 238, 230, 0.24) !important;
     }
     .qf-group .panel-title > a {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 10px;
-        color: #f7f7fb !important;
+        color: #f2eee6 !important;
         text-decoration: none !important;
     }
     .qf-title {
         font-weight: 600;
-        color: #f7f7fb;
+        color: #f2eee6;
     }
     .qf-meta {
-        color: #a6a6b8;
+        color: #b0aaa0;
         font-size: 12px;
         margin-top: 4px;
     }
     .qf-table-wrap {
         overflow-x: auto;
-        border: 1px solid rgba(139, 92, 246, 0.18);
+        border: 1px solid rgba(242, 238, 230, 0.18);
         border-radius: 12px;
-        background: #07070b;
+        background: #0a0908;
     }
     .qf-table {
         margin-bottom: 0;
         table-layout: fixed;
         width: 100%;
-        background: #0b0b10;
-        color: #f7f7fb;
+        background: #12110f;
+        color: #f2eee6;
     }
     .qf-table th,
     .qf-table td {
         vertical-align: middle !important;
-        border-color: rgba(139, 92, 246, 0.24) !important;
-        background: #0b0b10 !important;
+        border-color: rgba(242, 238, 230, 0.24) !important;
+        background: #12110f !important;
     }
     .qf-table th {
-        background: #111117 !important;
-        color: #a6a6b8 !important;
+        background: #181613 !important;
+        color: #b0aaa0 !important;
         text-transform: uppercase;
         letter-spacing: 0.08em;
         font-size: 11px;
     }
     .qf-table.table-striped > tbody > tr:nth-of-type(odd) > td,
     .qf-table.table-striped > tbody > tr:nth-of-type(odd) > th {
-        background: #09090d !important;
+        background: #0d0c0a !important;
     }
     .qf-table.table-striped > tbody > tr:nth-of-type(even) > td,
     .qf-table.table-striped > tbody > tr:nth-of-type(even) > th {
-        background: #0b0b10 !important;
+        background: #12110f !important;
     }
     .qf-file {
         font-family: Menlo, Monaco, Consolas, monospace;
         font-size: 12px;
-        color: #f7f7fb;
+        color: #f2eee6;
         display: block;
         width: 100%;
         max-width: 100%;
@@ -165,8 +145,8 @@
         transition: transform 160ms ease, box-shadow 160ms ease;
     }
     .qf-table tbody tr:hover td {
-        background: rgba(139, 92, 246, 0.12) !important;
-        box-shadow: inset 3px 0 0 #8b5cf6;
+        background: rgba(242, 238, 230, 0.12) !important;
+        box-shadow: inset 3px 0 0 #e8e2d6;
     }
     .qf-path {
         max-width: 100%;
@@ -178,7 +158,7 @@
         vertical-align: bottom;
         font-family: Menlo, Monaco, Consolas, monospace;
         font-size: 11px;
-        color: #a6a6b8;
+        color: #b0aaa0;
     }
     .qf-actions .btn {
         margin: 2px 4px 2px 0;
@@ -186,23 +166,13 @@
     }
     .qf-empty {
         padding: 18px;
-        border: 1px dashed rgba(139, 92, 246, 0.3);
+        border: 1px dashed rgba(242, 238, 230, 0.3);
         border-radius: 12px;
         color: #b8c7d9;
-        background: #09090d;
+        background: #0d0c0a;
     }
     .qf-shell {
         position: relative;
-    }
-    .qf-shell::before {
-        content: "";
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        background:
-            linear-gradient(90deg, transparent, rgba(139, 92, 246, 0.08), transparent),
-            repeating-linear-gradient(90deg, rgba(255,255,255,0.018) 0 1px, transparent 1px 48px);
-        opacity: 0.48;
     }
     .qf-shell > .box-header,
     .qf-shell > .box-body {

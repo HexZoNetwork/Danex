@@ -20,7 +20,7 @@ ReadWritePaths=/pteroprotect /var/lib/pterodactyl /run /proc/sys/net /var/log /d
 Type=oneshot
 User=root
 Group=root
-Environment=DANN_GUARD_HOME=/pteroprotect
+Environment=HEXGR_HOME=/pteroprotect
 ExecStart=/pteroprotect/scripts/install_host_protection.sh
 RemainAfterExit=yes
 

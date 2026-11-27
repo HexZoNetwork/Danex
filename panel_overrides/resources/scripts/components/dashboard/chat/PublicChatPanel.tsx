@@ -46,35 +46,11 @@ import { Button } from '@/components/elements/button/index';
 
 const Root = styled.div`
     ${tw`rounded-lg border h-full min-h-[70vh] max-h-[85vh] flex flex-col lg:flex-row overflow-hidden`};
-    background: #0b0b10;
-    border-color: rgba(139, 92, 246, 0.24);
-    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.58), 0 0 34px rgba(139, 92, 246, 0.12);
+    background: #12110f;
+    border-color: rgba(242, 238, 230, 0.14);
+    border-radius: 14px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
     position: relative;
-
-    &::before {
-        content: '';
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        background:
-            radial-gradient(circle at 18% 0%, rgba(139, 92, 246, 0.12), transparent 22rem),
-            repeating-linear-gradient(90deg, rgba(255,255,255,0.018) 0 1px, transparent 1px 54px),
-            repeating-linear-gradient(0deg, rgba(255,255,255,0.012) 0 1px, transparent 1px 54px);
-        opacity: 0.7;
-        animation: chat-grid-drift 18s linear infinite;
-    }
-
-    &::after {
-        content: '';
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        background:
-            linear-gradient(120deg, transparent 0 36%, rgba(139, 92, 246, 0.08) 36.2% 36.8%, transparent 37% 100%),
-            linear-gradient(30deg, transparent 0 58%, rgba(6, 182, 212, 0.05) 58.2% 58.7%, transparent 59% 100%);
-        opacity: 0.72;
-        animation: chat-geometry-sweep 12s ease-in-out infinite alternate;
-    }
 
     @media (max-width: 767px) {
         min-height: calc(100vh - 86px);
@@ -84,106 +60,93 @@ const Root = styled.div`
 `;
 const Sidebar = styled.div`
     ${tw`w-full lg:w-[21rem] border-b lg:border-b-0 lg:border-r flex flex-col`};
-    background: #0b0b10;
-    border-color: rgba(139, 92, 246, 0.18);
+    background: #12110f;
+    border-color: rgba(242, 238, 230, 0.12);
     position: relative;
     z-index: 1;
 `;
 const SideHeader = styled.div`
     ${tw`px-4 py-3 border-b`};
-    border-color: rgba(139, 92, 246, 0.18);
-    background: #111117;
+    border-color: rgba(242, 238, 230, 0.12);
+    background: #181613;
 `;
 const SideTitle = styled.h2`
-    ${tw`text-base font-semibold text-neutral-100 m-0 uppercase`};
-    letter-spacing: 0.08em;
+    ${tw`text-base font-semibold text-neutral-100 m-0`};
+    font-size: 15px;
+    letter-spacing: -0.01em;
 `;
 const SideBlock = styled.div`
     ${tw`p-3 border-b`};
-    border-color: rgba(139, 92, 246, 0.18);
-    background: #09090d;
+    border-color: rgba(242, 238, 230, 0.1);
+    background: #0d0c0a;
 `;
 const SideList = tw.div`flex-1 overflow-y-auto p-2 space-y-2`;
 const ConvButton = styled.button`
     ${tw`w-full text-left p-2 rounded-md border transition`};
-    background: #111117;
-    border-color: rgba(139, 92, 246, 0.2);
-    position: relative;
-    overflow: hidden;
-
-    &::before {
-        content: '';
-        position: absolute;
-        inset: 0 auto 0 0;
-        width: 3px;
-        background: rgba(139, 92, 246, 0.34);
-        opacity: 0.55;
-    }
+    background: #181613;
+    border-color: rgba(242, 238, 230, 0.12);
 
     &:hover {
-        background: rgba(139, 92, 246, 0.1);
-        border-color: rgba(139, 92, 246, 0.5);
-        box-shadow: inset 2px 0 0 rgba(139, 92, 246, 0.72);
-        transform: translateX(2px);
+        background: rgba(242, 238, 230, 0.06);
+        border-color: rgba(242, 238, 230, 0.28);
     }
 `;
 const Input = styled.input`
     ${tw`w-full rounded-md border text-neutral-100 px-3 py-2 text-sm focus:outline-none`};
-    background: #111117;
-    border-color: rgba(139, 92, 246, 0.24);
+    background: #181613;
+    border-color: rgba(242, 238, 230, 0.24);
 
     &:focus {
-        border-color: rgba(139, 92, 246, 0.68);
-        box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.18);
+        border-color: rgba(242, 238, 230, 0.68);
+        box-shadow: 0 0 0 2px rgba(242, 238, 230, 0.18);
     }
 `;
 const TextArea = styled.textarea`
     ${tw`w-full rounded-md border text-neutral-100 px-3 py-2 text-sm min-h-[66px] focus:outline-none`};
-    background: #111117;
-    border-color: rgba(139, 92, 246, 0.24);
+    background: #181613;
+    border-color: rgba(242, 238, 230, 0.24);
 
     &:focus {
-        border-color: rgba(139, 92, 246, 0.68);
-        box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.18);
+        border-color: rgba(242, 238, 230, 0.68);
+        box-shadow: 0 0 0 2px rgba(242, 238, 230, 0.18);
     }
 `;
 const Small = tw.button`text-xs text-neutral-300 hover:text-neutral-100`;
 const Tiny = styled.button`
     ${tw`text-[11px] text-neutral-300 hover:text-neutral-100 px-2 py-1 rounded border`};
-    background: #111117;
-    border-color: rgba(139, 92, 246, 0.24);
+    background: #181613;
+    border-color: rgba(242, 238, 230, 0.24);
 
     &:hover {
-        border-color: rgba(139, 92, 246, 0.54);
+        border-color: rgba(242, 238, 230, 0.54);
     }
 `;
 
 const Main = styled.div`
     ${tw`flex-1 flex flex-col min-w-0 min-h-0`};
-    background: #07070b;
+    background: #0a0908;
     position: relative;
     z-index: 1;
 `;
 const MainHeader = styled.div`
     ${tw`px-3 py-2 lg:px-4 lg:py-3 border-b flex flex-wrap items-start lg:items-center justify-between gap-2`};
-    border-color: rgba(139, 92, 246, 0.18);
-    background: #0b0b10;
+    border-color: rgba(242, 238, 230, 0.12);
+    background: #12110f;
 `;
 const HeaderTitle = styled.h3`
     ${tw`text-base font-semibold text-neutral-100 truncate m-0`};
-    letter-spacing: 0.03em;
+    font-size: 15px;
+    letter-spacing: -0.01em;
 `;
 const HeaderMeta = tw.div`text-xs text-neutral-400 truncate`;
 const Body = styled.div`
     ${tw`flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-2 py-2 lg:px-4 lg:py-3 space-y-2`};
-    background:
-        radial-gradient(circle at 50% 0%, rgba(139, 92, 246, 0.07), transparent 24rem),
-        #07070b;
+    background: #0a0908;
 `;
 const Composer = styled.form`
     ${tw`flex-shrink-0 p-3 border-t space-y-2`};
-    background: #0b0b10;
-    border-color: rgba(139, 92, 246, 0.18);
+    background: #12110f;
+    border-color: rgba(242, 238, 230, 0.12);
     box-shadow: 0 -18px 34px rgba(0, 0, 0, 0.22);
 `;
 
@@ -191,71 +154,53 @@ const BubbleWrap = tw.div`flex`;
 const Bubble = styled.div`
     ${tw`relative max-w-[94%] lg:max-w-[84%] rounded-xl px-3 py-2 text-sm whitespace-pre-wrap break-words`};
     animation: chat-message-in 220ms ease both;
-    transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+    transition: border-color 180ms ease, box-shadow 180ms ease;
 
     &:hover {
-        transform: translateY(-1px);
-        border-color: rgba(139, 92, 246, 0.54) !important;
+        border-color: rgba(242, 238, 230, 0.32) !important;
     }
 `;
 const Meta = tw.div`mt-1 text-[11px] text-neutral-400 flex items-center gap-2 flex-wrap`;
 const Tag = styled.span`
     ${tw`px-1.5 py-0.5 rounded text-[10px] text-neutral-200 border`};
-    background: #111117;
-    border-color: rgba(139, 92, 246, 0.22);
+    background: #181613;
+    border-color: rgba(242, 238, 230, 0.14);
 `;
 const RoomPulse = styled.div`
     ${tw`px-3 py-2 border-b flex flex-wrap items-center justify-between gap-2`};
-    background: linear-gradient(90deg, rgba(17, 17, 23, 0.96), rgba(139, 92, 246, 0.08));
-    border-color: rgba(139, 92, 246, 0.18);
+    background: #181613;
+    border-color: rgba(242, 238, 230, 0.12);
 `;
 const PulseMetric = styled.div`
     ${tw`rounded-md border px-2 py-1 text-[11px]`};
-    background: #111117;
-    border-color: rgba(139, 92, 246, 0.22);
+    background: #181613;
+    border-color: rgba(242, 238, 230, 0.22);
 `;
 
 const AvatarImage = tw.img`w-full h-full object-cover`;
 const AvatarFallback = styled.div`
     ${tw`w-full h-full text-[10px] font-bold text-neutral-100 flex items-center justify-center`};
-    background: #15151d;
+    background: #1e1c18;
 `;
 const OnlineDot = styled.span`
     ${tw`absolute -right-0.5 -bottom-0.5 w-2.5 h-2.5 rounded-full border`};
-    background: #10b981;
-    border-color: #07070b;
-    box-shadow: 0 0 12px rgba(16, 185, 129, 0.66);
+    background: #e8e2d6;
+    border-color: #0a0908;
 `;
 
 const VoiceStatusPill = styled.div<{ $active: boolean; $state: 'idle' | 'connecting' | 'connected' | 'recovering' }>`
-    ${tw`hidden sm:inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase`};
-    color: ${({ $state }) => ($state === 'connected' ? '#bbf7d0' : $state === 'recovering' ? '#fde68a' : $state === 'connecting' ? '#bae6fd' : '#a6a6b8')};
-    background: #0b0b10;
-    border-color: ${({ $state }) =>
-        $state === 'connected'
-            ? 'rgba(16,185,129,.42)'
-            : $state === 'recovering'
-            ? 'rgba(245,158,11,.46)'
-            : $state === 'connecting'
-            ? 'rgba(6,182,212,.42)'
-            : 'rgba(139,92,246,.22)'};
+    ${tw`hidden sm:inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[11px] font-semibold`};
+    letter-spacing: 0.01em;
+    color: ${({ $active }) => ($active ? '#e8e2d6' : '#b0aaa0')};
+    background: #12110f;
+    border-color: ${({ $active }) => ($active ? 'rgba(232, 226, 214, 0.34)' : 'rgba(242, 238, 230, 0.12)')};
 
     &::before {
         content: '';
-        width: 7px;
-        height: 7px;
+        width: 6px;
+        height: 6px;
         border-radius: 999px;
-        background: ${({ $state, $active }) =>
-            !$active ? '#74748a' : $state === 'connected' ? '#10b981' : $state === 'recovering' ? '#f59e0b' : '#06b6d4'};
-        box-shadow: ${({ $state, $active }) =>
-            !$active
-                ? 'none'
-                : $state === 'connected'
-                ? '0 0 14px rgba(16,185,129,.7)'
-                : $state === 'recovering'
-                ? '0 0 14px rgba(245,158,11,.7)'
-                : '0 0 14px rgba(6,182,212,.7)'};
-        animation: ${({ $active }) => ($active ? 'chat-call-pulse 1.2s ease-in-out infinite' : 'none')};
+        background: ${({ $active }) => ($active ? '#e8e2d6' : '#857f75')};
     }
 `;
 
@@ -263,41 +208,26 @@ const ChatKeyframes = styled.div`
     display: none;
 
     @keyframes chat-message-in {
-        0% { opacity: 0; transform: translateY(8px) scale(0.985); }
-        100% { opacity: 1; transform: translateY(0) scale(1); }
-    }
-
-    @keyframes chat-call-pulse {
-        0%, 100% { opacity: .5; transform: scale(.86); }
-        50% { opacity: 1; transform: scale(1.16); }
-    }
-
-    @keyframes chat-grid-drift {
-        0% { background-position: 0 0, 0 0, 0 0; }
-        100% { background-position: 0 0, 54px 0, 0 54px; }
-    }
-
-    @keyframes chat-geometry-sweep {
-        0% { transform: translate3d(-1.5%, -1%, 0) scale(1); opacity: .45; }
-        100% { transform: translate3d(1.5%, 1%, 0) scale(1.015); opacity: .8; }
+        0% { opacity: 0; transform: translateY(6px); }
+        100% { opacity: 1; transform: translateY(0); }
     }
 `;
 
 const panelStyle: React.CSSProperties = {
-    background: '#0b0b10',
-    borderColor: 'rgba(139, 92, 246, 0.28)',
-    boxShadow: '0 22px 60px rgba(0, 0, 0, 0.62), 0 0 26px rgba(139, 92, 246, 0.12)',
+    background: '#12110f',
+    borderColor: 'rgba(242, 238, 230, 0.18)',
+    boxShadow: '0 22px 54px rgba(0, 0, 0, 0.5)',
 };
 
 const panelHeaderStyle: React.CSSProperties = {
-    background: '#111117',
-    borderColor: 'rgba(139, 92, 246, 0.18)',
+    background: '#181613',
+    borderColor: 'rgba(242, 238, 230, 0.18)',
 };
 
 const chipButtonStyle: React.CSSProperties = {
-    background: '#111117',
-    borderColor: 'rgba(139, 92, 246, 0.22)',
-    color: '#d4d4df',
+    background: '#181613',
+    borderColor: 'rgba(242, 238, 230, 0.22)',
+    color: '#d8d2c7',
 };
 
 const URL_REGEX = /(https?:\/\/[^\s]+)/gi;
@@ -2363,9 +2293,9 @@ export default () => {
                             style={
                                 activeConversationId === conversation.id
                                     ? {
-                                          background: 'rgba(139, 92, 246, 0.12)',
-                                          borderColor: 'rgba(139, 92, 246, 0.58)',
-                                          boxShadow: 'inset 2px 0 0 #8b5cf6',
+                                          background: 'rgba(242, 238, 230, 0.12)',
+                                          borderColor: 'rgba(242, 238, 230, 0.58)',
+                                          boxShadow: 'inset 2px 0 0 #e8e2d6',
                                       }
                                     : undefined
                             }
@@ -2459,9 +2389,9 @@ export default () => {
                     <div
                         css={tw`px-3 py-2 border-b flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2`}
                         style={{
-                            background: micPermissionState === 'requesting' ? '#111117' : '#160f12',
+                            background: micPermissionState === 'requesting' ? '#181613' : '#160f12',
                             borderColor:
-                                micPermissionState === 'requesting' ? 'rgba(139, 92, 246, 0.22)' : 'rgba(239, 68, 68, 0.28)',
+                                micPermissionState === 'requesting' ? 'rgba(242, 238, 230, 0.22)' : 'rgba(216, 195, 184, 0.28)',
                         }}
                     >
                         <div css={tw`min-w-0`}>
@@ -2489,9 +2419,9 @@ export default () => {
                             </p>
                         </div>
                         <div css={tw`flex flex-wrap gap-2`}>
-                            <PulseMetric><span css={tw`text-green-300`}>{activeOnlineCount}</span> online</PulseMetric>
-                            <PulseMetric><span css={tw`text-purple-300`}>{messages.length}</span> loaded</PulseMetric>
-                            <PulseMetric><span css={tw`text-yellow-300`}>{recentMediaCount}</span> media</PulseMetric>
+                            <PulseMetric><span css={tw`text-neutral-300`}>{activeOnlineCount}</span> online</PulseMetric>
+                            <PulseMetric><span css={tw`text-neutral-300`}>{messages.length}</span> loaded</PulseMetric>
+                            <PulseMetric><span css={tw`text-neutral-300`}>{recentMediaCount}</span> media</PulseMetric>
                         </div>
                     </RoomPulse>
                 )}
@@ -2682,10 +2612,10 @@ export default () => {
                                             highlightedMessageId === item.id ? tw`ring-2 ring-neutral-500` : undefined,
                                         ]}
                                         style={{
-                                            background: isMine ? '#14111f' : '#0b0b10',
-                                            borderColor: isMine ? 'rgba(139, 92, 246, 0.42)' : 'rgba(139, 92, 246, 0.18)',
+                                            background: isMine ? '#14111f' : '#12110f',
+                                            borderColor: isMine ? 'rgba(242, 238, 230, 0.42)' : 'rgba(242, 238, 230, 0.18)',
                                             boxShadow: isMine
-                                                ? '0 12px 28px rgba(0, 0, 0, 0.38), inset 2px 0 0 rgba(139, 92, 246, 0.62)'
+                                                ? '0 12px 28px rgba(0, 0, 0, 0.38), inset 2px 0 0 rgba(242, 238, 230, 0.62)'
                                                 : '0 12px 28px rgba(0, 0, 0, 0.32)',
                                         }}
                                     >
@@ -2731,7 +2661,7 @@ export default () => {
                                         {item.reply && (
                                                 <div
                                                     css={tw`mb-2 rounded-md border-l-2 px-2 py-1`}
-                                                    style={{ background: '#111117', borderColor: 'rgba(139, 92, 246, 0.48)' }}
+                                                    style={{ background: '#181613', borderColor: 'rgba(242, 238, 230, 0.48)' }}
                                                 >
                                                 <button type={'button'} css={tw`text-[11px] text-neutral-200`} onClick={() => scrollToMessage(item.reply!.id)}>
                                                     Reply to @{item.reply.username}: {item.reply.body || '[empty]'}
@@ -2777,9 +2707,9 @@ export default () => {
                                                         target={'_blank'}
                                                         rel={'noopener noreferrer'}
                                                         css={tw`mt-2 block rounded-md border p-2`}
-                                                        style={{ background: '#111117', borderColor: 'rgba(139, 92, 246, 0.18)' }}
+                                                        style={{ background: '#181613', borderColor: 'rgba(242, 238, 230, 0.18)' }}
                                                     >
-                                                        <p css={tw`text-[11px] text-neutral-400 uppercase tracking-wide`}>Link preview</p>
+                                                        <p css={tw`text-[11px] text-neutral-400 tracking-wide`}>Link preview</p>
                                                         <p css={tw`text-sm text-neutral-200 break-all`}>{formatLinkLabel(previewLink)}</p>
                                                     </a>
                                                 )}
@@ -2787,7 +2717,7 @@ export default () => {
                                                 {item.poll && safeOptions.length > 0 && (
                                                     <div
                                                         css={tw`mt-2 rounded-md border p-2`}
-                                                        style={{ background: '#111117', borderColor: 'rgba(139, 92, 246, 0.18)' }}
+                                                        style={{ background: '#181613', borderColor: 'rgba(242, 238, 230, 0.18)' }}
                                                     >
                                                         <p css={tw`text-sm font-semibold`}>{item.poll.question}</p>
                                                         {isPollImage && (
@@ -2813,11 +2743,11 @@ export default () => {
                                                                         tw`w-full text-left rounded px-2 py-1 border flex items-center justify-between text-xs`,
                                                                     ]}
                                                                     style={{
-                                                                        background: item.poll?.myVote === idx ? 'rgba(139, 92, 246, 0.16)' : '#0b0b10',
+                                                                        background: item.poll?.myVote === idx ? 'rgba(242, 238, 230, 0.16)' : '#12110f',
                                                                         borderColor:
                                                                             item.poll?.myVote === idx
-                                                                                ? 'rgba(139, 92, 246, 0.52)'
-                                                                                : 'rgba(139, 92, 246, 0.2)',
+                                                                                ? 'rgba(242, 238, 230, 0.52)'
+                                                                                : 'rgba(242, 238, 230, 0.2)',
                                                                     }}
                                                                 >
                                                                     <span>{opt.text}</span>
@@ -2845,8 +2775,8 @@ export default () => {
                                                             tw`text-[10px] px-1.5 py-0.5 rounded border`,
                                                         ]}
                                                         style={{
-                                                            background: mine ? 'rgba(139, 92, 246, 0.18)' : '#111117',
-                                                            borderColor: mine ? 'rgba(139, 92, 246, 0.5)' : 'rgba(139, 92, 246, 0.18)',
+                                                            background: mine ? 'rgba(242, 238, 230, 0.18)' : '#181613',
+                                                            borderColor: mine ? 'rgba(242, 238, 230, 0.5)' : 'rgba(242, 238, 230, 0.18)',
                                                         }}
                                                     >
                                                         {emoji} {count > 0 ? count : ''}
@@ -3178,17 +3108,17 @@ export default () => {
                                     const spread = level >= 55 ? 7 : level >= 20 ? 4 : 2;
                                     const alpha = level >= 55 ? 0.75 : level >= 20 ? 0.5 : 0.22;
                                     const ringStyle = participant.micMuted
-                                        ? { boxShadow: '0 0 0 2px rgba(248,113,113,0.55)' }
+                                        ? { boxShadow: '0 0 0 2px rgba(145, 141, 134,0.55)' }
                                         : {
                                               boxShadow:
                                                   level > 0
-                                                      ? `0 0 0 ${spread}px rgba(34,197,94,${alpha})`
-                                                      : '0 0 0 2px rgba(34,197,94,0.22)',
+                                                      ? `0 0 0 ${spread}px rgba(232,226,214,${alpha})`
+                                                      : '0 0 0 2px rgba(159, 154, 146,0.22)',
                                           };
 
                                     return (
                                         <div key={`call-user-${participant.id}`} css={tw`flex flex-col items-center text-center w-14`}>
-                                            <div css={tw`w-11 h-11 rounded-full overflow-hidden border`} style={{ ...ringStyle, borderColor: 'rgba(139, 92, 246, 0.24)' }}>
+                                            <div css={tw`w-11 h-11 rounded-full overflow-hidden border`} style={{ ...ringStyle, borderColor: 'rgba(242, 238, 230, 0.24)' }}>
                                                 {participant.avatarUrl ? (
                                                     <AvatarImage src={participant.avatarUrl} alt={participant.displayName} />
                                                 ) : (
@@ -3225,11 +3155,11 @@ export default () => {
                             <div
                                 css={tw`mt-3 rounded-md border px-3 py-2 text-[11px] text-neutral-200`}
                                 style={{
-                                    background: '#111117',
+                                    background: '#181613',
                                     borderColor:
                                         micPermissionState === 'requesting'
-                                            ? 'rgba(139, 92, 246, 0.34)'
-                                            : 'rgba(245, 158, 11, 0.32)',
+                                            ? 'rgba(242, 238, 230, 0.34)'
+                                            : 'rgba(176, 170, 160, 0.32)',
                                 }}
                             >
                                 {micPermissionDetail || 'Microphone permission is required before audio can connect.'}
@@ -3306,7 +3236,7 @@ export default () => {
                                 </button>
                             </div>
                         </div>
-                        <div css={tw`px-5 py-4 space-y-4`} style={{ background: '#0b0b10' }}>
+                        <div css={tw`px-5 py-4 space-y-4`} style={{ background: '#12110f' }}>
                             <div>
                                 <p css={tw`text-neutral-200`}>{profilePopup.username ? `@${profilePopup.username}` : '-'}</p>
                                 <p css={tw`text-neutral-400 text-sm`}>Username</p>

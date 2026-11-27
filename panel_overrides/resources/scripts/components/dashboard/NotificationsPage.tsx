@@ -15,15 +15,15 @@ import { format } from 'date-fns';
 
 const Card = styled.div`
     ${tw`rounded-lg border p-3`};
-    background: #0b0b10;
-    border-color: rgba(139, 92, 246, 0.22);
+    background: #12110f;
+    border-color: rgba(242, 238, 230, 0.22);
     box-shadow: 0 14px 34px rgba(0, 0, 0, 0.38);
     transition: border-color 180ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 180ms cubic-bezier(0.4, 0, 0.2, 1), transform 180ms cubic-bezier(0.4, 0, 0.2, 1);
 
     &:hover {
         transform: translateY(-1px);
-        border-color: rgba(139, 92, 246, 0.44);
-        box-shadow: 0 18px 42px rgba(0, 0, 0, 0.48), inset 2px 0 0 rgba(139, 92, 246, 0.56);
+        border-color: rgba(242, 238, 230, 0.44);
+        box-shadow: 0 18px 42px rgba(0, 0, 0, 0.48), inset 2px 0 0 rgba(242, 238, 230, 0.56);
     }
 `;
 const Row = styled.div`
@@ -35,35 +35,36 @@ const Row = styled.div`
 `;
 const Avatar = styled.img`
     ${tw`w-10 h-10 rounded-full object-cover border`};
-    border-color: rgba(139, 92, 246, 0.26);
+    border-color: rgba(242, 238, 230, 0.26);
 `;
 const AvatarFallback = styled.div`
     ${tw`w-10 h-10 rounded-full text-neutral-100 text-xs font-semibold flex items-center justify-center border`};
-    background: #111117;
-    border-color: rgba(139, 92, 246, 0.26);
+    background: #181613;
+    border-color: rgba(242, 238, 230, 0.26);
 `;
 const CountBadge = styled.span`
-    ${tw`inline-flex items-center justify-center rounded-full border px-2.5 py-1 text-xs font-bold text-white`};
-    background: #ef4444;
-    border-color: rgba(255, 255, 255, 0.18);
-    box-shadow: 0 0 18px rgba(239, 68, 68, 0.38);
+    ${tw`inline-flex items-center justify-center rounded-full border px-2.5 py-1 text-xs font-bold`};
+    background: #d8c3b8;
+    color: #0a0908;
+    border-color: rgba(242, 238, 230, 0.18);
+    box-shadow: none;
 `;
 const NewBadge = styled.span`
-    ${tw`text-[10px] text-white px-2 py-0.5 rounded-full border font-bold`};
-    background: #ef4444;
-    border-color: rgba(255, 255, 255, 0.16);
-    box-shadow: 0 0 16px rgba(239, 68, 68, 0.32);
+    ${tw`text-[10px] px-2 py-0.5 rounded-full border font-bold`};
+    background: #d8c3b8;
+    color: #0a0908;
+    border-color: rgba(242, 238, 230, 0.16);
+    box-shadow: none;
 `;
 const TabButton = styled.button<{ $active?: boolean }>`
-    ${tw`rounded-md border px-3 py-2 text-xs font-semibold uppercase tracking-wider transition`};
-    background: ${({ $active }) => ($active ? '#8b5cf6' : '#111117')};
-    color: ${({ $active }) => ($active ? '#ffffff' : '#d4d4df')};
-    border-color: ${({ $active }) => ($active ? 'rgba(167, 139, 250, 0.72)' : 'rgba(139, 92, 246, 0.24)')};
-    box-shadow: ${({ $active }) => ($active ? '0 0 22px rgba(139, 92, 246, 0.32)' : 'none')};
+    ${tw`rounded-md border px-3 py-2 text-xs font-semibold transition`};
+    background: ${({ $active }) => ($active ? '#e8e2d6' : '#181613')};
+    color: ${({ $active }) => ($active ? '#0a0908' : '#d8d2c7')};
+    border-color: ${({ $active }) => ($active ? '#e8e2d6' : 'rgba(242, 238, 230, 0.14)')};
 
     &:hover {
-        border-color: rgba(139, 92, 246, 0.62);
-        background: ${({ $active }) => ($active ? '#8b5cf6' : '#15151d')};
+        border-color: ${({ $active }) => ($active ? '#e8e2d6' : 'rgba(242, 238, 230, 0.34)')};
+        background: ${({ $active }) => ($active ? '#f2eee6' : '#1e1c18')};
     }
 `;
 
@@ -168,7 +169,7 @@ export default () => {
         <PageContentBlock title={'Notifications'} showFlashKey={'dashboard'}>
             <div
                 css={tw`rounded-lg border p-3 mb-3`}
-                style={{ background: '#0b0b10', borderColor: 'rgba(139, 92, 246, 0.24)', boxShadow: '0 18px 48px rgba(0, 0, 0, 0.5)' }}
+                style={{ background: '#12110f', borderColor: 'rgba(242, 238, 230, 0.24)', boxShadow: '0 18px 48px rgba(0, 0, 0, 0.5)' }}
             >
                 <div css={tw`flex flex-col sm:flex-row sm:items-center justify-between gap-3`}>
                     <div>
@@ -215,7 +216,7 @@ export default () => {
                 </div>
             </div>
             {browserNotifState === 'unsupported' && (
-                <p css={tw`text-xs text-yellow-400 mb-3`}>
+                <p css={tw`text-xs text-neutral-400 mb-3`}>
                     Browser notifications unavailable on this origin. Use HTTPS domain (not plain HTTP IP) to get Chrome popup notifications.
                 </p>
             )}
@@ -235,7 +236,7 @@ export default () => {
                             <Card
                                 key={`notif-${item.id}`}
                                 css={[!item.read ? undefined : tw`opacity-80`, tw`transition-all`]}
-                                style={!item.read ? { borderColor: 'rgba(139, 92, 246, 0.62)' } : undefined}
+                                style={!item.read ? { borderColor: 'rgba(242, 238, 230, 0.62)' } : undefined}
                             >
                                 <Row>
                                     <div css={tw`flex items-start gap-3 min-w-0`}>

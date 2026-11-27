@@ -30,6 +30,8 @@ interface ExtendedWindow extends Window {
         avatar_url?: string;
         birthday?: string;
         madeinweb_panel_created_at?: string | null;
+        role?: string;
+        can_create_panel?: boolean;
         root_admin: boolean;
         use_totp: boolean;
         language: string;
@@ -50,6 +52,7 @@ const App = () => {
             email: PterodactylUser.email,
             language: PterodactylUser.language,
             rootAdmin: PterodactylUser.root_admin,
+            role: PterodactylUser.role || 'user',
             useTotp: PterodactylUser.use_totp,
             createdAt: new Date(PterodactylUser.created_at),
             updatedAt: new Date(PterodactylUser.updated_at),
@@ -58,6 +61,7 @@ const App = () => {
             avatarUrl: PterodactylUser.avatar_url || '',
             birthday: PterodactylUser.birthday || '',
             madeinwebPanelCreatedAt: PterodactylUser.madeinweb_panel_created_at || undefined,
+            canCreatePanel: PterodactylUser.can_create_panel === true,
         });
     }
 

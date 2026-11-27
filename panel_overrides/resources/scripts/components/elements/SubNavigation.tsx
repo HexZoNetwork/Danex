@@ -5,11 +5,10 @@ import styled from 'styled-components/macro';
 const Wrapper = styled.div`
     ${tw`w-full overflow-x-auto px-2 sm:px-4 py-2`};
     position: relative;
-    background: linear-gradient(180deg, rgba(9, 9, 13, 0.94), rgba(7, 7, 11, 0.86));
-    border-top: 1px solid rgba(34, 211, 238, 0.1);
-    border-bottom: 1px solid rgba(139, 92, 246, 0.24);
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255,255,255,0.035);
-    backdrop-filter: blur(14px);
+    background: rgba(10, 9, 8, 0.92);
+    border-top: 1px solid rgba(242, 238, 230, 0.06);
+    border-bottom: 1px solid rgba(242, 238, 230, 0.12);
+    backdrop-filter: blur(12px);
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
 
@@ -26,30 +25,36 @@ const Inner = styled.div`
     }
 
     a {
-        ${tw`text-[12px] sm:text-sm text-neutral-300 no-underline px-3 sm:px-4 py-2 whitespace-nowrap border uppercase rounded-md`};
+        ${tw`text-[12px] sm:text-[13px] text-neutral-400 no-underline px-3 sm:px-4 py-2 whitespace-nowrap border rounded-md`};
         position: relative;
-        letter-spacing: 0.05em;
-        background: linear-gradient(145deg, rgba(17, 17, 24, 0.94), rgba(8, 8, 13, 0.98));
-        border-color: rgba(139, 92, 246, 0.18);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
-        transform: translateZ(0);
-        transition: transform 180ms var(--el7-ease-out), color 180ms var(--el7-ease), border-color 180ms var(--el7-ease), box-shadow 180ms var(--el7-ease), background 180ms var(--el7-ease);
+        background: transparent;
+        border-color: transparent;
+        transition: color 160ms var(--el7-ease), border-color 160ms var(--el7-ease), background 160ms var(--el7-ease);
     }
 
     a:hover {
-        color: #f8fbff;
-        background: #111117;
-        border-color: rgba(34, 211, 238, 0.34);
-        box-shadow: 0 0 18px rgba(34, 211, 238, 0.11);
-        transform: translate3d(0, -1px, 12px);
+        color: #f2eee6;
+        background: var(--el7-surface-strong);
+        border-color: var(--el7-border-soft);
     }
 
     a.active {
-        color: #ffffff;
-        background: linear-gradient(145deg, rgba(139, 92, 246, 0.22), rgba(34, 211, 238, 0.08));
-        border-color: rgba(34, 211, 238, 0.46);
-        box-shadow: inset 0 -2px 0 rgba(34, 211, 238, 0.72), 0 0 22px rgba(139, 92, 246, 0.18);
-        text-shadow: 0 0 18px rgba(34, 211, 238, 0.34);
+        color: #f2eee6;
+        background: rgba(242, 238, 230, 0.08);
+        border-color: transparent;
+        box-shadow: inset 0 -2px 0 var(--el7-accent);
+    }
+
+    @media (max-width: 960px) {
+        > div {
+            gap: 0.35rem;
+        }
+
+        a {
+            padding-left: 0.6rem;
+            padding-right: 0.6rem;
+            font-size: 12px;
+        }
     }
 
     @media (max-width: 640px) {
@@ -63,7 +68,6 @@ const Inner = styled.div`
             display: inline-flex;
             align-items: center;
             border-radius: 7px;
-            letter-spacing: 0.025em;
         }
     }
 `;

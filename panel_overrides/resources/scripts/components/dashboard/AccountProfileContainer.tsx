@@ -59,27 +59,27 @@ const Layout = styled.div`
 
 const ProfileHeader = styled.div`
     ${tw`rounded-lg shadow-lg overflow-hidden border`};
-    background: #0b0b10;
-    border-color: rgba(139, 92, 246, 0.24);
+    background: #12110f;
+    border-color: rgba(242, 238, 230, 0.24);
     box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
 `;
 
 const ProfileTop = styled.div`
     ${tw`px-6 py-8 border-b`};
-    background: #111117;
-    border-color: rgba(139, 92, 246, 0.18);
+    background: #181613;
+    border-color: rgba(242, 238, 230, 0.18);
 `;
 
 const AvatarWrap = styled.div`
     ${tw`w-24 h-24 rounded-full overflow-hidden border-4 mx-auto`};
-    border-color: #07070b;
-    box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.4), 0 0 28px rgba(139, 92, 246, 0.18);
+    border-color: #0a0908;
+    box-shadow: 0 0 0 1px rgba(242, 238, 230, 0.4);
 `;
 
 const AvatarFallback = styled.div`
     ${tw`w-full h-full text-neutral-100 flex items-center justify-center text-3xl font-bold`};
-    background: #15151d;
-    color: #a78bfa;
+    background: #1e1c18;
+    color: #b0aaa0;
 `;
 
 const ProfileRows = styled.div`
@@ -88,7 +88,7 @@ const ProfileRows = styled.div`
 
 const ProfileRow = styled.div`
     ${tw`border-b pb-3`};
-    border-color: rgba(139, 92, 246, 0.14);
+    border-color: rgba(242, 238, 230, 0.14);
 
     &:last-child {
         ${tw`border-0 pb-0`};
@@ -268,7 +268,7 @@ export default () => {
                             css={tw`rounded-lg p-2 transition`}
                             style={
                                 avatarDragging
-                                    ? { background: 'rgba(139, 92, 246, 0.1)', boxShadow: '0 0 0 2px rgba(139, 92, 246, 0.52)' }
+                                    ? { background: 'rgba(242, 238, 230, 0.1)', boxShadow: '0 0 0 2px rgba(242, 238, 230, 0.52)' }
                                     : undefined
                             }
                             onDragOver={(event) => {
@@ -309,7 +309,7 @@ export default () => {
                             <p css={tw`text-neutral-400 text-sm mt-1`}>Email</p>
                         </ProfileRow>
                         <ProfileRow>
-                            <p css={tw`text-purple-300 break-all`}>@{initialValues.username || '-'}</p>
+                            <p css={tw`text-neutral-300 break-all`}>@{initialValues.username || '-'}</p>
                             <p css={tw`text-neutral-400 text-sm mt-1`}>Username</p>
                         </ProfileRow>
                         <ProfileRow>

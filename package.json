@@ -1,0 +1,11 @@
+{
+    "name": "danex-panel-workspace",
+    "private": true,
+    "description": "No-install design preview for the DANEX panel.",
+    "engines": {
+        "node": ">=22"
+    },
+    "scripts": {
+        "dev": "node panel_overrides/dev/server.mjs"
+    }
+}

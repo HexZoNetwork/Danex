@@ -65,8 +65,14 @@ class ServerController extends ApplicationApiController
     public function store(StoreServerRequest $request): JsonResponse
     {
         $ownerId = (int) $request->input('user', 0);
-        if ((int) $request->user()->id !== 1 && $ownerId === 1) {
-            throw new AccessDeniedHttpException('Cannot create or modify resources owned by primary admin.');
+        if ((int) $request->user()->id !== 1) {
+            if ($ownerId === 1) {
+                throw new AccessDeniedHttpException('Cannot create or modify resources owned by primary admin.');
+            }
+            if ($ownerId !== (int) $request->user()->id
+                && !$this->ownership->isOwnedBy('users', $ownerId, (int) $request->user()->id, $this->tokenIdentifier($request))) {
+                throw new AccessDeniedHttpException('You do not own the target user for this server.');
+            }
         }
         if ($ownerId <= 0) {
             throw new AccessDeniedHttpException('Invalid server owner.');

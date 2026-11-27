@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-GUARD_HOME="${DANN_GUARD_HOME:-/pteroprotect}"
+GUARD_HOME="${HEXGR_HOME:-/pteroprotect}"
 CONFIG_PATH="${GUARD_HOME}/config.json"
 CHAIN4="PTEROPROTECT-EDGE-ONLY"
 CHAIN6="PTEROPROTECT-EDGE-ONLY-V6"

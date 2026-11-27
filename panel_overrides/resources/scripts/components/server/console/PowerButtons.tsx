@@ -52,8 +52,8 @@ export default ({ className }: PowerButtonProps) => {
                 <Button
                     className={'flex-1'}
                     style={{
-                        borderColor: status === 'offline' ? 'rgba(16, 185, 129, 0.62)' : undefined,
-                        color: status === 'offline' ? '#bbf7d0' : undefined,
+                        borderColor: status === 'offline' ? 'rgba(10, 9, 8, 0.36)' : undefined,
+                        color: status === 'offline' ? '#0a0908' : undefined,
                     }}
                     disabled={status !== 'offline'}
                     onClick={onButtonClick.bind(this, 'start')}
@@ -65,8 +65,8 @@ export default ({ className }: PowerButtonProps) => {
                 <Button.Text
                     className={'flex-1'}
                     style={{
-                        borderColor: status && status !== 'offline' ? 'rgba(245, 158, 11, 0.58)' : undefined,
-                        color: status && status !== 'offline' ? '#fde68a' : undefined,
+                        borderColor: status && status !== 'offline' ? 'rgba(176, 170, 160, 0.58)' : undefined,
+                        color: status && status !== 'offline' ? '#d8d2c7' : undefined,
                     }}
                     disabled={!status}
                     onClick={onButtonClick.bind(this, 'restart')}

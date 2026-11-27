@@ -4,6 +4,7 @@ export interface RegisterStartPayload {
     email: string;
     username: string;
     name_first: string;
+    name_last?: string;
     password: string;
     telegram_id: string;
 }

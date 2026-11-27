@@ -25,15 +25,14 @@ const StyledSwitchTransition = styled(SwitchTransition)<{ $variant: FadeVariant 
 
 type Props = {
     variant?: FadeVariant;
-    className?: string;
     includeSearch?: boolean;
 };
 
-const TransitionRouter: React.FC<Props> = ({ children, variant = 'default', className, includeSearch = true }) => {
+const TransitionRouter: React.FC<Props> = ({ children, variant = 'default', includeSearch = true }) => {
     return (
         <Route
             render={({ location }) => (
-                <StyledSwitchTransition $variant={variant} className={className}>
+                <StyledSwitchTransition $variant={variant}>
                     <Fade timeout={340} key={location.pathname + (includeSearch ? location.search : '')} variant={variant} in appear unmountOnExit>
                         <section>{children}</section>
                     </Fade>

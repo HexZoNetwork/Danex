@@ -22,6 +22,7 @@ use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
 use Illuminate\Contracts\Auth\Access\Authorizable as AuthorizableContract;
 use Illuminate\Contracts\Auth\CanResetPassword as CanResetPasswordContract;
 use Pterodactyl\Notifications\SendPasswordReset as ResetPasswordNotification;
+use Pterodactyl\Support\Security\CreatePanelEntitlement;
 
 /**
  * Pterodactyl\Models\User.
@@ -37,6 +38,7 @@ use Pterodactyl\Notifications\SendPasswordReset as ResetPasswordNotification;
  * @property string|null $remember_token
  * @property string|null $telegram_id
  * @property \Illuminate\Support\Carbon|null $madeinweb_panel_created_at
+ * @property string $role
  * @property string $language
  * @property bool $root_admin
  * @property bool $use_totp
@@ -103,6 +105,9 @@ class User extends Model implements
 
     public const USER_LEVEL_USER = 0;
     public const USER_LEVEL_ADMIN = 1;
+
+    public const ROLE_FREESIR = 'freesir';
+    public const ROLE_USER = 'user';
 
     /**
      * The resource name for this model when it is transformed into an
@@ -206,7 +211,10 @@ class User extends Model implements
     public function toVueObject(): array
     {
         return Collection::make($this->toArray())->except(['id', 'external_id'])
-            ->merge(['identifier' => $this->identifier])
+            ->merge([
+                'identifier' => $this->identifier,
+                'can_create_panel' => CreatePanelEntitlement::isEntitled($this),
+            ])
             ->toArray();
     }
 

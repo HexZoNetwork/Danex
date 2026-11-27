@@ -30,30 +30,29 @@ Route::get('/__pteroprotect/session/clearance-error', function (Request $request
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>DANEX Clearance Core</title>
     <style>
-        :root { color-scheme: dark; --bg:#07070b; --panel:#111117; --panel2:#0b0b10; --line:rgba(139,92,246,.44); --text:#f7f7fb; --muted:#a6a6b8; --purple:#8b5cf6; --cyan:#06b6d4; --danger:#ef4444; }
+        :root { color-scheme: dark; --bg:#0a0908; --panel:#12110f; --panel2:#181613; --line:rgba(242,238,230,.16); --line-strong:rgba(242,238,230,.28); --text:#f2eee6; --muted:#b0aaa0; --dim:#857f75; --accent:#e8e2d6; --accent-ink:#0a0908; }
         * { box-sizing: border-box; }
         body { min-height:100vh; margin:0; display:grid; place-items:center; padding:22px; background:
-            radial-gradient(circle at 50% 0%, rgba(139,92,246,.12), transparent 34rem),
-            repeating-linear-gradient(90deg, rgba(255,255,255,.025) 0 1px, transparent 1px 72px),
-            repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 72px),
-            var(--bg); color:var(--text); font:14px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-        .shell { width:min(560px, 100%); border:1px solid var(--line); border-radius:18px; background:linear-gradient(180deg, rgba(17,17,23,.96), rgba(9,9,14,.98)); box-shadow:0 24px 80px rgba(0,0,0,.52), 0 0 48px rgba(139,92,246,.18); overflow:hidden; }
-        .top { display:flex; align-items:center; gap:14px; padding:18px 20px; border-bottom:1px solid rgba(139,92,246,.24); background:rgba(255,255,255,.025); }
-        .mark { width:42px; height:42px; border:1px solid rgba(139,92,246,.55); border-radius:12px; display:grid; place-items:center; background:#0b0b10; box-shadow:inset 0 0 22px rgba(139,92,246,.14); position:relative; overflow:hidden; }
-        .mark:before { content:""; width:26px; height:3px; background:var(--purple); box-shadow:0 8px 0 var(--cyan), 0 16px 0 rgba(139,92,246,.65); animation:pulse 1.25s ease-in-out infinite; }
-        h1 { margin:0; font-size:16px; letter-spacing:.08em; text-transform:uppercase; }
-        .sub { margin:2px 0 0; color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.14em; }
-        .body { padding:24px 20px 20px; }
-        .status { display:flex; align-items:center; gap:10px; color:#fecaca; border:1px solid rgba(239,68,68,.25); border-radius:12px; background:rgba(239,68,68,.08); padding:12px 14px; margin-bottom:18px; }
-        .dot { width:9px; height:9px; border-radius:999px; background:var(--danger); box-shadow:0 0 18px rgba(239,68,68,.8); }
-        p { margin:0 0 14px; color:#d8d8e8; }
-        .actions { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:20px; }
-        a { min-height:46px; display:inline-flex; align-items:center; justify-content:center; padding:0 16px; border-radius:12px; text-decoration:none; color:var(--text); font-weight:800; letter-spacing:.04em; text-transform:uppercase; transition:transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
-        .primary { background:var(--purple); border:1px solid rgba(255,255,255,.18); box-shadow:0 0 28px rgba(139,92,246,.34); }
-        .ghost { background:#0b0b10; border:1px solid rgba(139,92,246,.3); }
-        a:hover { transform:translateY(-2px); box-shadow:0 0 34px rgba(139,92,246,.28); border-color:var(--purple); }
-        @keyframes pulse { 50% { transform:translateX(6px); opacity:.7; } }
-        @media (max-width:520px) { .actions { grid-template-columns:1fr; } .shell { border-radius:14px; } }
+            radial-gradient(circle at 50% 0%, rgba(242,238,230,.05), transparent 34rem),
+            var(--bg); color:var(--text); font:14px/1.55 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+        .shell { width:min(560px, 100%); border:1px solid var(--line); border-radius:16px; background:var(--panel); box-shadow:0 24px 70px rgba(0,0,0,.5); overflow:hidden; }
+        .top { display:flex; align-items:center; gap:14px; padding:18px 20px; border-bottom:1px solid var(--line); background:rgba(242,238,230,.025); }
+        .mark { width:40px; height:40px; border:1px solid var(--line-strong); border-radius:10px; display:grid; place-items:center; background:var(--panel2); position:relative; overflow:hidden; }
+        .mark:before { content:""; width:22px; height:2px; background:var(--accent); box-shadow:0 7px 0 var(--muted), 0 14px 0 rgba(242,238,230,.35); animation:mark 5.5s ease-in-out infinite; }
+        h1 { margin:0; font-size:15px; letter-spacing:.05em; font-weight:600; }
+        .sub { margin:2px 0 0; color:var(--muted); font-size:11px; letter-spacing:.12em; text-transform:uppercase; }
+        .body { padding:22px 20px 20px; }
+        .status { display:flex; align-items:center; gap:10px; color:var(--text); border:1px solid var(--line); border-radius:10px; background:rgba(232,226,214,.04); padding:11px 13px; margin-bottom:16px; }
+        .dot { width:8px; height:8px; border-radius:999px; background:var(--accent); }
+        p { margin:0 0 12px; color:var(--muted); }
+        .actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:18px; }
+        a { min-height:44px; display:inline-flex; align-items:center; justify-content:center; padding:0 16px; border-radius:10px; text-decoration:none; color:var(--text); font-weight:600; letter-spacing:.02em; transition:transform .16s ease, border-color .16s ease, background .16s ease; }
+        .primary { background:var(--accent); border:1px solid var(--accent); color:var(--accent-ink); }
+        .ghost { background:var(--panel2); border:1px solid var(--line-strong); }
+        a:hover { transform:translateY(-1px); border-color:var(--accent); }
+        @keyframes mark { 50% { transform:translateX(5px); opacity:.75; } }
+        @media (prefers-reduced-motion: reduce) { .mark:before { animation:none; } a { transition:none; } }
+        @media (max-width:520px) { .actions { grid-template-columns:1fr; } .shell { border-radius:12px; } }
     </style>
 </head>
 <body>

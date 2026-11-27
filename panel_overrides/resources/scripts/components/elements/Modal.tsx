@@ -22,7 +22,7 @@ export interface ModalProps extends RequiredModalProps {
 
 export const ModalMask = styled.div`
     ${tw`fixed z-50 overflow-auto flex w-full inset-0`};
-    background: rgba(7, 7, 11, 0.78);
+    background: rgba(10, 9, 8, 0.8);
     backdrop-filter: blur(14px);
 `;
 
@@ -46,12 +46,10 @@ const ModalContainer = styled.div<{ alignTop?: boolean }>`
         ${tw`absolute right-0 p-2 text-white cursor-pointer transition-all duration-150 ease-linear`};
         top: -2.5rem;
         opacity: 0.72;
-        color: #a78bfa;
+        color: #b0aaa0;
 
         &:hover {
-            ${tw`transform rotate-90`};
             opacity: 1;
-            filter: drop-shadow(0 0 12px rgba(139, 92, 246, 0.45));
         }
 
         & > svg {
@@ -128,7 +126,7 @@ const Modal: React.FC<ModalProps> = ({
                         <Fade timeout={150} appear in>
                             <div
                                 css={tw`absolute inset-0 rounded-lg flex items-center justify-center`}
-                                style={{ background: 'rgba(7, 7, 11, 0.78)', backdropFilter: 'blur(10px)', zIndex: 9999 }}
+                                style={{ background: 'rgba(10, 9, 8, 0.82)', backdropFilter: 'blur(10px)', zIndex: 9999 }}
                             >
                                 <Spinner />
                             </div>
@@ -138,10 +136,9 @@ const Modal: React.FC<ModalProps> = ({
                         css={tw`p-3 sm:p-5 md:p-6 rounded-xl overflow-y-auto transition-all duration-150 border`}
                         style={{
                             maxHeight: 'calc(100vh - 3rem)',
-                            background: 'linear-gradient(135deg, rgba(17, 17, 24, 0.98), rgba(8, 8, 13, 0.99))',
-                            borderColor: 'rgba(139, 92, 246, 0.34)',
-                            boxShadow:
-                                '0 24px 70px rgba(0, 0, 0, 0.66), 0 0 34px rgba(139, 92, 246, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.06)',
+                            background: '#12110f',
+                            borderColor: 'rgba(242, 238, 230, 0.18)',
+                            boxShadow: '0 24px 64px rgba(0, 0, 0, 0.5)',
                         }}
                     >
                         {children}

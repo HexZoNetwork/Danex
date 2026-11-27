@@ -3,7 +3,6 @@
 namespace Pterodactyl\Http\Controllers\Api\Application\Users;
 
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Schema;
 use Pterodactyl\Models\User;
 use Pterodactyl\Services\PteroProtect\AdminOwnershipService;
 use Pterodactyl\Services\Users\UserCreationService;
@@ -115,9 +114,11 @@ class UserController extends ApplicationApiController
     public function delete(DeleteUserRequest $request, User $user): JsonResponse
     {
         $this->denyIfNotOwned($request, $user);
-        if (Schema::hasColumn('users', 'name_last') && strtolower(trim((string) $user->name_last)) === 'madeinweb') {
+        // SEC-027: name_last is user-editable and was therefore not a valid
+        // protection boundary. Only the primary administrator account is immutable.
+        if ((int) $user->id === 1) {
             return new JsonResponse([
-                'error' => 'User madeinweb diproteksi dan tidak bisa dihapus.',
+                'error' => 'The primary administrator account cannot be deleted.',
             ], JsonResponse::HTTP_FORBIDDEN);
         }
 

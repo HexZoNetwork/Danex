@@ -15,15 +15,15 @@
 @section('content')
     <style>
         .danex-api-card {
-            background: #0b0b10;
-            border: 1px solid rgba(139, 92, 246, 0.26);
+            background: #12110f;
+            border: 1px solid rgba(242, 238, 230, 0.26);
             border-radius: 10px;
             box-shadow: 0 18px 48px rgba(0, 0, 0, 0.46);
             overflow: hidden;
         }
         .danex-api-card .box-header {
-            background: #111117;
-            border-bottom: 1px solid rgba(139, 92, 246, 0.2);
+            background: #181613;
+            border-bottom: 1px solid rgba(242, 238, 230, 0.2);
         }
         .danex-api-table {
             border-collapse: separate;
@@ -31,39 +31,39 @@
             padding: 8px 10px 14px;
         }
         .danex-api-table thead th {
-            color: #8b8ba0;
+            color: #857f75;
             border: 0 !important;
             font-size: 11px;
             letter-spacing: .08em;
             text-transform: uppercase;
         }
         .danex-api-table tbody tr {
-            background: #111117;
+            background: #181613;
             transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
         }
         .danex-api-table tbody tr:hover {
             transform: translateY(-1px);
-            background: #15151d;
-            box-shadow: inset 3px 0 0 #8b5cf6, 0 12px 28px rgba(0,0,0,.34);
+            background: #1e1c18;
+            box-shadow: inset 3px 0 0 #e8e2d6, 0 12px 28px rgba(0,0,0,.34);
         }
         .danex-api-table tbody td {
-            border-top: 1px solid rgba(139, 92, 246, .16) !important;
-            border-bottom: 1px solid rgba(139, 92, 246, .16);
-            color: #d4d4df;
+            border-top: 1px solid rgba(242, 238, 230, .16) !important;
+            border-bottom: 1px solid rgba(242, 238, 230, .16);
+            color: #d8d2c7;
             vertical-align: middle !important;
         }
         .danex-api-table tbody td:first-child {
-            border-left: 1px solid rgba(139, 92, 246, .16);
+            border-left: 1px solid rgba(242, 238, 230, .16);
             border-radius: 8px 0 0 8px;
         }
         .danex-api-table tbody td:last-child {
-            border-right: 1px solid rgba(139, 92, 246, .16);
+            border-right: 1px solid rgba(242, 238, 230, .16);
             border-radius: 0 8px 8px 0;
         }
         .danex-api-table code {
-            background: #07070b;
-            border: 1px solid rgba(139, 92, 246, .24);
-            color: #ddd6fe;
+            background: #0a0908;
+            border: 1px solid rgba(242, 238, 230, .24);
+            color: #d8d2c7;
             border-radius: 6px;
             padding: 5px 7px;
             display: block;
@@ -81,14 +81,14 @@
             justify-content: center;
             border-radius: 8px;
             background: #160f12;
-            border: 1px solid rgba(239, 68, 68, .28);
-            color: #fca5a5;
+            border: 1px solid rgba(216, 195, 184, .28);
+            color: #d8d2c7;
             transition: box-shadow .18s ease, border-color .18s ease, color .18s ease;
         }
         .danex-api-danger:hover {
-            color: #fff;
-            border-color: rgba(239, 68, 68, .72);
-            box-shadow: 0 0 18px rgba(239, 68, 68, .3);
+            color: #f2eee6;
+            border-color: rgba(216, 195, 184, .72);
+            box-shadow: none;
         }
         @media (max-width: 767px) {
             .danex-api-table {
@@ -170,7 +170,7 @@
                     allowOutsideClick: true,
                     closeOnConfirm: false,
                     confirmButtonText: 'Revoke',
-                    confirmButtonColor: '#d9534f',
+                    confirmButtonColor: '#d8c3b8',
                     showLoaderOnConfirm: true
                 }, function () {
                     $.ajax({

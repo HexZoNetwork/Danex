@@ -66,8 +66,8 @@ export default () => {
                 <div
                     className={'flex flex-col md:flex-row md:items-center mb-4 rounded-lg border p-2.5 sm:p-3 gap-2.5 sm:gap-3'}
                     style={{
-                        background: '#0b0b10',
-                        borderColor: 'rgba(139, 92, 246, 0.22)',
+                        background: '#12110f',
+                        borderColor: 'rgba(242, 238, 230, 0.22)',
                         boxShadow: '0 18px 48px rgba(0, 0, 0, 0.42)',
                     }}
                 >
@@ -107,9 +107,9 @@ export default () => {
                                 {files.length > 250 && (
                                     <div
                                         css={tw`rounded mb-2 p-3 border`}
-                                        style={{ background: 'rgba(245, 158, 11, 0.12)', borderColor: 'rgba(245, 158, 11, 0.42)' }}
+                                        style={{ background: 'rgba(176, 170, 160, 0.12)', borderColor: 'rgba(176, 170, 160, 0.42)' }}
                                     >
-                                        <p css={tw`text-yellow-200 text-sm text-center`}>
+                                        <p css={tw`text-neutral-200 text-sm text-center`}>
                                             This directory is too large to display in the browser, limiting the output
                                             to the first 250 files.
                                         </p>

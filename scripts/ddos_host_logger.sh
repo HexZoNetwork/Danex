@@ -8,7 +8,7 @@ validate_ip() {
     return 1
 }
 
-GUARD_HOME="${DANN_GUARD_HOME:-/pteroprotect}"
+GUARD_HOME="${HEXGR_HOME:-/pteroprotect}"
 CONFIG_FILE="${GUARD_HOME}/config.json"
 RUNTIME_DIR="/dev/shm/pteroprotect"
 PANEL_RUNTIME_DIR="${PTEROPROTECT_PANEL_RUNTIME_DIR:-/pteroprotect/runtime}"
@@ -46,6 +46,7 @@ HEAVY_HITTER_FILE="${RUNTIME_DIR}/heavy_hitters.tsv"
 FINGERPRINT_BASELINE_FILE="${RUNTIME_DIR}/fingerprint_baseline.tsv"
 ATTACK_RULE_FILE="${RUNTIME_DIR}/attack_rules.tsv"
 TENANT_HISTORY_FILE="${RUNTIME_DIR}/tenant_quarantine.tsv"
+TENANT_EVIDENCE_FILE="${RUNTIME_DIR}/tenant_quarantine_evidence.tsv"
 OWNER_LOCK_FILE="${RUNTIME_DIR}/owner_lock.tsv"
 ADAPTIVE_STATE_FILE="${RUNTIME_DIR}/adaptive_baseline.state"
 LOCKDOWN_FLAG_FILE="${RUNTIME_DIR}/strict_lockdown.flag"
@@ -64,7 +65,6 @@ ADAPTIVE_SYN_RECV_BASE=0
 ADAPTIVE_HTTP_BASE=0
 ADAPTIVE_SERVICE_BASE=0
 ADAPTIVE_SAMPLES=0
-LAST_MADEINWEB_DELETE_SWEEP_TS=0
 
 mkdir -p "${RUNTIME_DIR}"
 mkdir -p "${PANEL_RUNTIME_DIR}"
@@ -77,6 +77,7 @@ touch "${HEAVY_HITTER_FILE}"
 touch "${FINGERPRINT_BASELINE_FILE}"
 touch "${ATTACK_RULE_FILE}"
 touch "${TENANT_HISTORY_FILE}"
+touch "${TENANT_EVIDENCE_FILE}"
 touch "${OWNER_LOCK_FILE}"
 
 write_runtime_payload() {
@@ -399,12 +400,6 @@ mysql_exec() {
     mysql -N -B "${database}" -e "${sql}" 2>/dev/null || true
 }
 
-server_owner_last_name() {
-    local server_id="$1"
-    [[ "${server_id}" =~ ^[0-9]+$ ]] || return 0
-    mysql_exec "SELECT LOWER(TRIM(COALESCE(users.name_last,''))) FROM servers JOIN users ON users.id = servers.owner_id WHERE servers.id = ${server_id} LIMIT 1;" | head -n 1
-}
-
 guard_suspend_server_id() {
     local server_id="$1"
     local reason="${2:-guard-auto-suspend}"
@@ -418,31 +413,11 @@ guard_suspend_server_id() {
         fi
     fi
 
-    if [[ "$(server_owner_last_name "${server_id}")" == "madeinweb" ]]; then
-        printf '[tenant-quarantine] server=%s action=delete-on-suspend-failed skipped_db_fallback=1 reason=%s\n' "${server_id}" "${reason}" >> "${LOG_FILE}"
-        printf '[tenant-quarantine] server=%s action=delete-on-suspend-failed skipped_db_fallback=1 reason=%s\n' "${server_id}" "${reason}" >> "${LATEST_FILE}"
-        return 1
-    fi
-
-    mysql_exec "UPDATE servers SET status='suspended' WHERE id = ${server_id};" >/dev/null 2>&1 || true
-    return 0
-}
-
-sweep_suspended_madeinweb_servers() {
-    local now interval row server_id server_uuid
-    now="$(date +%s)"
-    interval="${MADEINWEB_DELETE_SWEEP_INTERVAL_SEC:-30}"
-    [[ "${interval}" =~ ^[0-9]+$ ]] || interval=30
-    (( interval >= 5 )) || interval=5
-    (( now - LAST_MADEINWEB_DELETE_SWEEP_TS >= interval )) || return 0
-    LAST_MADEINWEB_DELETE_SWEEP_TS="${now}"
-
-    while IFS=$'\t' read -r server_id server_uuid; do
-        [[ "${server_id}" =~ ^[0-9]+$ ]] || continue
-        guard_suspend_server_id "${server_id}" "madeinweb-suspended-sweep" || true
-        printf '[madeinweb-sweep] server=%s uuid=%s action=delete-on-suspend\n' "${server_id}" "${server_uuid}" >> "${LOG_FILE}"
-        printf '[madeinweb-sweep] server=%s uuid=%s action=delete-on-suspend\n' "${server_id}" "${server_uuid}" >> "${LATEST_FILE}"
-    done < <(mysql_exec "SELECT servers.id, servers.uuid FROM servers JOIN users ON users.id = servers.owner_id WHERE LOWER(TRIM(COALESCE(users.name_last,''))) = 'madeinweb' AND servers.status = 'suspended' LIMIT 20;")
+    # SEC-003: do not bypass the panel's suspension command with a raw DB write.
+    # If the guard command fails, report it and leave the server state untouched.
+    printf '[tenant-quarantine] server=%s action=guard-suspend-failed reason=%s\n' "${server_id}" "${reason}" >> "${LOG_FILE}"
+    printf '[tenant-quarantine] server=%s action=guard-suspend-failed reason=%s\n' "${server_id}" "${reason}" >> "${LATEST_FILE}"
+    return 1
 }
 
 normalize_ip() {
@@ -2120,6 +2095,12 @@ quarantine_owner_servers() {
     local reason="$2"
     local server_id
 
+    if [[ "${SELF_DDOS_QUARANTINE_DRY_RUN:-0}" == "1" ]]; then
+        printf '[owner-quarantine-dry-run] owner=%s reason=%s\n' "${owner_id}" "${reason}" >> "${LOG_FILE}"
+        printf '[owner-quarantine-dry-run] owner=%s reason=%s\n' "${owner_id}" "${reason}" >> "${LATEST_FILE}"
+        return 0
+    fi
+
     while read -r server_id; do
         [[ -z "${server_id}" ]] && continue
         suspend_server_id "${server_id}" "${reason}" || true
@@ -2250,6 +2231,9 @@ enforce_locked_owners() {
     local now owner_id until_ts reason server_id server_uuid
     now="$(date +%s)"
     trim_owner_locks
+    if [[ "${SELF_DDOS_QUARANTINE_DRY_RUN:-0}" == "1" ]]; then
+        return 0
+    fi
 
     while IFS=$'\t' read -r owner_id until_ts reason; do
         [[ "${owner_id:-}" =~ ^[0-9]+$ ]] || continue
@@ -2272,13 +2256,55 @@ enforce_locked_owners() {
     done < "${OWNER_LOCK_FILE}"
 }
 
+tenant_quarantine_evidence_ok() {
+    local identifier="$1"
+    local count="$2"
+    local uniq="$3"
+    local now safe_id tmp hits first_ts
+
+    [[ "${uniq:-}" =~ ^[0-9]+$ ]] || uniq=0
+    if (( uniq < SELF_DDOS_QUARANTINE_MIN_UNIQUE_IPS )); then
+        return 1
+    fi
+
+    safe_id="$(printf '%s' "${identifier}" | tr -cd 'A-Za-z0-9_-')"
+    [[ -n "${safe_id}" ]] || return 1
+    now="$(date +%s)"
+    tmp="${TENANT_EVIDENCE_FILE}.tmp"
+
+    # SEC-003: destructive tenant quarantine needs repeated evidence across
+    # windows, not a single noisy request-count sample.
+    awk -F $'\t' -v now="${now}" -v window="${SELF_DDOS_QUARANTINE_WINDOW_SEC}" \
+        'NF >= 2 && $2 ~ /^[0-9]+$/ && (now - $2) <= window' \
+        "${TENANT_EVIDENCE_FILE}" > "${tmp}" 2>/dev/null || : > "${tmp}"
+    printf '%s\t%s\t%s\t%s\n' "${safe_id}" "${now}" "${count}" "${uniq}" >> "${tmp}"
+    mv "${tmp}" "${TENANT_EVIDENCE_FILE}"
+
+    hits="$(awk -F $'\t' -v id="${safe_id}" '$1 == id { n++ } END { print n + 0 }' "${TENANT_EVIDENCE_FILE}" 2>/dev/null || echo 0)"
+    [[ "${hits}" =~ ^[0-9]+$ ]] || hits=0
+    (( hits >= SELF_DDOS_QUARANTINE_MIN_WINDOWS )) || return 1
+
+    first_ts="$(awk -F $'\t' -v id="${safe_id}" '$1 == id { print $2; exit }' "${TENANT_EVIDENCE_FILE}" 2>/dev/null || echo "${now}")"
+    [[ "${first_ts}" =~ ^[0-9]+$ ]] || first_ts="${now}"
+    (( (now - first_ts) >= SELF_DDOS_QUARANTINE_MIN_SPAN_SEC ))
+}
+
 quarantine_server_identifier() {
     local identifier="$1"
     local request_count="$2"
+    local unique_ips="${3:-0}"
     local row server_id owner_id server_uuid server_name server_status owner_hits
     local safe_identifier
 
     [[ "${SELF_DDOS_QUARANTINE_ENABLED}" == "1" ]] || return 0
+    if [[ "${SELF_DDOS_QUARANTINE_DRY_RUN}" == "1" ]]; then
+        printf '[tenant-quarantine-dry-run] identifier=%s requests=%s unique_ips=%s\n' "${identifier}" "${request_count}" "${unique_ips}" >> "${LOG_FILE}"
+        printf '[tenant-quarantine-dry-run] identifier=%s requests=%s unique_ips=%s\n' "${identifier}" "${request_count}" "${unique_ips}" >> "${LATEST_FILE}"
+        return 0
+    fi
+    if ! tenant_quarantine_evidence_ok "${identifier}" "${request_count}" "${unique_ips}"; then
+        return 0
+    fi
     safe_identifier="$(mysql_escape_literal "${identifier}")"
     row="$(mysql_exec "SELECT id, owner_id, uuid, name, COALESCE(status,'') FROM servers WHERE uuidShort = '${safe_identifier}' OR uuid = '${safe_identifier}' LIMIT 1;" | head -n 1)"
     [[ -n "${row}" ]] || return 0
@@ -2551,7 +2577,7 @@ detect_self_ddos_tenants() {
             watch_self_ddos_flows "${identifier}" "${count}"
             apply_self_ddos_rate_limit_for_server "${identifier}" "${count}"
             if [[ "${SELF_DDOS_QUARANTINE_ENABLED}" == "1" ]]; then
-                quarantine_server_identifier "${identifier}" "${count}"
+                quarantine_server_identifier "${identifier}" "${count}" "${uniq}"
             fi
         fi
     done <<< "${server_counts}"
@@ -2995,8 +3021,11 @@ while true; do
     BLOCK_CONFIRM_OBSERVATIONS="$(clamp_min_int "$(read_network_setting block_confirm_observations 2)" 1)"
     BLOCK_CONFIRM_WINDOW_SEC="$(clamp_min_int "$(read_network_setting block_confirm_window_sec 90)" 10)"
     SELF_DDOS_QUARANTINE_ENABLED="$(normalize_bool "$(read_network_setting self_ddos_quarantine_enabled 1)")"
-    MADEINWEB_DELETE_SWEEP_INTERVAL_SEC="$(clamp_min_int "$(read_network_setting madeinweb_delete_sweep_interval_sec 30)" 5)"
-    sweep_suspended_madeinweb_servers
+    SELF_DDOS_QUARANTINE_DRY_RUN="$(normalize_bool "$(read_network_setting self_ddos_quarantine_dry_run 0)")"
+    SELF_DDOS_QUARANTINE_MIN_UNIQUE_IPS="$(clamp_min_int "$(read_network_setting self_ddos_quarantine_min_unique_ips 3)" 1)"
+    SELF_DDOS_QUARANTINE_MIN_WINDOWS="$(clamp_min_int "$(read_network_setting self_ddos_quarantine_min_windows 2)" 1)"
+    SELF_DDOS_QUARANTINE_MIN_SPAN_SEC="$(clamp_min_int "$(read_network_setting self_ddos_quarantine_min_span_sec 300)" 0)"
+    SELF_DDOS_QUARANTINE_WINDOW_SEC="$(clamp_min_int "$(read_network_setting self_ddos_quarantine_window_sec 900)" 60)"
     SELF_DDOS_SERVER_REQ_THRESHOLD="$(clamp_min_int "$(read_network_setting self_ddos_server_req_threshold 120)" 20)"
     SELF_DDOS_RATE_LIMIT_ENABLED="$(normalize_bool "$(read_network_setting self_ddos_rate_limit_enabled 1)")"
     SELF_DDOS_RATE_LIMIT_RPS="$(clamp_min_int "$(read_network_setting self_ddos_rate_limit_rps 10)" 1)"

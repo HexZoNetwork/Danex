@@ -1,13 +1,12 @@
 .icons {
     @apply flex space-x-1 mx-2 transition-colors duration-100;
-    color: #a3a3b2;
+    color: #b0aaa0;
 
     & svg {
         @apply px-1 py-px cursor-pointer h-5 w-auto;
 
         &:hover {
-            color: #ffffff;
-            filter: drop-shadow(0 0 10px rgba(139, 92, 246, 0.45));
+            color: #f2eee6;
         }
     }
 }
@@ -21,6 +20,6 @@
 
     & strong {
         @apply font-semibold break-all;
-        color: #f9fafb;
+        color: #f2eee6;
     }
 }

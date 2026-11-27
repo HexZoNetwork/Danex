@@ -79,10 +79,10 @@ export default () => {
                 legend={
                     <>
                         <Tooltip arrow content={'Inbound'}>
-                            <CloudDownloadIcon className={'mr-2 w-4 h-4 text-green-400'} />
+                            <CloudDownloadIcon className={'mr-2 w-4 h-4 text-neutral-400'} />
                         </Tooltip>
                         <Tooltip arrow content={'Outbound'}>
-                            <CloudUploadIcon className={'w-4 h-4 text-yellow-400'} />
+                            <CloudUploadIcon className={'w-4 h-4 text-neutral-400'} />
                         </Tooltip>
                     </>
                 }

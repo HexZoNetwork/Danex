@@ -62,8 +62,6 @@ bool is_valid_ip(const std::string& ip) {
 }
 } // namespace
 
-std::string shell_escape_single(const std::string& s);
-
 const double MAKSIMAL_UKURAN_GB = 10.0;
 const double BATAS_LONJAKAN_GB = 3.0;
 const int JEDA_CEK_DETIK = 10;
@@ -219,6 +217,8 @@ std::map<std::string, ContentScanCacheEntry> content_scan_cache;
 std::mutex cache_mutex;
 
 namespace {
+std::string shell_escape_single(const std::string& s);
+
 bool is_valid_uuid(const std::string& s) {
     static const std::regex re(
         "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$");
@@ -398,7 +398,7 @@ bool file_list_is_quarantine_only(const std::vector<FileInfo>& files) {
 }
 
 std::string get_guard_home_for_cache() {
-    const char* env_home = std::getenv("DANN_GUARD_HOME");
+    const char* env_home = std::getenv("HEXGR_HOME");
     if (env_home && *env_home) return env_home;
     return "/pteroprotect";
 }
@@ -742,7 +742,7 @@ std::string rakit_laporan_server(const std::string& tipe, double ukuran, double 
     if (owner.empty()) owner = "Tidak Diketahui";
 
     std::ostringstream msg;
-    msg << "<b>🛡️ DANN GUARD PROTECTION</b>\n"
+    msg << "<b>🛡️ HEXGR PROTECTION</b>\n"
         << "<b>🚨 " << tipe << "</b>\n"
         << "<code>⏱️ " << waktu << "</code>\n"
         << "━━━━━━━━━━━━━━━━━━━\n\n"

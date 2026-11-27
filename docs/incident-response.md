@@ -1,4 +1,4 @@
-# PteroProtect Incident Response Runbook
+# Danex Incident Response Runbook
 
 ## Active L7/L4 attack
 1. Verify attack class from `/var/log/nginx/pteroprotect.access.log`, `/var/log/nginx/error.log`, and `/var/log/nginx/modsec_audit.log`.

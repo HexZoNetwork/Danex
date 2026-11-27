@@ -24,7 +24,7 @@ export default () => {
                             to={tile.to}
                             className={'el7-panel'}
                             css={tw`p-4 text-sm text-neutral-200 no-underline transition-all duration-200 hover:text-white`}
-                            style={{ borderColor: 'rgba(139, 92, 246, 0.22)' }}
+                            style={{ borderColor: 'rgba(242, 238, 230, 0.22)' }}
                         >
                             <span className={'el7-kicker'}>Settings</span>
                             <span css={tw`mt-1 block text-base font-semibold text-neutral-100`}>{tile.label}</span>

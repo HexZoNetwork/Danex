@@ -51,7 +51,8 @@ run_bash_syntax() {
     log "checking shell syntax"
     local failed=0 file
     while IFS= read -r file; do
-        [[ "${file}" == *.sh || "${file}" == "setup.sh" || "${file}" == "check.sh" || "${file}" == "code.sh" ]] || continue
+        [[ -f "${file}" ]] || continue
+        [[ "${file}" == *.sh || "${file}" == "setup.sh" || "${file}" == "check.sh" ]] || continue
         if ! bash -n "${file}"; then
             failed=1
         fi
@@ -63,6 +64,7 @@ run_python_compile() {
     log "checking Python syntax"
     local failed=0 file
     while IFS= read -r file; do
+        [[ -f "${file}" ]] || continue
         [[ "${file}" == *.py ]] || continue
         if ! python3 - "${file}" <<'PY'
 import pathlib
@@ -100,13 +102,33 @@ run_systemd_verify() {
         return 0
     fi
     log "checking systemd unit syntax"
-    local failed=0 file
+    local failed=0 file tmp err line bad
+    tmp="$(mktemp -d)"
     while IFS= read -r file; do
         [[ "${file}" == systemd/*.service ]] || continue
-        if ! systemd-analyze verify "${file}" >/dev/null; then
-            failed=1
+        err="${tmp}/err"
+        if systemd-analyze verify "${file}" >/dev/null 2>"${err}"; then
+            continue
         fi
+        bad=0
+        while IFS= read -r line; do
+            [[ -z "${line}" ]] && continue
+            if [[ ! "${line}" =~ Command\ .*\ is\ not\ executable:\ No\ such\ file\ or\ directory$ ]]; then
+                bad=1
+                break
+            fi
+        done < "${err}"
+        if (( bad == 0 )) && [[ -s "${err}" ]]; then
+            sed -E 's#^(ExecStart(Pre)?=).*#\1/bin/true#' "${file}" > "${tmp}/$(basename "${file}")"
+            if systemd-analyze verify "${tmp}/$(basename "${file}")" >/dev/null 2>>"${err}"; then
+                warn "unit ${file} points at binaries that are not installed in this checkout; syntax verified with stub ExecStart"
+                continue
+            fi
+        fi
+        cat "${err}" >&2
+        failed=1
     done < <(tracked_files)
+    rm -rf "${tmp}"
     (( failed == 0 )) || fail "systemd unit verification failed"
 }
 

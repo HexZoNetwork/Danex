@@ -30,22 +30,22 @@ const showClearanceResetOverlay = (resetUrl: string, challengeUrl: string, reaso
     ].join(';');
 
     overlay.innerHTML = `
-        <div style="width:min(520px,100%);border:1px solid rgba(139,92,246,.46);border-radius:18px;background:linear-gradient(180deg,rgba(17,17,23,.98),rgba(8,8,13,.98));box-shadow:0 24px 80px rgba(0,0,0,.56),0 0 54px rgba(139,92,246,.22);overflow:hidden;color:#f7f7fb;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
-            <div style="display:flex;align-items:center;gap:12px;padding:18px 20px;border-bottom:1px solid rgba(139,92,246,.22);background:rgba(255,255,255,.025);">
-                <div style="width:40px;height:40px;border-radius:12px;border:1px solid rgba(239,68,68,.48);background:#0b0b10;box-shadow:inset 0 0 18px rgba(239,68,68,.12),0 0 24px rgba(239,68,68,.18);display:grid;place-items:center;">
-                    <div style="width:10px;height:10px;border-radius:999px;background:#ef4444;box-shadow:0 0 18px rgba(239,68,68,.8);"></div>
+        <div style="width:min(500px,100%);border:1px solid rgba(242,238,230,.14);border-radius:14px;background:#12110f;box-shadow:0 24px 64px rgba(0,0,0,.5);overflow:hidden;color:#f2eee6;font-family:'IBM Plex Sans',ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+            <div style="display:flex;align-items:center;gap:12px;padding:18px 20px;border-bottom:1px solid rgba(242,238,230,.1);background:#181613;">
+                <div style="width:36px;height:36px;border-radius:9px;border:1px solid rgba(242,238,230,.16);background:#12110f;display:grid;place-items:center;">
+                    <div style="width:7px;height:7px;border-radius:999px;background:#d8c3b8;"></div>
                 </div>
                 <div>
-                    <div style="font-size:15px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;">I got clearance error</div>
-                    <div style="margin-top:2px;color:#a6a6b8;font-size:12px;letter-spacing:.12em;text-transform:uppercase;">DANEX X EL7 Session Recovery</div>
+                    <div style="font-size:15px;font-weight:600;letter-spacing:-.01em;">Clearance check failed</div>
+                    <div style="margin-top:2px;color:#857f75;font-size:11px;letter-spacing:.08em;text-transform:uppercase;">Danex session recovery</div>
                 </div>
             </div>
-            <div style="padding:22px 20px 20px;">
-                <p style="margin:0 0 12px;color:#ddddef;line-height:1.55;">The same IP hit the clearance check three times in under 30 minutes. Reset clearance will remove the stale session binding and start a clean challenge.</p>
-                <p data-reason style="margin:0;color:#a6a6b8;font-size:12px;line-height:1.5;"></p>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px;">
-                    <button data-action="reset" type="button" style="min-height:46px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:#8b5cf6;color:#fff;font-weight:900;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;box-shadow:0 0 28px rgba(139,92,246,.34);">Reset Clearance</button>
-                    <button data-action="challenge" type="button" style="min-height:46px;border:1px solid rgba(139,92,246,.34);border-radius:12px;background:#0b0b10;color:#f7f7fb;font-weight:900;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;">Open Challenge</button>
+            <div style="padding:20px;">
+                <p style="margin:0 0 10px;color:#b0aaa0;line-height:1.55;font-size:13px;">This IP triggered the clearance check three times in under 30 minutes. Resetting clearance removes the stale session binding and starts a clean challenge.</p>
+                <p data-reason style="margin:0;color:#857f75;font-size:12px;line-height:1.5;"></p>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px;">
+                    <button data-action="reset" type="button" style="min-height:42px;border:1px solid #e8e2d6;border-radius:9px;background:#e8e2d6;color:#0a0908;font-weight:600;font-size:12px;letter-spacing:.02em;cursor:pointer;">Reset clearance</button>
+                    <button data-action="challenge" type="button" style="min-height:42px;border:1px solid rgba(242,238,230,.16);border-radius:9px;background:transparent;color:#f2eee6;font-weight:500;font-size:12px;letter-spacing:.02em;cursor:pointer;">Open challenge</button>
                 </div>
             </div>
         </div>
