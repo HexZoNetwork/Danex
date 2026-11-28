@@ -143,8 +143,10 @@ def cmd_proof(ctx: Context) -> dict[str, Any]:
     return ctx.result("proof verified", nonce=nonce, digest=digest)
 
 
-def _reputation_db(ctx: Context) -> sqlite3.Connection:
+def _reputation_db(ctx: Context, create: bool = True) -> sqlite3.Connection | None:
     path = ctx.state_path("reputation.db")
+    if not path.exists() and not create:
+        return None
     path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(path)
     connection.execute(
@@ -182,11 +184,22 @@ def cmd_reputation(ctx: Context) -> dict[str, Any]:
         if plan:
             return plan
         connection = _reputation_db(ctx)
+        assert connection is not None
         connection.execute("INSERT INTO events (ip, asn, delta, ts) VALUES (?, ?, ?, ?)", (ip, asn, delta, time.time()))
         connection.commit()
         connection.close()
         return ctx.result("reputation event added", ip=ip, asn=asn, delta=delta)
-    connection = _reputation_db(ctx)
+    if action not in {"score", "top"}:
+        raise FeatureError("--action must be add, score, or top")
+    connection = _reputation_db(ctx, create=False)
+    if connection is None:
+        if action == "top":
+            return ctx.result("reputation ranking", scores=[])
+        ip = ctx.target or str(_doc(ctx).get("ip", ""))
+        if not ip:
+            raise FeatureError("--target or input ip is required")
+        return ctx.result("reputation score", ip=ip, score=0.0, events=0)
+    assert connection is not None
     if action == "top":
         rows = connection.execute("SELECT ip, asn, delta, ts FROM events").fetchall()
         connection.close()
@@ -309,6 +322,8 @@ def cmd_allowlist(ctx: Context) -> dict[str, Any]:
         token = ctx.value or str(_doc(ctx).get("token", ""))
         if "." not in token:
             return ctx.fail("malformed token")
+        if not ctx.state_path("allowlist.key").exists():
+            return ctx.fail("no allowlist signing key; issue an entry first")
         secret = _allowlist_secret(ctx)
         encoded, signature = token.rsplit(".", 1)
         if not hmac.compare_digest(hmac_hex(secret, encoded), signature):

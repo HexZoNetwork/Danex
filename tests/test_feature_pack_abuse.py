@@ -33,6 +33,8 @@ with tempfile.TemporaryDirectory(prefix="danex-abuse-") as temp:
     replay = abuse.cmd_proof(Context("proof", root / "proof", action="verify", input=str(root / "proof.json")))
     check("proof replay rejected", replay["ok"] is False)
 
+    empty = abuse.cmd_reputation(Context("reputation", root / "rep", action="score", target="203.0.113.9"))
+    check("reputation empty read creates no database", empty["score"] == 0 and not (root / "rep" / "reputation.db").exists())
     (root / "rep.json").write_text(json.dumps({"ip": "203.0.113.9", "asn": "AS64500", "delta": 2}))
     plan = abuse.cmd_reputation(Context("reputation", root / "rep", action="add", input=str(root / "rep.json")))
     check("reputation plan", plan["ok"] is True and plan["dry_run"] is True and not (root / "rep" / "reputation.db").exists())

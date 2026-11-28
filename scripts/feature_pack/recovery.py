@@ -234,11 +234,13 @@ def cmd_rollback(ctx: Context) -> dict[str, Any]:
 
 
 def cmd_timeline(ctx: Context) -> dict[str, Any]:
+    database = ctx.state_path("timeline.db")
     if ctx.input:
         plan = ctx.guard_apply(f"ingest timeline events from {ctx.input}")
         if plan:
             return plan
-    database = ctx.state_path("timeline.db")
+    if not ctx.input and not database.exists():
+        return ctx.result("timeline is empty", inserted=0, events=[], database=str(database))
     database.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(database)
     connection.execute(

@@ -66,6 +66,8 @@ with tempfile.TemporaryDirectory(prefix="danex-recovery-") as temp:
         + json.dumps({"ts": "2026-01-01T00:01:00+00:00", "source": "guard", "event": "suspend"}) + "\n",
         encoding="utf-8",
     )
+    empty = recovery.cmd_timeline(context(state, feature="timeline"))
+    check("timeline empty read creates no database", empty["events"] == [] and not (state / "timeline.db").exists(), empty)
     plan = recovery.cmd_timeline(context(state, feature="timeline", input=str(events)))
     check("timeline plan", plan["ok"] is True and plan["dry_run"] is True and not (state / "timeline.db").exists(), plan)
     result = recovery.cmd_timeline(context(state, feature="timeline", input=str(events), apply=True))

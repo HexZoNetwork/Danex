@@ -649,8 +649,12 @@ def cmd_server_transfer(ctx: Context) -> dict[str, Any]:
     )
 
 
-def _dispute_db(ctx: Context) -> sqlite3.Connection:
+def _dispute_db(ctx: Context, create: bool = True, readonly: bool = False) -> sqlite3.Connection | None:
     database = ctx.state_path("disputes.db")
+    if not database.exists() and not create:
+        return None
+    if readonly and database.exists():
+        return sqlite3.connect(f"{database.resolve().as_uri()}?mode=ro", uri=True)
     database.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(database)
     connection.execute(
@@ -728,7 +732,14 @@ def cmd_ownership_dispute(ctx: Context) -> dict[str, Any]:
     action = (ctx.action or "list").strip().lower()
     if action not in {"open", "decide", "list"}:
         raise FeatureError("--action must be open, decide, or list")
-    connection = _dispute_db(ctx)
+    connection = _dispute_db(ctx, create=False, readonly=True)
+    if action == "list" and connection is None:
+        return ctx.result(
+            "disputes listed",
+            count=0,
+            disputes=[],
+            database=str(ctx.state_path("disputes.db")),
+        )
     try:
         if action == "open":
             document = _load_document(ctx)
@@ -742,9 +753,11 @@ def cmd_ownership_dispute(ctx: Context) -> dict[str, Any]:
             evidence = _evidence_entries(document.get("evidence"), errors)
             if errors:
                 return ctx.fail("dispute rejected", errors=errors)
-            existing = connection.execute(
-                "SELECT id FROM disputes WHERE server = ? AND status = 'open'", (server,)
-            ).fetchone()
+            existing = None
+            if connection is not None:
+                existing = connection.execute(
+                    "SELECT id FROM disputes WHERE server = ? AND status = 'open'", (server,)
+                ).fetchone()
             if existing is not None:
                 return ctx.fail("an open dispute already exists for this server", dispute_id=existing[0], server=server)
 
@@ -753,6 +766,10 @@ def cmd_ownership_dispute(ctx: Context) -> dict[str, Any]:
                 plan.update({"server": server, "claimant": claimant, "evidence": evidence})
                 return plan
 
+            if connection is not None:
+                connection.close()
+            connection = _dispute_db(ctx)
+            assert connection is not None
             cursor = connection.execute(
                 "INSERT INTO disputes (server, claimant, opened_by, status, evidence, opened_at)"
                 " VALUES (?, ?, ?, 'open', ?, ?)",
@@ -790,6 +807,8 @@ def cmd_ownership_dispute(ctx: Context) -> dict[str, Any]:
                 errors.append("decision reason is required")
             if errors:
                 return ctx.fail("dispute decision rejected", errors=errors)
+            if connection is None:
+                return ctx.fail("dispute not found", dispute_id=dispute_id)
             row = connection.execute(
                 f"SELECT {DISPUTE_COLUMNS} FROM disputes WHERE id = ?", (dispute_id,)
             ).fetchone()
@@ -803,6 +822,9 @@ def cmd_ownership_dispute(ctx: Context) -> dict[str, Any]:
                 plan.update({"dispute_id": dispute_id, "decision": decision})
                 return plan
 
+            connection.close()
+            connection = _dispute_db(ctx)
+            assert connection is not None
             decided_at = now_iso()
             connection.execute(
                 "UPDATE disputes SET status = 'decided', decision = ?, reason = ?, decided_at = ?"
@@ -822,6 +844,7 @@ def cmd_ownership_dispute(ctx: Context) -> dict[str, Any]:
             assert updated is not None
             return ctx.result("dispute decided", dispute=_dispute_row(updated), dispute_id=dispute_id, decision=decision, reason=reason)
 
+        assert connection is not None
         query = f"SELECT {DISPUTE_COLUMNS} FROM disputes"
         params: list[Any] = []
         if ctx.target:
@@ -837,7 +860,8 @@ def cmd_ownership_dispute(ctx: Context) -> dict[str, Any]:
             database=str(ctx.state_path("disputes.db")),
         )
     finally:
-        connection.close()
+        if connection is not None:
+            connection.close()
 
 
 CONTROL_ACTIONS = {

@@ -115,8 +115,15 @@ def test_session_guard(base: Path) -> None:
     state = base / "state"
     payload = base / "session.json"
     write_json(payload, {"ip": "203.0.113.9", "user_agent": "Mozilla/5.0"})
-    first = identity.cmd_session_guard(
+    plan = identity.cmd_session_guard(
         make_ctx(state, "session-guard", action="fingerprint", input=str(payload))
+    )
+    require(
+        "session guard plans key init",
+        plan.get("dry_run") is True and not (state / "session_guard.secret").exists(),
+    )
+    first = identity.cmd_session_guard(
+        make_ctx(state, "session-guard", action="fingerprint", input=str(payload), apply=True)
     )
     second = identity.cmd_session_guard(
         make_ctx(state, "session-guard", action="fingerprint", input=str(payload))
@@ -194,6 +201,11 @@ def test_access_review(base: Path) -> None:
 
 def test_two_person_rule(base: Path) -> None:
     state = base / "state"
+    empty = identity.cmd_two_person_rule(make_ctx(state, "two-person-rule", action="status"))
+    require(
+        "two-person empty status creates no database",
+        empty.get("count") == 0 and not (state / "approvals.db").exists(),
+    )
     request_input = base / "request.json"
     write_json(
         request_input,

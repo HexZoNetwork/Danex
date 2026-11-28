@@ -5,6 +5,7 @@ The feature pack turns the 64 backlog ideas into one small, plan-first command s
 ## Why this shape
 
 - **Plan first.** Commands that change files, records, or services do nothing unless `--apply` is passed. The default is a plan with a `dry_run` marker.
+- **Reads stay reads.** Status, list, and score commands use read-only state and never create an empty database; first-use signing keys are initialized only when `--apply` is present.
 - **One state directory.** Baselines, approvals, keys, and audit rows stay in one place so backup and retention are obvious.
 - **Small slices.** Every command answers one operator question. None of them silently starts a daemon, edits the panel, or opens a public port.
 - **Machine readable.** `--json` returns a stable object with `ok`, `feature`, `message`, and command-specific fields.

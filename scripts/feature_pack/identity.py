@@ -271,6 +271,10 @@ def cmd_session_guard(ctx: Context) -> dict[str, Any]:
         raise FeatureError("user_agent is required")
     if action not in {"fingerprint", "verify"}:
         raise FeatureError("--action must be fingerprint or verify")
+    if not ctx.state_path("session_guard.secret").exists():
+        plan = ctx.guard_apply("initialize session guard secret")
+        if plan:
+            return plan
     secret = _state_secret(ctx, "session_guard.secret")
     fingerprint = hmac_hex(secret, f"{ip}\n{user_agent}")
     if action == "fingerprint":
@@ -470,9 +474,12 @@ def cmd_access_review(ctx: Context) -> dict[str, Any]:
     )
 
 
-def _approvals_connection(ctx: Context) -> sqlite3.Connection:
+def _approvals_connection(ctx: Context, create: bool = True) -> sqlite3.Connection | None:
+    path = ctx.state_path("approvals.db")
+    if not path.exists() and not create:
+        return None
     _ensure_state_dir(ctx)
-    connection = sqlite3.connect(ctx.state_path("approvals.db"))
+    connection = sqlite3.connect(path)
     connection.execute(
         """
         CREATE TABLE IF NOT EXISTS requests (
@@ -548,6 +555,7 @@ def cmd_two_person_rule(ctx: Context) -> dict[str, Any]:
         created_at = now_iso()
         expires_at = _expiry_iso(ctx, data, 86400)
         connection = _approvals_connection(ctx)
+        assert connection is not None
         try:
             connection.execute(
                 "INSERT INTO requests (id, action, subject, requester, reason, created_at, expires_at, status)"
@@ -587,6 +595,7 @@ def cmd_two_person_rule(ctx: Context) -> dict[str, Any]:
         if plan:
             return plan
         connection = _approvals_connection(ctx)
+        assert connection is not None
         row = connection.execute(
             "SELECT id, action, subject, requester, reason, created_at, expires_at, status"
             " FROM requests WHERE id = ?",
@@ -635,7 +644,12 @@ def cmd_two_person_rule(ctx: Context) -> dict[str, Any]:
     if action != "status":
         raise FeatureError("--action must be request, approve, or status")
     request_id = str(data.get("id") or data.get("request_id") or ctx.target or "")
-    connection = _approvals_connection(ctx)
+    connection = _approvals_connection(ctx, create=False)
+    if connection is None:
+        if request_id:
+            return ctx.fail("approval request not found", id=request_id)
+        return ctx.result("approval requests listed", requests=[], count=0)
+    assert connection is not None
     if request_id:
         row = connection.execute(
             "SELECT id, action, subject, requester, reason, created_at, expires_at, status"
@@ -710,6 +724,8 @@ def cmd_impersonation_guard(ctx: Context) -> dict[str, Any]:
     token = str(data.get("token") or ctx.value or "")
     if not token:
         raise FeatureError("token is required (--value or input token)")
+    if not ctx.state_path("impersonation.secret").exists():
+        return ctx.fail("no impersonation signing key; issue a token first", valid=False)
     secret = _impersonation_secret(ctx)
     parts = token.split(".")
     if len(parts) != 3 or parts[0] != "dnx_imp":

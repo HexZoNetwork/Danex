@@ -316,6 +316,7 @@ def test_ownership_dispute(base: Path) -> None:
     check("ownership-dispute plans by default", plan["ok"] is True and plan.get("applied") is False)
     after_plan = panel.cmd_ownership_dispute(ctx("ownership-dispute", state, action="list"))
     check("ownership-dispute plan stores nothing", after_plan["count"] == 0)
+    check("ownership-dispute plan writes no database", not (state / "disputes.db").exists())
 
     opened = panel.cmd_ownership_dispute(
         ctx("ownership-dispute", state, action="open", apply=True, input=str(open_source))
