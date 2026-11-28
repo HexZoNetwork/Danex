@@ -1,0 +1,453 @@
+{
+  "features": [
+    {
+      "category": "Recovery",
+      "description": "Pause automated enforcement with a reason and expiry.",
+      "id": "freeze",
+      "mode": "cli+guard",
+      "name": "Freeze"
+    },
+    {
+      "category": "Recovery",
+      "description": "Take a server or directory snapshot with a verifiable manifest.",
+      "id": "snapshot",
+      "mode": "cli",
+      "name": "Snapshot"
+    },
+    {
+      "category": "Recovery",
+      "description": "Apply a bundle to one target, run checks, then keep or roll back.",
+      "id": "canary",
+      "mode": "cli",
+      "name": "Canary"
+    },
+    {
+      "category": "Recovery",
+      "description": "Restore a previous file or directory bundle.",
+      "id": "rollback",
+      "mode": "cli",
+      "name": "Rollback"
+    },
+    {
+      "category": "Recovery",
+      "description": "Merge event JSONL into one ordered SQLite timeline.",
+      "id": "timeline",
+      "mode": "cli",
+      "name": "Timeline"
+    },
+    {
+      "category": "Recovery",
+      "description": "Build a redacted evidence zip with per-file hashes.",
+      "id": "evidence-pack",
+      "mode": "cli",
+      "name": "Evidence Pack"
+    },
+    {
+      "category": "Recovery",
+      "description": "Run a JSON runbook with dry-run and stop-on-failure.",
+      "id": "runbook",
+      "mode": "cli",
+      "name": "Runbook"
+    },
+    {
+      "category": "Recovery",
+      "description": "Run a small scenario and record pass or fail evidence.",
+      "id": "drill",
+      "mode": "cli",
+      "name": "Drill"
+    },
+    {
+      "category": "Identity",
+      "description": "Issue and verify a signed key challenge.",
+      "id": "passkey",
+      "mode": "cli",
+      "name": "Passkey"
+    },
+    {
+      "category": "Identity",
+      "description": "Bind a session to an IP and user-agent fingerprint.",
+      "id": "session-guard",
+      "mode": "cli",
+      "name": "Session Guard"
+    },
+    {
+      "category": "Identity",
+      "description": "Report admins, keys, roles, and stale access.",
+      "id": "access-review",
+      "mode": "cli",
+      "name": "Access Review"
+    },
+    {
+      "category": "Identity",
+      "description": "Require two distinct approvals for an action.",
+      "id": "two-person-rule",
+      "mode": "cli",
+      "name": "Two-Person Rule"
+    },
+    {
+      "category": "Identity",
+      "description": "Issue and verify time-limited impersonation grants.",
+      "id": "impersonation-guard",
+      "mode": "cli",
+      "name": "Impersonation Guard"
+    },
+    {
+      "category": "Identity",
+      "description": "Issue and verify a short-lived support PIN.",
+      "id": "support-pin",
+      "mode": "cli",
+      "name": "Support PIN"
+    },
+    {
+      "category": "Identity",
+      "description": "Issue and verify scoped, expiring API keys.",
+      "id": "api-keys",
+      "mode": "cli",
+      "name": "API Keys"
+    },
+    {
+      "category": "Identity",
+      "description": "Record a transcript hash in a verifiable audit chain.",
+      "id": "break-glass-audit",
+      "mode": "cli",
+      "name": "Break-glass Audit"
+    },
+    {
+      "category": "Abuse",
+      "description": "Issue and verify a hashcash-style proof of work.",
+      "id": "proof",
+      "mode": "cli",
+      "name": "Proof"
+    },
+    {
+      "category": "Abuse",
+      "description": "Score IPs and ASNs with time decay.",
+      "id": "reputation",
+      "mode": "cli",
+      "name": "Reputation"
+    },
+    {
+      "category": "Abuse",
+      "description": "Render decoy paths and scan logs for hits.",
+      "id": "honeypot",
+      "mode": "cli",
+      "name": "Honeypot"
+    },
+    {
+      "category": "Abuse",
+      "description": "Render a fail2ban action that delays repeat offenders.",
+      "id": "tarpit",
+      "mode": "cli",
+      "name": "Tarpit"
+    },
+    {
+      "category": "Abuse",
+      "description": "Issue signed, expiring allowlist entries.",
+      "id": "allowlist",
+      "mode": "cli",
+      "name": "Allowlist"
+    },
+    {
+      "category": "Abuse",
+      "description": "Verify declared crawlers with forward-confirmed reverse DNS.",
+      "id": "bot-pass",
+      "mode": "cli",
+      "name": "Bot Pass"
+    },
+    {
+      "category": "Abuse",
+      "description": "Replay request timestamps through a token bucket.",
+      "id": "rate-simulator",
+      "mode": "cli",
+      "name": "Rate Simulator"
+    },
+    {
+      "category": "Abuse",
+      "description": "Report WAF rule coverage per route and method.",
+      "id": "waf-score",
+      "mode": "cli",
+      "name": "WAF Score"
+    },
+    {
+      "category": "Node",
+      "description": "Plan and record a safe node drain.",
+      "id": "node-drain",
+      "mode": "cli+network",
+      "name": "Node Drain"
+    },
+    {
+      "category": "Node",
+      "description": "Score Wings heartbeat, disk, version, and certificate.",
+      "id": "node-health",
+      "mode": "cli+network",
+      "name": "Node Health"
+    },
+    {
+      "category": "Node",
+      "description": "Compare expected and actual node fingerprints.",
+      "id": "node-drift",
+      "mode": "cli+network",
+      "name": "Node Drift"
+    },
+    {
+      "category": "Node",
+      "description": "Baseline listening ports and flag new ones.",
+      "id": "port-guard",
+      "mode": "cli",
+      "name": "Port Guard"
+    },
+    {
+      "category": "Node",
+      "description": "Baseline critical file hashes and flag changes.",
+      "id": "file-integrity",
+      "mode": "cli",
+      "name": "File Integrity"
+    },
+    {
+      "category": "Node",
+      "description": "Check certificate expiry, SANs, and issuer drift.",
+      "id": "cert-guard",
+      "mode": "cli+network",
+      "name": "Cert Guard"
+    },
+    {
+      "category": "Node",
+      "description": "Find outbound top talkers and abuse spikes.",
+      "id": "egress-guard",
+      "mode": "cli",
+      "name": "Egress Guard"
+    },
+    {
+      "category": "Node",
+      "description": "Flag privileged containers and host escapes.",
+      "id": "container-escape-watch",
+      "mode": "cli",
+      "name": "Container Escape Watch"
+    },
+    {
+      "category": "Data",
+      "description": "Verify an archive checksum and test extraction.",
+      "id": "backup-verify",
+      "mode": "cli",
+      "name": "Backup Verify"
+    },
+    {
+      "category": "Data",
+      "description": "Create an encrypted archive with a manifest.",
+      "id": "backup-vault",
+      "mode": "cli",
+      "name": "Backup Vault"
+    },
+    {
+      "category": "Data",
+      "description": "Forecast volume exhaustion from size samples.",
+      "id": "disk-forecast",
+      "mode": "cli",
+      "name": "Disk Forecast"
+    },
+    {
+      "category": "Data",
+      "description": "Apply age and count retention with a dry-run.",
+      "id": "retention",
+      "mode": "cli",
+      "name": "Retention"
+    },
+    {
+      "category": "Data",
+      "description": "Ship JSONL audit events with a cursor.",
+      "id": "audit-export",
+      "mode": "cli+network",
+      "name": "Audit Export"
+    },
+    {
+      "category": "Data",
+      "description": "Scan SQL schema for likely personal data.",
+      "id": "data-map",
+      "mode": "cli",
+      "name": "Data Map"
+    },
+    {
+      "category": "Data",
+      "description": "Record and verify consent versions in a hash chain.",
+      "id": "consent-log",
+      "mode": "cli",
+      "name": "Consent Log"
+    },
+    {
+      "category": "Data",
+      "description": "Extract a backup to a scratch path and verify it.",
+      "id": "restore-test",
+      "mode": "cli",
+      "name": "Restore Test"
+    },
+    {
+      "category": "Panel",
+      "description": "Render a tenant usage and appeals page.",
+      "id": "tenant-portal",
+      "mode": "cli+panel",
+      "name": "Tenant Portal"
+    },
+    {
+      "category": "Panel",
+      "description": "Validate and normalize a server plan.",
+      "id": "plan-builder",
+      "mode": "cli+panel",
+      "name": "Plan Builder"
+    },
+    {
+      "category": "Panel",
+      "description": "Issue and verify expiring trial entitlements.",
+      "id": "trial-keys",
+      "mode": "cli+panel",
+      "name": "Trial Keys"
+    },
+    {
+      "category": "Panel",
+      "description": "Plan and record an ownership transfer.",
+      "id": "server-transfer",
+      "mode": "cli+panel",
+      "name": "Server Transfer"
+    },
+    {
+      "category": "Panel",
+      "description": "Track ownership evidence and a decision.",
+      "id": "ownership-dispute",
+      "mode": "cli+panel",
+      "name": "Ownership Dispute"
+    },
+    {
+      "category": "Panel",
+      "description": "Flag risky subuser permission combinations.",
+      "id": "subuser-guard",
+      "mode": "cli+panel",
+      "name": "Subuser Guard"
+    },
+    {
+      "category": "Panel",
+      "description": "Render panel, node, and challenge health.",
+      "id": "status-page",
+      "mode": "cli+panel",
+      "name": "Status Page"
+    },
+    {
+      "category": "Panel",
+      "description": "Validate and package a Pterodactyl 2.x extension.",
+      "id": "extension-pack",
+      "mode": "cli+panel",
+      "name": "Extension Pack"
+    },
+    {
+      "category": "Ops",
+      "description": "Deduplicate, group, and silence alerts.",
+      "id": "alert-router",
+      "mode": "cli",
+      "name": "Alert Router"
+    },
+    {
+      "category": "Ops",
+      "description": "Suppress non-critical alerts in a time window.",
+      "id": "quiet-hours",
+      "mode": "cli",
+      "name": "Quiet Hours"
+    },
+    {
+      "category": "Ops",
+      "description": "Check panel, queue, database, and storage health.",
+      "id": "panel-health",
+      "mode": "cli+network",
+      "name": "Panel Health"
+    },
+    {
+      "category": "Ops",
+      "description": "Find failed or stuck queue jobs.",
+      "id": "queue-guard",
+      "mode": "cli",
+      "name": "Queue Guard"
+    },
+    {
+      "category": "Ops",
+      "description": "Check a scheduler heartbeat for missed runs.",
+      "id": "scheduler-guard",
+      "mode": "cli",
+      "name": "Scheduler Guard"
+    },
+    {
+      "category": "Ops",
+      "description": "Find slow queries and lock waits in a slow log.",
+      "id": "db-guard",
+      "mode": "cli",
+      "name": "DB Guard"
+    },
+    {
+      "category": "Ops",
+      "description": "Check Redis memory, eviction, and latency.",
+      "id": "redis-guard",
+      "mode": "cli",
+      "name": "Redis Guard"
+    },
+    {
+      "category": "Ops",
+      "description": "Check nginx stub status for saturation.",
+      "id": "nginx-guard",
+      "mode": "cli",
+      "name": "Nginx Guard"
+    },
+    {
+      "category": "Supply",
+      "description": "Generate a CycloneDX software bill of materials.",
+      "id": "sbom",
+      "mode": "cli",
+      "name": "SBOM"
+    },
+    {
+      "category": "Supply",
+      "description": "Sign and verify release artifacts.",
+      "id": "signed-release",
+      "mode": "cli",
+      "name": "Signed Release"
+    },
+    {
+      "category": "Supply",
+      "description": "Match lockfile packages against advisories.",
+      "id": "dependency-watch",
+      "mode": "cli",
+      "name": "Dependency Watch"
+    },
+    {
+      "category": "Supply",
+      "description": "Run a CI-friendly secret and entropy scan.",
+      "id": "secret-scan-ci",
+      "mode": "cli",
+      "name": "Secret Scan CI"
+    },
+    {
+      "category": "Supply",
+      "description": "Show a deep diff between two JSON configs.",
+      "id": "config-diff",
+      "mode": "cli",
+      "name": "Config Diff"
+    },
+    {
+      "category": "Supply",
+      "description": "Lint nginx, fail2ban, systemd, and Danex config.",
+      "id": "policy-lint",
+      "mode": "cli",
+      "name": "Policy Lint"
+    },
+    {
+      "category": "Supply",
+      "description": "Plan or run a guarded Docker prune.",
+      "id": "docker-cleanup",
+      "mode": "cli",
+      "name": "Docker Cleanup"
+    },
+    {
+      "category": "Supply",
+      "description": "Check image digests and privileged labels.",
+      "id": "image-guard",
+      "mode": "cli",
+      "name": "Image Guard"
+    }
+  ],
+  "schema_version": 1
+}

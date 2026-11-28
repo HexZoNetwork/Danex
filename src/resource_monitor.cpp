@@ -1,6 +1,7 @@
 #include <fcntl.h>
 #include "resource_monitor.h"
 #include "db_guard.h"
+#include "freeze_guard.h"
 #include "telegram.h"
 #include "logger.h"
 
@@ -1966,6 +1967,10 @@ void ResourceMonitor::stop() {
 void ResourceMonitor::run_loop() {
     while (running) {
         try {
+            if (freeze_active()) {
+                std::this_thread::sleep_for(std::chrono::seconds(5));
+                continue;
+            }
             time_t start = time(nullptr);
             check_all();
             int elapsed   = (int)(time(nullptr) - start);

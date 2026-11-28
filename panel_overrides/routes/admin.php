@@ -15,6 +15,7 @@ Route::middleware([PteroProtectRestrictedAdmin::class])->group(function () {
         Route::get('/actions', [Admin\ProtectController::class, 'actionsIndex'])->name('admin.protect.actions');
         Route::post('/actions/restore', [Admin\ProtectController::class, 'actionRestore'])->name('admin.protect.actions.restore');
         Route::get('/bridge', [Admin\ProtectController::class, 'bridgeIndex'])->name('admin.protect.bridge');
+        Route::get('/features', [Admin\ProtectController::class, 'featurePackIndex'])->name('admin.protect.features');
         Route::get('/broadcast', [Admin\ProtectController::class, 'broadcastIndex'])->name('admin.protect.broadcast');
         Route::get('/notifications', [Admin\ProtectController::class, 'notificationsIndex'])->name('admin.protect.notifications');
         Route::get('/rum', [Admin\ProtectController::class, 'rumIndex'])->name('admin.protect.rum');

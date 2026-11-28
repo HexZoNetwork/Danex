@@ -23,6 +23,7 @@ use Pterodactyl\Services\PteroProtect\ActionGuardService;
 use Pterodactyl\Services\PteroProtect\ActionLedgerService;
 use Pterodactyl\Services\PteroProtect\ActionRestoreService;
 use Pterodactyl\Services\PteroProtect\AdsService;
+use Pterodactyl\Services\PteroProtect\FeaturePackService;
 use Pterodactyl\Services\PteroProtect\PanelBridgeService;
 use Pterodactyl\Services\Servers\ServerDeletionService;
 use Pterodactyl\Services\Users\UserDeletionService;
@@ -48,6 +49,7 @@ class ProtectController extends Controller
         private ActionGuardService $actionGuard,
         private ActionLedgerService $actionLedger,
         private ActionRestoreService $actionRestore,
+        private FeaturePackService $featurePack,
         private PanelBridgeService $panelBridge,
     )
     {
@@ -235,6 +237,18 @@ class ProtectController extends Controller
         }
 
         return redirect()->route('admin.protect.actions');
+    }
+
+    public function featurePackIndex(Request $request): View|RedirectResponse
+    {
+        $guard = $this->requireVerified($request);
+        if ($guard instanceof RedirectResponse) {
+            return $guard;
+        }
+
+        return view('admin.protect.features', [
+            'pack' => $this->featurePack->summary(),
+        ]);
     }
 
     public function bridgeIndex(Request $request): View|RedirectResponse

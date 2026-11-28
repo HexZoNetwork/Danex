@@ -69,6 +69,9 @@ Danex protects a Pterodactyl host at three layers.
 - Added **Node Check**: a Wings fingerprint, version, and identity verifier.
 - Added **Panel Bridge**: Pterodactyl 1.x/2.x detection, an extension manifest,
   and a capability page.
+- Added the **Feature Pack**: 64 plan-first operator commands, a shared
+  `feature-pack.json` manifest, a panel catalogue, and Freeze support in the
+  native guard loops.
 
 ## Architecture
 
@@ -214,6 +217,7 @@ Useful docs:
 - `docs/waf-architecture.md` — WAF, challenge, and rate-limit wiring.
 - `docs/ROADMAP.md` — the five v2 features, what is built, and next steps.
 - `docs/FEATURES.md` — operator guide for Undo, Rule Test, Action Guard, Node Check, and Panel Bridge.
+- `docs/FEATURE-PACK.md` — 64 plan-first commands, the shared manifest, and design notes.
 - `docs/IDEAS.md` — full design notes for the five v2 features.
 - `SECURITY_REVIEW.md` — remediation log, including SEC-001 through SEC-037.
 

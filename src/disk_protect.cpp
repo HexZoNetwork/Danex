@@ -1,5 +1,6 @@
 #include <fcntl.h>
 #include "disk_protect.h"
+#include "freeze_guard.h"
 #include "logger.h"
 #include "db_guard.h"
 #include "telegram.h"
@@ -2180,6 +2181,10 @@ void DiskProtector::run_loop() {
     running = true;
     while (running) {
         try {
+            if (freeze_active()) {
+                std::this_thread::sleep_for(std::chrono::seconds(5));
+                continue;
+            }
             time_t start = time(nullptr);
             scan_all();
 

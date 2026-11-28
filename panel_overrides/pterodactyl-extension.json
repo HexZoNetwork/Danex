@@ -20,6 +20,8 @@
     "action-guard",
     "rule-test",
     "node-check",
+    "feature-pack",
+    "freeze",
     "waf-middleware",
     "challenge-pages"
   ],

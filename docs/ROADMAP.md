@@ -106,6 +106,19 @@ python3 scripts/node_check.py --url https://node.example:8443 \
 
 **Next:** port the Protect screens into a real `.pteroext` package and test on a 2.x checkout.
 
+## 6. Feature Pack
+
+**Problem:** The 64 backlog ideas are only useful if an operator can reach them without waiting for a full panel feature cycle.
+
+**What is built:**
+- `scripts/danex_features.py` exposes 64 plan-first commands across Recovery, Identity, Abuse, Node, Data, Panel, Ops, and Supply.
+- `feature-pack.json` is the shared manifest; `panel_overrides/feature-pack.json` is the deployment copy.
+- `Feature Pack` tab in Protect lists every command, its category, and its mode.
+- Freeze is wired into the disk and resource guard loops through `include/freeze_guard.h`.
+- Each category module carries a design note (problem, design, failure mode, test), and `tests/test_feature_pack_*.py` exercises the commands.
+
+**Next:** promote the most-used commands into first-class panel actions and add scheduled runbook examples.
+
 ## Notes
 
 - Every feature keeps the existing rule: a single noisy signal must not suspend, delete, or block a tenant.

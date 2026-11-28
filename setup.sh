@@ -826,6 +826,11 @@ stage_runtime_bundle() {
     mkdir -p "${INSTALL_DIR}/scripts" "${INSTALL_DIR}/systemd" "${INSTALL_DIR}/host_overrides"
     install_runtime_file "${PROJECT_DIR}/config.example.json" "${INSTALL_DIR}/config.example.json"
     install_runtime_file "${PROJECT_DIR}/check.sh" "${INSTALL_DIR}/check.sh"
+    install_runtime_file "${PROJECT_DIR}/feature-pack.json" "${INSTALL_DIR}/feature-pack.json"
+    install_runtime_file "${PROJECT_DIR}/scripts/danex_features.py" "${INSTALL_DIR}/scripts/danex_features.py"
+    if [[ -d "${PROJECT_DIR}/scripts/feature_pack" ]]; then
+        copy_tree "${PROJECT_DIR}/scripts/feature_pack" "${INSTALL_DIR}/scripts/feature_pack"
+    fi
 
     for script in \
         action_restore.sh \

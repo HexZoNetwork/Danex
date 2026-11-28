@@ -9,6 +9,8 @@ Operator and maintainer documentation for the Danex v2 stack.
 | [Secret policy](SECRET_POLICY.md) | Startup validation and minimum secret requirements. |
 | [Secret rotation](SECRET_ROTATION.md) | Rotating exposed values and cleaning old clones. |
 | [Features](FEATURES.md) | Operator guide for Undo, Rule Test, Action Guard, Node Check, and Panel Bridge. |
+| [Feature Pack](FEATURE-PACK.md) | 64 plan-first commands, the shared manifest, and per-category design notes. |
+| [Feature backlog](FEATURE-BACKLOG.md) | 64 candidate features grouped by operator job, with first steps. |
 | [Ideas](IDEAS.md) | Five v2 features with full security, management, and test notes. |
 | [Roadmap](ROADMAP.md) | Five v2 features with what is built, commands, and next steps. |
 | [WAF architecture](waf-architecture.md) | nginx, ModSecurity, challenge, rate-limit, and logging wiring. |
