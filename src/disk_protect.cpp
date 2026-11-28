@@ -23,6 +23,7 @@
 #include <regex>
 #include <cmath>
 #include <map>
+#include <random>
 #include <openssl/evp.h>
 
 #include <sys/wait.h>
@@ -31,6 +32,18 @@
 #include <cerrno>
 
 namespace {
+std::string make_action_id() {
+    std::random_device rd;
+    std::mt19937 gen(rd());
+    std::uniform_int_distribution<int> dist(0, 255);
+    std::ostringstream out;
+    out << std::hex << std::setfill('0');
+    for (int i = 0; i < 16; ++i) {
+        out << std::setw(2) << dist(gen);
+    }
+    return out.str();
+}
+
 int safe_exec(const std::vector<std::string>& args) {
     if (args.empty()) return -1;
     pid_t pid = fork();
@@ -1524,6 +1537,10 @@ bool DiskProtector::quarantine_file(const std::string& server_uuid, const FileIn
 
     std::string stamp = std::to_string((long long)time(nullptr));
     quarantined_path = base + "/" + stamp + "_" + file.name + ".karantina";
+    std::string file_hash = file.hash.empty() ? get_file_hash(file.path) : file.hash;
+    long long file_size = (long long)source_st.st_size;
+    std::string original_path = file.path;
+    std::string detection_reason = file.suspicion_reason.empty() ? "UNKNOWN" : file.suspicion_reason;
     if (rename(file.path.c_str(), quarantined_path.c_str()) != 0) return false;
 
     struct stat moved_st{};
@@ -1548,6 +1565,17 @@ bool DiskProtector::quarantine_file(const std::string& server_uuid, const FileIn
     }
 
     logger.warn("🔒 Quarantined: " + file.path + " -> " + quarantined_path);
+
+    ServerInfo ledger_server = db.get_server_info(server_uuid);
+    std::string evidence = "{\"detector\":\"hexgr\",\"quarantine_dir\":\".dann_quarantine\",\"policy_version\":\"2026.11\"}";
+    if (!db.log_action_ledger(
+            make_action_id(), "quarantine", "applied",
+            ledger_server.id, server_uuid, ledger_server.owner_id,
+            "system", 0, original_path, quarantined_path, file.name,
+            file_hash, file_size, detection_reason, evidence, 30)) {
+        logger.warn("Action ledger write failed for quarantined file: " + quarantined_path);
+    }
+
     return true;
 }
 

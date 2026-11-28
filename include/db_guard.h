@@ -87,6 +87,25 @@ public:
         long long file_size
     );
 
+    bool log_action_ledger(
+        const std::string& action_id,
+        const std::string& action_type,
+        const std::string& status,
+        int server_id,
+        const std::string& server_uuid,
+        int user_id,
+        const std::string& actor_type,
+        int actor_id,
+        const std::string& source_path,
+        const std::string& quarantine_path,
+        const std::string& file_name,
+        const std::string& sha256,
+        long long size_bytes,
+        const std::string& reason,
+        const std::string& evidence_json,
+        int expires_days
+    );
+
     bool bump_daily_stats(int suspend_inc, int files_deleted_inc, int process_killed_inc = 0);
 };
 

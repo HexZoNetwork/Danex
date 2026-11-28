@@ -1,9 +1,20 @@
 <?php
 
 return [
+    'action_guard' => [
+        'enabled' => env('PTEROPROTECT_ACTION_GUARD_ENABLED', true),
+        'actions' => ['quarantine.delete', 'reboot', 'cleanup'],
+        'attempts_per_minute' => env('PTEROPROTECT_ACTION_GUARD_ATTEMPTS', 6),
+        'breakglass_code' => env('PTEROPROTECT_ACTION_GUARD_BREAKGLASS', ''),
+    ],
     'files' => [
         // Node uploads must verify the Wings TLS certificate by default.
         'verify_node_tls' => env('PTEROPROTECT_FILES_VERIFY_NODE_TLS', true),
+    ],
+    'paths' => [
+        'volumes' => env('PTEROPROTECT_VOLUMES_PATH', '/var/lib/pterodactyl/volumes'),
+        'home' => env('HEXGR_HOME', '/pteroprotect'),
+        'action_restore' => env('PTEROPROTECT_ACTION_RESTORE', ''),
     ],
     'waf' => [
         'enabled' => env('PTEROPROTECT_WAF_ENABLED', true),

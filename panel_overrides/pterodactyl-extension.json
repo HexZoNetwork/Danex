@@ -1,0 +1,29 @@
+{
+  "id": "danex",
+  "name": "Danex Protect",
+  "version": "2.0.0",
+  "description": "Host and panel protection bridge for Pterodactyl 2.x.",
+  "panel": ">=2.0.0-beta.3",
+  "entrypoints": {
+    "service_provider": "Pterodactyl\\Providers\\PteroProtectBridgeServiceProvider"
+  },
+  "routes": {
+    "admin": "routes/admin.php",
+    "client": "routes/api-client.php"
+  },
+  "migrations": "database/migrations",
+  "views": "resources/views",
+  "assets": "public/assets",
+  "capabilities": [
+    "protect-admin",
+    "quarantine-ledger",
+    "action-guard",
+    "rule-test",
+    "node-check",
+    "waf-middleware",
+    "challenge-pages"
+  ],
+  "config": {
+    "pteroprotect": "config/pteroprotect.php"
+  }
+}

@@ -828,7 +828,10 @@ stage_runtime_bundle() {
     install_runtime_file "${PROJECT_DIR}/check.sh" "${INSTALL_DIR}/check.sh"
 
     for script in \
+        action_restore.sh \
         bootstrap_provider_cache.py \
+        node_check.py \
+        rule_test.py \
         ddos_host_logger.sh \
         edge_origin_cloak.sh \
         install_fail2ban.sh \
@@ -2041,6 +2044,9 @@ if [[ -f "${INSTALL_DIR}/scripts/watch_panel_overrides.sh" ]]; then
 fi
 if [[ -f "${INSTALL_DIR}/scripts/sync_panel_overrides.sh" ]]; then
     chmod 755 "${INSTALL_DIR}/scripts/sync_panel_overrides.sh"
+fi
+if [[ -f "${INSTALL_DIR}/scripts/action_restore.sh" ]]; then
+    chmod 0755 "${INSTALL_DIR}/scripts/action_restore.sh"
 fi
 
 # PHP-FPM capacity hardening for high-traffic/attack windows.

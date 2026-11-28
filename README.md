@@ -60,6 +60,15 @@ Danex protects a Pterodactyl host at three layers.
 - Purged committed secrets and reduced the Git history size.
 - Consolidated documentation under `docs/` and added a dependency-free panel
   preview (`npm run dev`).
+- Added **Undo**: an append-only action ledger with safe quarantine restore and
+  automatic suspension reversal.
+- Added **Rule Test**: offline replay of recorded traffic against two WAF rule
+  sets before promotion.
+- Added **Action Guard**: reason, typed phrase, rate limit, and optional
+  break-glass before destructive admin actions.
+- Added **Node Check**: a Wings fingerprint, version, and identity verifier.
+- Added **Panel Bridge**: Pterodactyl 1.x/2.x detection, an extension manifest,
+  and a capability page.
 
 ## Architecture
 
@@ -194,7 +203,7 @@ sudo bash scripts/validate_all.sh --live
 bash scripts/validate_all.sh --build
 ```
 
-Useful runbooks:
+Useful docs:
 
 - `docs/THREAT_MODEL.md` — assets, trust boundaries, and attacker model.
 - `docs/REVIEW_CHECKLIST.md` — security review gates for changes.
@@ -203,7 +212,24 @@ Useful runbooks:
 - `docs/incident-response.md` — containment and recovery.
 - `docs/resilience-operations.md` — overload and resilience controls.
 - `docs/waf-architecture.md` — WAF, challenge, and rate-limit wiring.
+- `docs/ROADMAP.md` — the five v2 features, what is built, and next steps.
+- `docs/FEATURES.md` — operator guide for Undo, Rule Test, Action Guard, Node Check, and Panel Bridge.
+- `docs/IDEAS.md` — full design notes for the five v2 features.
 - `SECURITY_REVIEW.md` — remediation log, including SEC-001 through SEC-037.
+
+## Roadmap
+
+Five v2 features, all implemented as a working first slice:
+
+1. **Undo** — reverse a quarantine or an automatic suspension through the Actions tab.
+2. **Rule Test** — replay recorded traffic against two WAF rule sets before going live.
+3. **Action Guard** — reason, typed phrase, rate limit, and optional break-glass before destructive actions.
+4. **Node Check** — verify a Wings node fingerprint, version, and identity from the CLI.
+5. **Panel Bridge** — detect 1.x overrides versus 2.x extensions and show a capability matrix.
+
+See `docs/FEATURES.md` for operator usage, safety rules, and commands. See
+`docs/ROADMAP.md` for built pieces and next steps, and `docs/IDEAS.md` for the
+full design notes.
 
 ## Development
 

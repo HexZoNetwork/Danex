@@ -1,6 +1,7 @@
 #include "db_guard.h"
 #include "logger.h"
 #include <mysql/mysql.h>
+#include <openssl/sha.h>
 #include <sstream>
 #include <cstring>
 #include <cctype>
@@ -8,6 +9,7 @@
 #include <iomanip>
 #include <cstdlib>
 #include <sys/wait.h>
+#include <random>
 
 namespace {
 std::string get_panel_dir() {
@@ -42,6 +44,60 @@ std::string normalize_reason_for_cli(const std::string& reason) {
     const size_t max_len = 512;
     if (out.size() > max_len) out.resize(max_len);
     return out;
+}
+
+std::string sha256_hex(const std::string& value) {
+    unsigned char digest[SHA256_DIGEST_LENGTH];
+    SHA256(reinterpret_cast<const unsigned char*>(value.data()), value.size(), digest);
+
+    std::ostringstream out;
+    out << std::hex << std::setfill('0');
+    for (unsigned char byte : digest) {
+        out << std::setw(2) << static_cast<unsigned int>(byte);
+    }
+    return out.str();
+}
+
+std::string make_ledger_action_id() {
+    std::random_device rd;
+    std::mt19937_64 gen(rd());
+    std::uniform_int_distribution<int> dist(0, 255);
+
+    std::ostringstream out;
+    out << std::hex << std::setfill('0');
+    for (int i = 0; i < 16; ++i) {
+        out << std::setw(2) << dist(gen);
+    }
+    return out.str();
+}
+
+std::string ledger_canonical(
+    const std::string& action_id,
+    const std::string& action_type,
+    const std::string& status,
+    const std::string& reverses_action_id,
+    const std::string& server_id,
+    const std::string& server_uuid,
+    const std::string& user_id,
+    const std::string& actor_type,
+    const std::string& actor_id,
+    const std::string& source_path,
+    const std::string& quarantine_path,
+    const std::string& file_name,
+    const std::string& sha256,
+    const std::string& size_bytes,
+    const std::string& reason,
+    const std::string& evidence_json,
+    const std::string& prev_hash
+) {
+    std::ostringstream out;
+    out << action_id << '|' << action_type << '|' << status << '|' << reverses_action_id
+        << '|' << server_id << '|' << server_uuid << '|' << user_id
+        << '|' << actor_type << '|' << actor_id << '|' << source_path
+        << '|' << quarantine_path << '|' << file_name << '|' << sha256
+        << '|' << size_bytes << '|' << reason << '|' << evidence_json
+        << '|' << prev_hash;
+    return out.str();
 }
 
 unsigned int mysql_ssl_mode_from_string(const std::string& raw) {
@@ -356,6 +412,12 @@ bool DatabaseGuard::suspend_server(int server_id, const std::string& reason) {
 
     if (try_panel_suspend(server_id, reason)) {
         logger.warn("Server " + std::to_string(server_id) + " suspended via Pterodactyl service");
+        log_action_ledger(
+            make_ledger_action_id(), "suspend", "applied",
+            server_id, "", 0, "system", 0,
+            "", "", "", "", 0, reason,
+            "{\"detector\":\"hexgr\",\"source\":\"guard-suspension\"}", 30
+        );
         return true;
     }
 
@@ -501,6 +563,123 @@ bool DatabaseGuard::log_illegal_file(
         logger.error("log_illegal_file failed: " + std::string(mysql_error(conn)));
         return false;
     }
+    return true;
+}
+
+bool DatabaseGuard::log_action_ledger(
+    const std::string& action_id,
+    const std::string& action_type,
+    const std::string& status,
+    int server_id,
+    const std::string& server_uuid,
+    int user_id,
+    const std::string& actor_type,
+    int actor_id,
+    const std::string& source_path,
+    const std::string& quarantine_path,
+    const std::string& file_name,
+    const std::string& sha256,
+    long long size_bytes,
+    const std::string& reason,
+    const std::string& evidence_json,
+    int expires_days
+) {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    if (!ensure_connection()) return false;
+
+    if (action_id.size() != 32 || action_type.empty() || status.empty()) {
+        logger.error("Action ledger rejected: invalid action id/type/status");
+        return false;
+    }
+
+    auto esc = [&](const std::string& value) {
+        std::string out(value.size() * 2 + 1, '\0');
+        unsigned long len = mysql_real_escape_string(conn, &out[0], value.c_str(), value.size());
+        out.resize(len);
+        return out;
+    };
+
+    struct LedgerLock {
+        MYSQL* conn;
+        bool held = false;
+        explicit LedgerLock(MYSQL* c) : conn(c) {}
+        ~LedgerLock() {
+            if (held) mysql_query(conn, "SELECT RELEASE_LOCK('danex_action_ledger')");
+        }
+    } ledger_lock{conn};
+
+    if (mysql_query(conn, "SELECT GET_LOCK('danex_action_ledger', 5)") == 0) {
+        MYSQL_RES* lock_res = mysql_store_result(conn);
+        if (lock_res) {
+            MYSQL_ROW lock_row = mysql_fetch_row(lock_res);
+            ledger_lock.held = lock_row && lock_row[0] && std::string(lock_row[0]) == "1";
+            mysql_free_result(lock_res);
+        }
+    }
+    if (!ledger_lock.held) {
+        logger.error("Action ledger lock timeout");
+        return false;
+    }
+
+    std::string prev_hash(64, '0');
+    const char* last_query = "SELECT entry_hash FROM action_ledger ORDER BY id DESC LIMIT 1";
+    if (mysql_query(conn, last_query) != 0) {
+        logger.error("Action ledger read failed: " + std::string(mysql_error(conn)));
+        return false;
+    }
+    MYSQL_RES* last_result = mysql_store_result(conn);
+    if (!last_result) {
+        logger.error("Action ledger read returned no result: " + std::string(mysql_error(conn)));
+        return false;
+    }
+    MYSQL_ROW last_row = mysql_fetch_row(last_result);
+    if (last_row && last_row[0] && strlen(last_row[0]) == 64) {
+        prev_hash = last_row[0];
+    }
+    mysql_free_result(last_result);
+
+    auto id_field = [](int value) { return value > 0 ? std::to_string(value) : std::string(); };
+    std::string canonical = ledger_canonical(
+        action_id, action_type, status, "", id_field(server_id), server_uuid,
+        id_field(user_id), actor_type, id_field(actor_id), source_path,
+        quarantine_path, file_name, sha256, std::to_string(size_bytes), reason,
+        evidence_json, prev_hash
+    );
+    std::string entry_hash = sha256_hex(canonical);
+
+    std::ostringstream sql;
+    sql << "INSERT INTO action_ledger ("
+        << "action_id, action_type, status, reverses_action_id, server_id, server_uuid, user_id, "
+        << "actor_type, actor_id, source_path, quarantine_path, file_name, sha256, size_bytes, "
+        << "reason, policy_version, evidence_json, prev_hash, entry_hash, expires_at, created_at, updated_at"
+        << ") VALUES ("
+        << "'" << esc(action_id) << "',"
+        << "'" << esc(action_type) << "',"
+        << "'" << esc(status) << "',"
+        << "NULL,"
+        << (server_id > 0 ? std::to_string(server_id) : std::string("NULL")) << ","
+        << (server_uuid.empty() ? std::string("NULL") : "'" + esc(server_uuid) + "'") << ","
+        << (user_id > 0 ? std::to_string(user_id) : std::string("NULL")) << ","
+        << "'" << esc(actor_type) << "',"
+        << (actor_id > 0 ? std::to_string(actor_id) : std::string("NULL")) << ","
+        << "'" << esc(source_path) << "',"
+        << "'" << esc(quarantine_path) << "',"
+        << "'" << esc(file_name) << "',"
+        << "'" << esc(sha256) << "',"
+        << size_bytes << ","
+        << "'" << esc(reason) << "',"
+        << "'2026.11',"
+        << "'" << esc(evidence_json) << "',"
+        << "'" << prev_hash << "',"
+        << "'" << entry_hash << "',"
+        << (expires_days > 0 ? "DATE_ADD(NOW(), INTERVAL " + std::to_string(expires_days) + " DAY)" : std::string("NULL")) << ","
+        << "NOW(), NOW())";
+
+    if (mysql_query(conn, sql.str().c_str()) != 0) {
+        logger.error("Action ledger insert failed: " + std::string(mysql_error(conn)));
+        return false;
+    }
+
     return true;
 }
 

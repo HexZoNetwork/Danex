@@ -14,11 +14,16 @@ use Illuminate\View\View;
 use Prologue\Alerts\AlertsMessageBag;
 use Pterodactyl\Http\Controllers\Controller;
 use Pterodactyl\Jobs\ExecuteProtectCleanupJob;
+use Pterodactyl\Models\ActionLedger;
 use Pterodactyl\Models\ProtectCleanupRun;
 use Pterodactyl\Models\Server;
 use Pterodactyl\Models\User;
 use Pterodactyl\Repositories\Wings\DaemonServerRepository;
+use Pterodactyl\Services\PteroProtect\ActionGuardService;
+use Pterodactyl\Services\PteroProtect\ActionLedgerService;
+use Pterodactyl\Services\PteroProtect\ActionRestoreService;
 use Pterodactyl\Services\PteroProtect\AdsService;
+use Pterodactyl\Services\PteroProtect\PanelBridgeService;
 use Pterodactyl\Services\Servers\ServerDeletionService;
 use Pterodactyl\Services\Users\UserDeletionService;
 use Symfony\Component\HttpFoundation\Response;
@@ -40,6 +45,10 @@ class ProtectController extends Controller
         private DaemonServerRepository $daemonServerRepository,
         private ServerDeletionService $serverDeletionService,
         private UserDeletionService $userDeletionService,
+        private ActionGuardService $actionGuard,
+        private ActionLedgerService $actionLedger,
+        private ActionRestoreService $actionRestore,
+        private PanelBridgeService $panelBridge,
     )
     {
     }
@@ -129,6 +138,114 @@ class ProtectController extends Controller
             'quarantineVolumesPath' => $quarantineInfo['volumesPath'],
             'quarantineDirName' => $quarantineInfo['dirName'],
             'postProtectToken' => $this->expectedToken(),
+        ]);
+    }
+
+    public function actionsIndex(Request $request): View|RedirectResponse
+    {
+        $guard = $this->requireVerified($request);
+        if ($guard instanceof RedirectResponse) {
+            return $guard;
+        }
+
+        $hasTable = Schema::hasTable('action_ledger');
+        $entries = collect();
+        $chain = ['ok' => true, 'checked' => 0, 'broken_at' => null];
+        $reversedIds = [];
+
+        if ($hasTable) {
+            $reversedIds = ActionLedger::query()
+                ->whereNotNull('reverses_action_id')
+                ->pluck('reverses_action_id')
+                ->all();
+            $query = ActionLedger::query();
+            if ($request->filled('status')) {
+                $status = (string) $request->query('status');
+                if ($status === 'reversed') {
+                    $query->whereIn('action_id', $reversedIds !== [] ? $reversedIds : ['__none__']);
+                } elseif ($status === 'applied' && $reversedIds !== []) {
+                    $query->whereNotIn('action_id', $reversedIds);
+                } else {
+                    $query->where('status', $status);
+                }
+            }
+            if ($request->filled('type')) {
+                $query->where('action_type', (string) $request->query('type'));
+            }
+            if ($request->filled('q')) {
+                $needle = '%' . addcslashes((string) $request->query('q'), '%_\\') . '%';
+                $query->where(function ($inner) use ($needle) {
+                    $inner->where('file_name', 'like', $needle)
+                        ->orWhere('server_uuid', 'like', $needle)
+                        ->orWhere('action_id', 'like', $needle)
+                        ->orWhere('reason', 'like', $needle);
+                });
+            }
+            $entries = $query->orderByDesc('id')->limit(250)->get();
+            $chain = $this->actionLedger->verifyChain();
+        }
+
+        return view('admin.protect.actions', [
+            'entries' => $entries,
+            'chain' => $chain,
+            'hasLedgerTable' => $hasTable,
+            'reversedActionIds' => array_fill_keys($reversedIds, true),
+            'postProtectToken' => $this->expectedToken(),
+        ]);
+    }
+
+    public function actionRestore(Request $request): RedirectResponse
+    {
+        $guard = $this->requireVerified($request);
+        if ($guard instanceof RedirectResponse) {
+            return $guard;
+        }
+
+        $validated = $request->validate([
+            'action_id' => ['required', 'string', 'regex:/^[a-f0-9]{32}$/i'],
+            'reason' => ['required', 'string', 'min:10', 'max:500'],
+            'confirm' => ['required', 'string'],
+        ]);
+
+        if (!hash_equals(strtolower($validated['action_id']), strtolower($validated['confirm']))) {
+            $this->alert->danger('Type the exact action ID to confirm the restore.')->flash();
+            return redirect()->route('admin.protect.actions');
+        }
+
+        if (!Schema::hasTable('action_ledger')) {
+            $this->alert->danger('Action ledger table is missing. Run panel migrations first.')->flash();
+            return redirect()->route('admin.protect.actions');
+        }
+
+        $entry = ActionLedger::query()->where('action_id', strtolower($validated['action_id']))->first();
+        if (!$entry) {
+            $this->alert->danger('Action ledger entry not found.')->flash();
+            return redirect()->route('admin.protect.actions');
+        }
+
+        $result = $this->actionRestore->restore($entry, (string) $validated['reason'], (int) $request->user()->id);
+        if ($result['ok']) {
+            $message = $result['message'];
+            if (!empty($result['path'])) {
+                $message .= ' Path: ' . (string) $result['path'];
+            }
+            $this->alert->success($message)->flash();
+        } else {
+            $this->alert->danger($result['message'])->flash();
+        }
+
+        return redirect()->route('admin.protect.actions');
+    }
+
+    public function bridgeIndex(Request $request): View|RedirectResponse
+    {
+        $guard = $this->requireVerified($request);
+        if ($guard instanceof RedirectResponse) {
+            return $guard;
+        }
+
+        return view('admin.protect.bridge', [
+            'health' => $this->panelBridge->health(),
         ]);
     }
 
@@ -860,6 +977,11 @@ class ProtectController extends Controller
             return redirect()->route('admin.protect.quarantine');
         }
 
+        $guardFailure = $this->actionGuardFailure($request, 'quarantine.delete', $resolved, 'REMOVE');
+        if ($guardFailure !== null) {
+            return $guardFailure;
+        }
+
         $rm = $this->runRootRaw(['rm', '-f', '--', $resolved], 15);
         if ($rm['exit'] !== 0 || $this->rootFileExists($resolved)) {
             $this->alert->danger('Remove gagal. Cek attribute file (immutable) dan permission.')->flash();
@@ -1245,6 +1367,11 @@ class ProtectController extends Controller
             return redirect()->route('admin.protect');
         }
 
+        $guardFailure = $this->actionGuardFailure($request, 'cleanup', 'offline-cleanup', 'CLEANUP');
+        if ($guardFailure !== null) {
+            return $guardFailure;
+        }
+
         $dryRun = filter_var($request->input('dry_run', true), FILTER_VALIDATE_BOOLEAN);
         $allowUserDeletion = filter_var($request->input('allow_user_deletion', false), FILTER_VALIDATE_BOOLEAN);
 
@@ -1317,6 +1444,11 @@ class ProtectController extends Controller
         if (!$confirmed) {
             $this->alert->danger('Type REBOOT to confirm server reboot.')->flash();
             return redirect()->route('admin.protect');
+        }
+
+        $guardFailure = $this->actionGuardFailure($request, 'reboot', (string) gethostname(), 'REBOOT');
+        if ($guardFailure !== null) {
+            return $guardFailure;
         }
 
         $result = is_executable('/usr/local/bin/pteroprotect-adminctl')
@@ -1401,6 +1533,17 @@ class ProtectController extends Controller
         if (!$user || !$user->root_admin || (int) $user->id !== 1) {
             throw new AccessDeniedHttpException('Only primary admin (id=1) can access protect controls.');
         }
+    }
+
+    private function actionGuardFailure(Request $request, string $action, string $target, string $phrase): ?RedirectResponse
+    {
+        $result = $this->actionGuard->check($request, $action, $target, $phrase);
+        if ($result['ok']) {
+            return null;
+        }
+
+        $this->alert->danger($result['message'])->flash();
+        return redirect()->back();
     }
 
     private function requireVerified(Request $request): ?RedirectResponse

@@ -265,10 +265,12 @@
                                                             <a class="btn btn-xs btn-primary" href="{{ route('admin.protect.quarantine.download', ['path' => $file['encoded_path']]) }}">Download</a>
                                                              <a class="btn btn-xs btn-default" href="{{ route('admin.protect.quarantine.edit', ['path' => $file['encoded_path']]) }}">View/Edit</a>
                                                             <button type="button" class="btn btn-xs btn-warning js-rename-btn" data-path="{{ $file['encoded_path'] }}" data-name="{{ $file['name'] }}">Rename</button>
-                                                            <form method="POST" action="{{ route('admin.protect.quarantine.delete') }}" style="display:inline-block;" data-confirm-action="Remove quarantined file {{ $file['name'] }}. Type REMOVE to continue." data-confirm-token="REMOVE">
+                                                            <form method="POST" action="{{ route('admin.protect.quarantine.delete') }}" style="display:inline-block;" data-confirm-action="Remove quarantined file {{ $file['name'] }}. Type REMOVE to continue." data-confirm-token="REMOVE" data-guard-action="quarantine.delete">
                                                                 @csrf
                                                                 <input type="hidden" name="protect_token" value="{{ $postProtectToken ?? '' }}" />
                                                                 <input type="hidden" name="path" value="{{ $file['encoded_path'] }}" />
+                                                                <input type="hidden" name="guard_reason" value="" />
+                                                                <input type="hidden" name="guard_confirm" value="REMOVE" />
                                                                  <button type="submit" class="btn btn-xs btn-danger">Delete quarantined file</button>
                                                             </form>
                                                         </td>
@@ -318,6 +320,16 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!message || !token) return;
         if (window.prompt(message) !== token) {
             event.preventDefault();
+            return;
+        }
+        if (form.getAttribute('data-guard-action')) {
+            const reason = window.prompt('Action Guard: give a reason (at least 10 characters).');
+            if (!reason || reason.trim().length < 10) {
+                event.preventDefault();
+                return;
+            }
+            const reasonField = form.querySelector('input[name="guard_reason"]');
+            if (reasonField) reasonField.value = reason.trim();
         }
     });
 });

@@ -198,6 +198,11 @@
                     <label class="checkbox-inline" style="display:block;margin:8px 0;">
                         <input type="checkbox" name="dry_run" value="1" checked /> Dry run (preview only)
                     </label>
+                    <input type="hidden" name="guard_confirm" value="CLEANUP" />
+                    <div class="form-group">
+                        <label for="protect-cleanup-reason">Action Guard reason (at least 10 characters)</label>
+                        <input id="protect-cleanup-reason" type="text" class="form-control" name="guard_reason" minlength="10" maxlength="500" required />
+                    </div>
                     <label class="checkbox-inline" style="display:block;margin:8px 0;">
                         <input type="checkbox" name="allow_user_deletion" value="1" /> Also delete empty panel-created users
                     </label>
@@ -323,6 +328,15 @@
                     <div class="form-group">
                         <label for="protect-reboot-confirm">Type REBOOT to confirm</label>
                         <input id="protect-reboot-confirm" type="text" class="form-control" name="confirm" placeholder="REBOOT" />
+                    </div>
+                    <input type="hidden" name="guard_confirm" value="REBOOT" />
+                    <div class="form-group">
+                        <label for="protect-reboot-reason">Action Guard reason (at least 10 characters)</label>
+                        <input id="protect-reboot-reason" type="text" class="form-control" name="guard_reason" minlength="10" maxlength="500" required />
+                    </div>
+                    <div class="form-group">
+                        <label for="protect-reboot-breakglass">Break-glass code (only if reason is urgent)</label>
+                        <input id="protect-reboot-breakglass" type="password" class="form-control" name="guard_breakglass" autocomplete="off" />
                     </div>
                     <button type="submit" class="btn btn-danger">Reboot Host</button>
                 </form>
