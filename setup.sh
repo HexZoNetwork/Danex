@@ -1897,6 +1897,7 @@ echo "[setup] binaries installed successfully."
 
 ln -sf "${INSTALL_DIR}/hexgr" /usr/local/bin/hexgr
 touch "${INSTALL_DIR}/hexgr.log"
+install -d -m 0755 /var/lib/pterodactyl /var/lib/pteroprotect /var/log/pteroprotect
 mkdir -p "${INSTALL_DIR}/runtime" /dev/shm/pteroprotect
 
 if command -v chattr >/dev/null 2>&1; then
@@ -2391,7 +2392,11 @@ warm_accent = """cyan: {
 
 text = text.replace("primary: colors.blue", warm_primary)
 text = text.replace("primary: colors.indigo", warm_primary)
+text = text.replace("primary: '#e8e2d6'", warm_primary)
+text = text.replace('primary: "#e8e2d6"', warm_primary)
 text = text.replace("cyan: colors.cyan", warm_accent)
+text = text.replace("cyan: '#b0aaa0'", warm_accent)
+text = text.replace('cyan: "#b0aaa0"', warm_accent)
 path.write_text(text)
 PY
     fi
