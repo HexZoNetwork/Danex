@@ -106,8 +106,18 @@ def main() -> int:
     )
     assert_contains(
         nginx,
-        "SecRuleRemoveById 930120 932100 932130 932140 932150",
+        "SecRuleRemoveById 930120 932100 932130 932140 932150 949110",
         "create-server UI route must remove only the CRS rules that false-positive on Pterodactyl startup scripts",
+    )
+    assert_contains(
+        nginx,
+        "location ~ ^/admin/(?:nests|api|servers)(?:/|$)",
+        "admin form routes need a scoped CRS anomaly exemption",
+    )
+    assert_contains(
+        nginx,
+        "location = /api/client/rum",
+        "RUM beacon route needs a scoped CRS anomaly exemption",
     )
     assert_contains(
         nginx,
