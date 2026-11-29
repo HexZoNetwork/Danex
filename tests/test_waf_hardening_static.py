@@ -111,13 +111,13 @@ def main() -> int:
     )
     assert_contains(
         nginx,
-        "location ~ ^/admin/(?:nests|api|servers)(?:/|$) {\n    auth_request /__pteroprotect/challenge/check_web;\n    error_page 401 = @pteroprotect_challenge_redirect;\n    modsecurity off;",
-        "admin form routes need a scoped ModSecurity exemption",
+        "location ~ ^/admin/(?:nests|api|servers)(?:/|$) {\n    auth_request /__pteroprotect/challenge/check_web;\n    error_page 401 = @pteroprotect_challenge_redirect;\n    modsecurity_rules 'SecRuleEngine Off';",
+        "admin form routes need a scoped ModSecurity engine exemption",
     )
     assert_contains(
         nginx,
-        "location = /api/client/rum {\n    auth_request /__pteroprotect/challenge/check_web;\n    error_page 401 = @pteroprotect_challenge_redirect;\n    modsecurity off;",
-        "RUM beacon route needs a scoped ModSecurity exemption",
+        "location = /api/client/rum {\n    auth_request /__pteroprotect/challenge/check_web;\n    error_page 401 = @pteroprotect_challenge_redirect;\n    modsecurity_rules 'SecRuleEngine Off';",
+        "RUM beacon route needs a scoped ModSecurity engine exemption",
     )
     for endpoint in ("check", "check_web", "check_token", "check_provider_api"):
         assert_contains(
