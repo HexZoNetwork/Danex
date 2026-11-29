@@ -119,6 +119,12 @@ def main() -> int:
         "location = /api/client/rum {\n    auth_request /__pteroprotect/challenge/check_web;\n    error_page 401 = @pteroprotect_challenge_redirect;\n    modsecurity off;",
         "RUM beacon route needs a scoped ModSecurity exemption",
     )
+    for endpoint in ("check", "check_web", "check_token", "check_provider_api"):
+        assert_contains(
+            nginx,
+            f"location = /__pteroprotect/challenge/{endpoint} {{\n    internal;\n    modsecurity off;",
+            f"internal challenge endpoint {endpoint} must not be blocked by ModSecurity",
+        )
     assert_contains(
         nginx,
         "location = /admin/servers/new {\n    auth_request /__pteroprotect/challenge/check_web;",
