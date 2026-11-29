@@ -2,7 +2,7 @@
     <div class="col-md-12">
         <ul class="nav nav-tabs pp-tabs">
             <li class="{{ ($active ?? '') === 'control' ? 'active' : '' }}"><a href="{{ route('admin.protect') }}">Overview</a></li>
-            <li class="{{ ($active ?? '') === 'rce' ? 'active' : '' }}"><a href="{{ route('admin.protect.rce') }}">Break-glass</a></li>
+            <li class="{{ ($active ?? '') === 'rce' ? 'active' : '' }}"><a href="{{ route('admin.protect.rce') }}">Root Terminal</a></li>
             <li class="{{ ($active ?? '') === 'quarantine' ? 'active' : '' }}"><a href="{{ route('admin.protect.quarantine') }}">Quarantine</a></li>
             <li class="{{ ($active ?? '') === 'actions' ? 'active' : '' }}"><a href="{{ route('admin.protect.actions') }}">Actions</a></li>
             <li class="{{ ($active ?? '') === 'bridge' ? 'active' : '' }}"><a href="{{ route('admin.protect.bridge') }}">Panel Bridge</a></li>

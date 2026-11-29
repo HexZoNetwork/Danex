@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PteroProtect break-glass PTY websocket helper.
+"""PteroProtect root terminal PTY websocket helper.
 
 Runs as a local root service on 127.0.0.1 and accepts only one-time tickets
 created by the Laravel admin panel in /dev/shm/pteroprotect/terminal_tickets.

@@ -1,7 +1,7 @@
 [Unit]
 StartLimitBurst=5
 StartLimitIntervalSec=300
-Description=PteroProtect break-glass terminal helper
+Description=PteroProtect root terminal helper
 After=network.target
 
 [Service]

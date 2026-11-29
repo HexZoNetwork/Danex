@@ -238,12 +238,12 @@
 <div class="row">
     <div class="col-md-12">
         <div class="box box-default">
-            <div class="box-header with-border"><h3 class="box-title">Break-glass Access</h3></div>
+            <div class="box-header with-border"><h3 class="box-title">Root Terminal Access</h3></div>
             <div class="box-body">
                 <p class="text-muted">RCE dipisah ke tab sendiri. Unlock satu kali pakai RCE key, lalu jalankan command tanpa isi key berulang.</p>
                 <p class="text-muted">RCE status: <strong>{{ $rceUnlocked ? 'unlocked' : 'locked' }}</strong></p>
                 <p class="text-muted">Allowlist command aktif: <code>{{ implode(', ', $rceAllowedCommands ?? []) }}</code></p>
-                <a href="{{ route('admin.protect.rce') }}" class="btn btn-danger">Open Break-glass Diagnostics</a>
+                <a href="{{ route('admin.protect.rce') }}" class="btn btn-danger">Open Root Terminal</a>
             </div>
         </div>
     </div>

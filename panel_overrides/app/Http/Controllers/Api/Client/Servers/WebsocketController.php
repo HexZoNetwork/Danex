@@ -6,6 +6,7 @@ use Throwable;
 use Carbon\CarbonImmutable;
 use Pterodactyl\Models\Server;
 use Illuminate\Http\JsonResponse;
+use Pterodactyl\Enum\JwtScope;
 use Pterodactyl\Models\Permission;
 use Pterodactyl\Services\Nodes\NodeJWTService;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -65,6 +66,7 @@ class WebsocketController extends ClientApiController
 
         $token = $this->jwtService
             ->setExpiresAt(CarbonImmutable::now()->addMinutes(10))
+            ->setScopes(JwtScope::Websocket)
             ->setUser($request->user())
             ->setClaims([
                 'server_uuid' => $server->uuid,

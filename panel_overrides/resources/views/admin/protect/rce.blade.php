@@ -1,15 +1,15 @@
 @extends('layouts.admin')
 
 @section('title')
-    Break-glass Diagnostics
+    Root Terminal
 @endsection
 
 @section('content-header')
-    <h1>Break-glass Diagnostics<small>Primary admin only, audited emergency access.</small></h1>
+    <h1>Root Terminal<small>Primary admin only, audited emergency access.</small></h1>
     <ol class="breadcrumb">
         <li><a href="{{ route('admin.servers') }}">Admin</a></li>
         <li><a href="{{ route('admin.protect') }}">Protect</a></li>
-        <li class="active">Break-glass</li>
+        <li class="active">Root Terminal</li>
     </ol>
 @endsection
 
@@ -21,18 +21,18 @@
 <div class="row">
     <div class="col-md-12">
         <div class="box box-danger">
-            <div class="box-header with-border"><h3 class="box-title">Break-glass Gate</h3></div>
+            <div class="box-header with-border"><h3 class="box-title">Root Terminal Access</h3></div>
             <div class="box-body">
-                <p class="text-danger">Use only during active incidents. Unlocking enables full root terminal access and all actions are audited.</p>
+                <p class="text-danger">Use only during active incidents. Unlocking enables root terminal access and all actions are audited.</p>
                 <p>Status key: <strong>{{ $rceKeyConfigured ? 'configured' : 'not configured' }}</strong></p>
                 <p class="text-muted">Key fingerprint (sha256-12): <code>{{ $rceKeyFingerprint ?? '-' }}</code></p>
                 <p class="text-muted">Session status: <strong>{{ $rceUnlocked ? 'unlocked' : 'locked' }}</strong></p>
                 @if($rceUnlocked)
-                    <p class="text-muted">RCE session aktif sampai unix time: <code>{{ $rceUnlockedUntil }}</code></p>
+                    <p class="text-muted">Root terminal session aktif sampai unix time: <code>{{ $rceUnlockedUntil }}</code></p>
                     <form method="POST" action="{{ route('admin.protect.rce.lock') }}">
                         @csrf
                         <input type="hidden" name="protect_token" value="{{ $postProtectToken ?? '' }}" />
-                        <button type="submit" class="btn btn-warning">Lock Break-glass Session</button>
+                        <button type="submit" class="btn btn-warning">Lock Root Terminal Session</button>
                     </form>
                 @else
                     <form method="POST" action="{{ route('admin.protect.rce.unlock') }}" class="form-inline">
@@ -42,7 +42,7 @@
                             <label for="rce-unlock-key">RCE Key</label>
                             <input id="rce-unlock-key" type="password" name="rce_key" class="form-control" placeholder="Masukkan RCE key" required />
                         </div>
-                         <button type="submit" class="btn btn-danger" style="margin-left:10px;">Unlock Break-glass 30m</button>
+                         <button type="submit" class="btn btn-danger" style="margin-left:10px;">Unlock Root Terminal 30m</button>
                     </form>
                 @endif
             </div>
@@ -53,9 +53,9 @@
 <div class="row">
     <div class="col-md-12">
         <div class="box box-default">
-            <div class="box-header with-border"><h3 class="box-title">Full Root Terminal</h3></div>
+            <div class="box-header with-border"><h3 class="box-title">Root Terminal</h3></div>
             <div class="box-body">
-                <link rel="stylesheet" href="/vendor/pteroprotect/xterm.css">
+                <link rel="stylesheet" href="{{ asset('vendor/pteroprotect/xterm.css') }}">
                 <style>
                     #pp-pty-terminal {
                         height: clamp(280px, 62vh, 560px);
@@ -166,15 +166,15 @@
                 </style>
 
                 @if(!$rceUnlocked)
-                    <p class="text-danger">Unlock break-glass key dulu untuk akses full root terminal.</p>
+                    <p class="text-danger">Unlock root terminal key dulu untuk akses root terminal.</p>
                 @endif
                 <div class="pp-pty-toolbar">
-                    <button type="button" id="pp-pty-connect" class="btn btn-danger" {{ $rceUnlocked ? '' : 'disabled' }}>Start Full Root Terminal</button>
+                    <button type="button" id="pp-pty-connect" class="btn btn-danger" {{ $rceUnlocked ? '' : 'disabled' }}>Start Root Terminal</button>
                     <button type="button" id="pp-pty-disconnect" class="btn btn-default" disabled>Disconnect</button>
                     <span id="pp-pty-status" class="pp-pty-status">{{ $rceUnlocked ? 'ready' : 'locked' }}</span>
                 </div>
                 <div id="pp-pty-terminal"></div>
-                <p class="text-danger" style="margin-top:10px;">Full root terminal bypasses command templates. Use it only when SSH or normal admin flows are unavailable.</p>
+                <p class="text-danger" style="margin-top:10px;">Root terminal bypasses command templates. Use it only when SSH or normal admin flows are unavailable.</p>
                 <p class="text-muted">One-time ticket, local root helper, idle timeout, and audit metadata are enforced server-side.</p>
 
                 <hr>
@@ -215,8 +215,8 @@
                 <p class="text-muted" style="margin-top:6px;">Last exit code: <code>{{ is_null($consoleLastExit) ? '-' : $consoleLastExit }}</code></p>
                 <p class="text-muted" style="margin-top:10px;">Template mode aktif. Source template: <code>network.admin_exec_templates</code>.</p>
                 <p class="text-muted">Path untuk template <code>tail_logs</code> dibatasi oleh <code>network.rce_read_path_allowlist</code> dan validasi <code>realpath</code>.</p>
-                <p class="text-muted">Mode <code>TTY</code> menjalankan command via pseudo-terminal per-eksekusi. Full root terminal tersedia di atas.</p>
-                <script src="/vendor/pteroprotect/xterm.js"></script>
+                <p class="text-muted">Mode <code>TTY</code> menjalankan command via pseudo-terminal per-eksekusi. Root terminal tersedia di atas.</p>
+                <script src="{{ asset('vendor/pteroprotect/xterm.js') }}"></script>
                 <script>
                     (function () {
                         var unlocked = {{ $rceUnlocked ? 'true' : 'false' }};

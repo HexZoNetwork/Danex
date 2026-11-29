@@ -19,7 +19,7 @@ This model covers the Danex repo, native daemons, host scripts, nginx/fail2ban/f
 - nginx to Laravel panel: PHP-FPM and panel middleware boundary.
 - Panel to Wings: daemon auth over node FQDN and Wings guard port `8080`.
 - Panel to database/cache: MySQL/Redis credentials and local service boundary.
-- Panel to host controls: sudo/adminctl/systemd and break-glass terminal boundary.
+- Panel to host controls: sudo/adminctl/systemd and root terminal boundary.
 - Host scripts to kernel firewall: root capability boundary for iptables/ipset/sysctl.
 - Node auto-config to remote hosts: SSH key, script, and remote root boundary.
 
@@ -65,7 +65,7 @@ This model covers the Danex repo, native daemons, host scripts, nginx/fail2ban/f
 - installer can be rerun idempotently without weakening existing protections.
 
 ## Residual Risks To Track
-- Break-glass terminal remains high impact even with ticket controls.
+- Root terminal remains high impact even with ticket controls.
 - Provider CIDR quality and freshness determine cloud/VPS challenge policy accuracy.
 - ModSecurity exclusions trade fewer false positives for narrower coverage.
 - Quarantine and owner-lock mechanisms need rollback and evidence scoring before broad rollout.

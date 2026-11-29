@@ -811,6 +811,49 @@ copy_tree() {
     fi
 }
 
+install_terminal_assets() {
+    local panel_dir="$1"
+    local override_source="${2:-}"
+    local install_dir="${3:-${INSTALL_DIR}}"
+    local dest="${panel_dir}/public/vendor/pteroprotect"
+    local base=""
+
+    [[ -d "${panel_dir}" ]] || return 0
+    mkdir -p "${dest}"
+
+    for base in \
+        "${panel_dir}/node_modules/xterm" \
+        "${override_source}/node_modules/xterm" \
+        "${PROJECT_DIR}/panel_overrides/node_modules/xterm" \
+        "${install_dir}/panel_overrides/node_modules/xterm"; do
+        if [[ -f "${base}/lib/xterm.js" && -f "${base}/css/xterm.css" ]]; then
+            install -m 0644 "${base}/lib/xterm.js" "${dest}/xterm.js"
+            install -m 0644 "${base}/css/xterm.css" "${dest}/xterm.css"
+            break
+        fi
+    done
+
+    if [[ ! -f "${dest}/xterm.js" || ! -f "${dest}/xterm.css" ]]; then
+        for base in \
+            "${PROJECT_DIR}/scripts/vendor/xterm" \
+            "${install_dir}/scripts/vendor/xterm" \
+            "${INSTALL_DIR}/scripts/vendor/xterm"; do
+            if [[ -f "${base}/xterm.min.js" && -f "${base}/xterm.min.css" ]]; then
+                install -m 0644 "${base}/xterm.min.js" "${dest}/xterm.js"
+                install -m 0644 "${base}/xterm.min.css" "${dest}/xterm.css"
+                break
+            fi
+        done
+    fi
+
+    if [[ -f "${dest}/xterm.js" && -f "${dest}/xterm.css" ]]; then
+        chown -R www-data:www-data "${dest}" >/dev/null 2>&1 || true
+        echo "[setup] installed root terminal assets at ${dest}"
+    else
+        echo "[setup] warning: root terminal xterm assets not found; install panel node_modules or keep scripts/vendor/xterm." >&2
+    fi
+}
+
 install_runtime_file() {
     local src="$1"
     local dest="$2"
@@ -830,6 +873,9 @@ stage_runtime_bundle() {
     install_runtime_file "${PROJECT_DIR}/scripts/danex_features.py" "${INSTALL_DIR}/scripts/danex_features.py"
     if [[ -d "${PROJECT_DIR}/scripts/feature_pack" ]]; then
         copy_tree "${PROJECT_DIR}/scripts/feature_pack" "${INSTALL_DIR}/scripts/feature_pack"
+    fi
+    if [[ -d "${PROJECT_DIR}/scripts/vendor" ]]; then
+        copy_tree "${PROJECT_DIR}/scripts/vendor" "${INSTALL_DIR}/scripts/vendor"
     fi
 
     for script in \
@@ -2172,7 +2218,7 @@ if [[ -f "${INSTALL_DIR}/systemd/pteroprotect-control-plane.service" ]]; then
     install_rendered_systemd_unit "${INSTALL_DIR}/systemd/pteroprotect-control-plane.service" "${SYSTEMD_DIR}/pteroprotect-control-plane.service"
 fi
 if [[ -f "${INSTALL_DIR}/systemd/pteroprotect-terminal.service" ]]; then
-    echo "[setup] installing break-glass terminal service..."
+    echo "[setup] installing root terminal service..."
     install_rendered_systemd_unit "${INSTALL_DIR}/systemd/pteroprotect-terminal.service" "${SYSTEMD_DIR}/pteroprotect-terminal.service"
 fi
 if [[ -f "${INSTALL_DIR}/systemd/pteroprotect-panel-sync.service" ]]; then
@@ -2289,6 +2335,7 @@ if [[ -d "${PANEL_DIR}" && -n "${PANEL_OVERRIDE_SOURCE}" ]]; then
     PANEL_OVERRIDE_BACKUP_DIR="${BACKUP_DIR}/panel_overrides_$(date -u +%Y%m%d_%H%M%S)"
     backup_panel_override_targets "${PANEL_OVERRIDE_SOURCE}" "${PANEL_DIR}" "${PANEL_OVERRIDE_BACKUP_DIR}"
     copy_tree "${PANEL_OVERRIDE_SOURCE}" "${PANEL_DIR}"
+    install_terminal_assets "${PANEL_DIR}" "${PANEL_OVERRIDE_SOURCE}" "${INSTALL_DIR}"
     ensure_panel_autoconfigure_defaults "${PANEL_DIR}" "${PANEL_ENV_FILE}"
 
     if [[ -f "${PANEL_DIR}/tailwind.config.js" ]] && command -v python3 >/dev/null 2>&1; then
@@ -2517,12 +2564,7 @@ EOF
                 echo "[setup] syncing freshly built panel assets back to override bundle..."
                 sync_panel_built_assets_to_overrides "${PANEL_DIR}" "${PANEL_OVERRIDE_SOURCE}"
             fi
-            if [[ -f "${PANEL_DIR}/node_modules/xterm/lib/xterm.js" && -f "${PANEL_DIR}/node_modules/xterm/css/xterm.css" ]]; then
-                mkdir -p "${PANEL_DIR}/public/vendor/pteroprotect"
-                cp -f "${PANEL_DIR}/node_modules/xterm/lib/xterm.js" "${PANEL_DIR}/public/vendor/pteroprotect/xterm.js"
-                cp -f "${PANEL_DIR}/node_modules/xterm/css/xterm.css" "${PANEL_DIR}/public/vendor/pteroprotect/xterm.css"
-                chown -R www-data:www-data "${PANEL_DIR}/public/vendor/pteroprotect" >/dev/null 2>&1 || true
-            fi
+            install_terminal_assets "${PANEL_DIR}" "${PANEL_OVERRIDE_SOURCE}" "${INSTALL_DIR}"
         fi
         fi
     fi

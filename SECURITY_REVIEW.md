@@ -31,7 +31,7 @@ This file records security review scope, findings, and follow-up status. It is n
 - Reviewed: `scripts/pteroprotect_emergency_panel.py`, `scripts/unblock_portal.py`, `scripts/pteroprotect_terminal_helper.py`, `PublicChatController` (membership, moderation, sanitizers, upload), `DanexCoinController`, `RumIngestController`, `CreatePanelController`, `DanexCController`, `ApiKeyRevealController`, `AccountController`, `RegisterController` OTP flow, `PteroProtectWaf` trust/real-IP logic, `PteroProtectNodeFileShield`, `ProtectController` read/quarantine path checks, and C++ `challenge_guard` request parsing.
 - Commands run: `tests/test_*.py` (18/18 pass, including the new `test_emergency_panel_ws_auth.py`); `python3 -m py_compile` on the changed script; `php -l` remains clean for the override tree.
 - Fix applied this review: SEC-016.
-- Notes: the break-glass `pteroprotect_terminal_helper.py` already requires a one-time ticket bound to IP and User-Agent, so it does not share the cookie-only WebSocket weakness. `challenge_guard` bounds headers to 32 KiB and requests to 128 KiB, clamps `Content-Length` to 64 KiB, parses with `std::string`, and wraps all integer conversions in `try/catch`.
+- Notes: the root terminal `pteroprotect_terminal_helper.py` already requires a one-time ticket bound to IP and User-Agent, so it does not share the cookie-only WebSocket weakness. `challenge_guard` bounds headers to 32 KiB and requests to 128 KiB, clamps `Content-Length` to 64 KiB, parses with `std::string`, and wraps all integer conversions in `try/catch`.
 
 ## Review 2026-11-26 — Installer/runtime bundle wiring
 - Reviewed: `setup.sh` bundle staging, systemd unit installation/rendering, panel-sync, `pteroprotect-adminctl` allowlist, and the systemd stage in `scripts/validate_all.sh`.
@@ -54,9 +54,9 @@ This file records security review scope, findings, and follow-up status. It is n
 
 ## Findings
 
-### SEC-001 Break-Glass Terminal Blast Radius
+### SEC-001 Root Terminal Blast Radius
 - Severity: Critical
-- Status: Fixed (2026-11-26) — one-time tickets, SHA-256 ticket hash, User-Agent binding, replay cache, short TTL, and localhost-only bind are implemented and covered by `tests/test_terminal_helper.py`. The unit keeps `NoNewPrivileges=false` / `ProtectHome=false` because the feature is a root break-glass shell; that relaxation is accepted.
+- Status: Fixed (2026-11-26) — one-time tickets, SHA-256 ticket hash, User-Agent binding, replay cache, short TTL, and localhost-only bind are implemented and covered by `tests/test_terminal_helper.py`. The unit keeps `NoNewPrivileges=false` / `ProtectHome=false` because the feature is a root terminal shell; that relaxation is accepted.
 - Affected paths: `scripts/pteroprotect_terminal_helper.py`, `systemd/pteroprotect-terminal.service`, `panel_overrides/app/Http/Controllers/Admin/ProtectController.php`
 - Threat actor: stolen admin token, compromised browser, local attacker
 - Exploitability: high if terminal ticket or RCE unlock key leaks

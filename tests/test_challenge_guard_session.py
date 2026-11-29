@@ -13,6 +13,7 @@ import time
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 BINARY = ROOT / "challenge_guard"
+BROWSER_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 
 def free_port() -> int:
@@ -29,6 +30,32 @@ def request(port: int, path: str, headers: dict[str, str] | None = None) -> int:
     try:
         conn.request("GET", path, headers=headers or {})
         return int(conn.getresponse().status)
+    finally:
+        conn.close()
+
+
+def request_json(port: int, path: str, headers: dict[str, str] | None = None) -> tuple[int, dict]:
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+    try:
+        conn.request("GET", path, headers=headers or {})
+        resp = conn.getresponse()
+        body = resp.read().decode("utf-8", errors="replace")
+        return int(resp.status), json.loads(body or "{}")
+    finally:
+        conn.close()
+
+
+def post_json(port: int, path: str, payload: dict) -> tuple[int, dict]:
+    body = json.dumps(payload)
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+    try:
+        conn.request("POST", path, body=body, headers={
+            "User-Agent": BROWSER_UA,
+            "Content-Type": "application/json",
+        })
+        resp = conn.getresponse()
+        text = resp.read().decode("utf-8", errors="replace")
+        return int(resp.status), json.loads(text or "{}")
     finally:
         conn.close()
 
@@ -81,7 +108,7 @@ def stop_guard(proc) -> str:
     return proc.stderr.read().decode("utf-8", errors="replace")
 
 
-def assert_equal(actual: int, expected: int, message: str) -> None:
+def assert_equal(actual: object, expected: object, message: str) -> None:
     if actual != expected:
         raise AssertionError(f"{message}: expected {expected}, got {actual}")
 
@@ -121,6 +148,23 @@ def main() -> int:
                 "active runtime attack rule must require web challenge",
             )
             assert_equal(request(port, "/new", {"User-Agent": "curl/8.0"}), 401, "non-browser challenge issuance must fail")
+            status, challenge = request_json(port, "/new?hc=4&dm=8&m=0&ct=1", {"User-Agent": BROWSER_UA})
+            assert_equal(status, 200, "browser challenge issuance must succeed")
+            nonce = str(challenge.get("nonce") or "")
+            if not nonce:
+                raise AssertionError("challenge nonce missing")
+            answer_key = str(challenge.get("answer_key") or "answer")
+            for expected_left in (2, 1):
+                status, body = post_json(port, "/verify-math", {"nonce": nonce, answer_key: "-999"})
+                assert_equal(status, 401, "wrong math answer must be rejected")
+                assert_equal(int(body.get("attempts_left", -1)), expected_left, "wrong math answer must decrement attempts")
+            status, body = post_json(port, "/verify-math", {"nonce": nonce, answer_key: "-999"})
+            assert_equal(status, 401, "exhausted math attempts must be rejected")
+            assert_equal(str(body.get("error") or ""), "math_attempts_exceeded", "exhausted math attempts must report the limit")
+            assert_equal(int(body.get("attempts_left", -1)), 0, "exhausted math attempts must report zero left")
+            status, body = post_json(port, "/verify-math", {"nonce": nonce, answer_key: "-999"})
+            assert_equal(status, 401, "exhausted nonce must be rejected")
+            assert_equal(str(body.get("error") or ""), "nonce_invalid", "exhausted nonce must be invalidated")
         finally:
             stderr = stop_guard(proc)
         if "runtime_attack_rule_challenge" not in stderr:
