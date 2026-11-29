@@ -44,6 +44,8 @@ def main() -> int:
     assert_not_contains(exclusions, '^/admin(/|$)', "terminal exclusion must not cover all admin routes")
     assert_contains(exclusions, 'id:100103,phase:1,pass,nolog,ctl:ruleRemoveById=949110', "profile exclusion must not use broad allow")
     assert_not_contains(exclusions, 'id:100103,phase:1,allow,nolog', "profile exclusion must not short-circuit later CRS checks")
+    assert_contains(exclusions, 'id:100105,phase:1,pass,nolog,ctl:ruleEngine=Off', "internal challenge subrequests must not be blocked by ModSecurity")
+    assert_contains(exclusions, '@beginsWith /__pteroprotect/challenge/', "internal challenge exemption must stay scoped to challenge subrequests")
 
     print("modsecurity config tests ok")
     return 0
