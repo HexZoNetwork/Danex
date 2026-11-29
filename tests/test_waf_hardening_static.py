@@ -106,18 +106,18 @@ def main() -> int:
     )
     assert_contains(
         nginx,
-        "SecRuleRemoveById 930120 932100 932130 932140 932150 949110",
+        "SecRuleRemoveById 930120 932100 932130 932140 932150",
         "create-server UI route must remove only the CRS rules that false-positive on Pterodactyl startup scripts",
     )
     assert_contains(
         nginx,
-        "location ~ ^/admin/(?:nests|api|servers)(?:/|$)",
-        "admin form routes need a scoped CRS anomaly exemption",
+        "location ~ ^/admin/(?:nests|api|servers)(?:/|$) {\n    auth_request /__pteroprotect/challenge/check_web;\n    error_page 401 = @pteroprotect_challenge_redirect;\n    modsecurity off;",
+        "admin form routes need a scoped ModSecurity exemption",
     )
     assert_contains(
         nginx,
-        "location = /api/client/rum",
-        "RUM beacon route needs a scoped CRS anomaly exemption",
+        "location = /api/client/rum {\n    auth_request /__pteroprotect/challenge/check_web;\n    error_page 401 = @pteroprotect_challenge_redirect;\n    modsecurity off;",
+        "RUM beacon route needs a scoped ModSecurity exemption",
     )
     assert_contains(
         nginx,
