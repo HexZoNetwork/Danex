@@ -46,6 +46,10 @@ def main() -> int:
     assert_not_contains(exclusions, 'id:100103,phase:1,allow,nolog', "profile exclusion must not short-circuit later CRS checks")
     assert_contains(exclusions, 'id:100105,phase:1,pass,nolog,ctl:ruleEngine=Off', "internal challenge subrequests must not be blocked by ModSecurity")
     assert_contains(exclusions, '@beginsWith /__pteroprotect/challenge/', "internal challenge exemption must stay scoped to challenge subrequests")
+    assert_contains(exclusions, 'id:100106,phase:1,pass,nolog,ctl:ruleEngine=Off', "admin form routes must disable the ModSecurity engine")
+    assert_contains(exclusions, 'id:100107,phase:1,pass,nolog,ctl:ruleEngine=Off', "RUM beacon must disable the ModSecurity engine")
+    assert_contains(exclusions, '^/admin/(?:nests|api|servers)(?:/|$)', "admin form exemption must stay scoped to admin form routes")
+    assert_contains(exclusions, '@streq /api/client/rum', "RUM exemption must stay scoped to the RUM beacon")
 
     print("modsecurity config tests ok")
     return 0
