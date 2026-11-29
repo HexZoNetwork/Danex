@@ -1,0 +1,16 @@
+{
+  "name": "styled-components-breakpoint",
+  "version": "3.0.0-preview.20",
+  "description": "Utility functions for creating breakpoints in styled-components.",
+  "license": "MIT",
+  "main": "dist/index.js",
+  "module": "dist/index.m.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "peerDependencies": {
+    "@types/styled-components": ">=4.1.19",
+    "styled-components": ">= 1"
+  }
+}

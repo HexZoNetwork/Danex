@@ -2362,8 +2362,36 @@ warm_gray = """const gray = {
 };"""
 text = re.sub(r"const gray = \{.*?\n\};", warm_gray, text, count=1, flags=re.S)
 text = text.replace("black: '#131a20'", "black: '#0a0908'")
-text = text.replace("primary: colors.blue", "primary: '#e8e2d6'")
-text = text.replace("cyan: colors.cyan", "cyan: '#b0aaa0'")
+
+warm_primary = """primary: {
+    50: '#f7f5f2',
+    100: '#eae7e1',
+    200: '#d6d1c8',
+    300: '#b0a89b',
+    400: '#948b7e',
+    500: '#777065',
+    600: '#615b52',
+    700: '#4c4740',
+    800: '#3a3630',
+    900: '#24211d',
+}"""
+
+warm_accent = """cyan: {
+    50: '#faf8f4',
+    100: '#f2eee6',
+    200: '#e8e2d6',
+    300: '#d8d0c0',
+    400: '#b0aaa0',
+    500: '#948e84',
+    600: '#78736b',
+    700: '#5c5852',
+    800: '#403d39',
+    900: '#272523',
+}"""
+
+text = text.replace("primary: colors.blue", warm_primary)
+text = text.replace("primary: colors.indigo", warm_primary)
+text = text.replace("cyan: colors.cyan", warm_accent)
 path.write_text(text)
 PY
     fi
