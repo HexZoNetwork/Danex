@@ -44,6 +44,8 @@ def main() -> int:
     assert_not_contains(exclusions, '^/admin(/|$)', "terminal exclusion must not cover all admin routes")
     assert_contains(exclusions, 'id:100103,phase:1,pass,nolog,ctl:ruleRemoveById=949110', "profile exclusion must not use broad allow")
     assert_not_contains(exclusions, 'id:100103,phase:1,allow,nolog', "profile exclusion must not short-circuit later CRS checks")
+    assert_contains(exclusions, 'id:100104,phase:1,pass,nolog,ctl:ruleRemoveById=949110', "admin form exclusion must not use broad allow")
+    assert_contains(exclusions, '^/admin/(?:nests|api|servers)(?:/|$)', "admin form exclusion must stay scoped to admin form routes")
 
     print("modsecurity config tests ok")
     return 0

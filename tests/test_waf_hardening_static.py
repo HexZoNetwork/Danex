@@ -32,6 +32,7 @@ def main() -> int:
     public_chat = (ROOT / "panel_overrides/app/Http/Controllers/Api/Client/PublicChatController.php").read_text(encoding="utf-8")
     public_chat_api = (ROOT / "panel_overrides/resources/scripts/api/chat/publicChat.ts").read_text(encoding="utf-8")
     public_chat_panel = (ROOT / "panel_overrides/resources/scripts/components/dashboard/chat/PublicChatPanel.tsx").read_text(encoding="utf-8")
+    setup = (ROOT / "setup.sh").read_text(encoding="utf-8")
 
     assert_contains(waf, "isAllowedMethod($request, $config)", "WAF must reject disallowed HTTP methods")
     assert_contains(waf, "hasExcessiveHeaders($request, $config)", "WAF must bound header count and size")
@@ -92,6 +93,11 @@ def main() -> int:
         site,
         "auth_request /__pteroprotect/challenge/check_web;\n        error_page 401 = @pteroprotect_challenge_redirect;\n        error_page 403 = @pteroprotect_provider_web_block;",
         "main browser route must not translate generic web 403s into provider bearer-token blocks",
+    )
+    assert_not_contains(
+        setup,
+        '"        error_page 403 = @pteroprotect_provider_web_block;\\n"',
+        "setup must not inject a generic 403-to-provider-block mapping into browser routes",
     )
     assert_contains(
         nginx,

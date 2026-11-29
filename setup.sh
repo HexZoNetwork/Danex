@@ -2872,7 +2872,6 @@ for block in ("location = /auth/login", "location ^~ /auth/"):
         f"{block} {{\n"
         "    auth_request /__pteroprotect/challenge/check_web;\n"
         "    error_page 401 = @pteroprotect_challenge_redirect;\n"
-        "    error_page 403 = @pteroprotect_provider_web_block;\n"
         f"    limit_conn pteroprotect_conn {auth_conn_limit};\n"
         "    limit_conn pteroprotect_auth_global_conn 100;\n"
         "    limit_req zone=pteroprotect_auth_global_req burst=30 nodelay;\n"
@@ -2898,7 +2897,6 @@ sanctum_replacement = (
     "location = /sanctum/csrf-cookie {\n"
     "    auth_request /__pteroprotect/challenge/check_web;\n"
     "    error_page 401 = @pteroprotect_challenge_redirect;\n"
-    "    error_page 403 = @pteroprotect_provider_web_block;\n"
     f"    limit_conn pteroprotect_conn {auth_conn_limit};\n"
     "    limit_conn pteroprotect_auth_global_conn 100;\n"
     "    limit_req zone=pteroprotect_auth_global_req burst=30 nodelay;\n"
@@ -2990,7 +2988,7 @@ text = path.read_text()
 text = text.replace(
     "error_page 461 = @pteroprotect_provider_token_required;\n",
     "error_page 461 = @pteroprotect_provider_token_required;\nerror_page 463 = @pteroprotect_provider_web_block;\n",
-)
+) if "error_page 463 = @pteroprotect_provider_web_block;" not in text else text
 if "location @pteroprotect_provider_web_block {" not in text:
     marker = "location @pteroprotect_provider_token_required {\n"
     start = text.find(marker)
@@ -3021,7 +3019,7 @@ if "location = /__pteroprotect/challenge/check_provider_api {" not in text and c
     text = text.replace(check_token_location, insert)
 
 for old, new in [
-    ("auth_request /__pteroprotect/challenge/check;\n    error_page 401 = @pteroprotect_challenge_redirect;\n", "auth_request /__pteroprotect/challenge/check_web;\n    error_page 401 = @pteroprotect_challenge_redirect;\n    error_page 403 = @pteroprotect_provider_web_block;\n"),
+    ("auth_request /__pteroprotect/challenge/check;\n    error_page 401 = @pteroprotect_challenge_redirect;\n", "auth_request /__pteroprotect/challenge/check_web;\n    error_page 401 = @pteroprotect_challenge_redirect;\n"),
     ("if ($pteroprotect_provider_token_block) { return 461; }\n", "auth_request /__pteroprotect/challenge/check_provider_api;\n    error_page 401 = @pteroprotect_provider_token_required;\n"),
 ]:
     text = text.replace(old, new)
@@ -3073,6 +3071,12 @@ if m:
     )
     block_body = re.sub(
         r'^\s*error_page\s+401\s*=\s*@pteroprotect_challenge_redirect;\s*\n',
+        '',
+        block_body,
+        flags=re.MULTILINE,
+    )
+    block_body = re.sub(
+        r'^\s*error_page\s+403\s*=\s*@pteroprotect_provider_web_block;\s*\n',
         '',
         block_body,
         flags=re.MULTILINE,
@@ -3210,7 +3214,7 @@ path = pathlib.Path(sys.argv[1])
 text = path.read_text()
 text = text.replace(
     "        auth_request /__pteroprotect/challenge/check;\n        error_page 401 = @pteroprotect_challenge_redirect;\n",
-    "        auth_request /__pteroprotect/challenge/check_web;\n        error_page 401 = @pteroprotect_challenge_redirect;\n        error_page 403 = @pteroprotect_provider_web_block;\n",
+    "        auth_request /__pteroprotect/challenge/check_web;\n        error_page 401 = @pteroprotect_challenge_redirect;\n",
 )
 path.write_text(text)
 PY
@@ -3251,6 +3255,10 @@ def line_key(line: str) -> str:
     # Deduplicate relevant challenge error_page mappings in same context.
     if re.fullmatch(r"error_page 401 = @pteroprotect_challenge_redirect;", body):
         return "error_page_challenge_401"
+    if re.fullmatch(r"error_page 403 = @pteroprotect_provider_web_block;", body):
+        return "error_page_provider_web_403"
+    if re.fullmatch(r"error_page 463 = @pteroprotect_provider_web_block;", body):
+        return "error_page_provider_web_463"
     if re.fullmatch(r"error_page 401 403 = @drop_cto;", body):
         return "error_page_drop_cto_401_403"
 
