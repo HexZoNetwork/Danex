@@ -99,7 +99,7 @@ Config Config::load(const std::string& filename) {
         cfg.database.user = env_or_default("DANN_DB_USER", j.value("database", json::object()).value("user", ""));
         cfg.database.password = env_or_default("DANN_DB_PASSWORD", j.value("database", json::object()).value("password", ""));
         cfg.database.name = env_or_default("DANN_DB_NAME", j.value("database", json::object()).value("name", ""));
-        cfg.database.tls_mode = env_or_default("DANN_DB_TLS_MODE", j.value("database", json::object()).value("tls_mode", "verify_ca"));
+        cfg.database.tls_mode = env_or_default("DANN_DB_TLS_MODE", j.value("database", json::object()).value("tls_mode", "preferred"));
         cfg.database.tls_ca = env_or_default("DANN_DB_TLS_CA", j.value("database", json::object()).value("tls_ca", ""));
         
         // Telegram

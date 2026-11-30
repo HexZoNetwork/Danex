@@ -52,7 +52,7 @@ public:
 
     bool init(const std::string& h, const std::string& u,
               const std::string& p, const std::string& db_name,
-              const std::string& tls_mode = "verify_ca",
+              const std::string& tls_mode = "preferred",
               const std::string& tls_ca = "");
 
     ServerInfo get_server_info(const std::string& uuid);

@@ -11,7 +11,7 @@ struct DatabaseConfig {
     std::string user;
     std::string password;
     std::string name;
-    std::string tls_mode = "verify_ca";
+    std::string tls_mode = "preferred";
     std::string tls_ca;
 };
 

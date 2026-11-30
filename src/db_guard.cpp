@@ -129,7 +129,7 @@ bool try_panel_suspend(int server_id, const std::string& reason) {
 }
 }
 
-DatabaseGuard::DatabaseGuard() : conn(nullptr), ssl_mode("verify_ca"), has_suspended_column(true) {}
+DatabaseGuard::DatabaseGuard() : conn(nullptr), ssl_mode("preferred"), has_suspended_column(true) {}
 
 DatabaseGuard::~DatabaseGuard() {
     if (conn) {
@@ -146,7 +146,7 @@ bool DatabaseGuard::init(const std::string& h, const std::string& u,
     user = u;
     password = p;
     dbname = db_name;
-    ssl_mode = tls_mode.empty() ? "verify_ca" : tls_mode;
+    ssl_mode = tls_mode.empty() ? "preferred" : tls_mode;
     ssl_ca = tls_ca;
     return connect();
 }
