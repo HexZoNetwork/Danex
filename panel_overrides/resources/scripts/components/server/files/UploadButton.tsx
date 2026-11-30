@@ -2,7 +2,7 @@ import axios, { AxiosProgressEvent } from 'axios';
 import getFileUploadUrl from '@/api/server/files/getFileUploadUrl';
 import tw from 'twin.macro';
 import { Button } from '@/components/elements/button/index';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ModalMask } from '@/components/elements/Modal';
 import Fade from '@/components/elements/Fade';
 import useEventListener from '@/plugins/useEventListener';
@@ -15,7 +15,6 @@ import { CloudUploadIcon } from '@heroicons/react/outline';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faUpload } from '@fortawesome/free-solid-svg-icons';
 import style from './style.module.css';
-import { useSignal } from '@preact/signals-react';
 
 function isFileOrDirectory(event: DragEvent): boolean {
     if (!event.dataTransfer?.types) {
@@ -28,8 +27,8 @@ function isFileOrDirectory(event: DragEvent): boolean {
 export default ({ className }: WithClassname) => {
     const fileUploadInput = useRef<HTMLInputElement>(null);
 
-    const visible = useSignal(false);
-    const timeouts = useSignal<NodeJS.Timeout[]>([]);
+    const [visible, setVisible] = useState(false);
+    const timeouts = useRef<NodeJS.Timeout[]>([]);
 
     const { mutate } = useFileManagerSwr();
     const { addError, clearAndAddHttpError } = useFlashKey('files');
@@ -46,7 +45,7 @@ export default ({ className }: WithClassname) => {
             e.preventDefault();
             e.stopPropagation();
             if (isFileOrDirectory(e)) {
-                visible.value = true;
+                setVisible(true);
             }
         },
         { capture: true }
@@ -58,7 +57,7 @@ export default ({ className }: WithClassname) => {
             if (!isFileOrDirectory(e)) return;
             e.preventDefault();
             e.stopPropagation();
-            visible.value = true;
+            setVisible(true);
         },
         { capture: true }
     );
@@ -73,7 +72,7 @@ export default ({ className }: WithClassname) => {
                 event.clientX >= window.innerWidth ||
                 event.clientY >= window.innerHeight
             ) {
-                visible.value = false;
+                setVisible(false);
             }
         },
         { capture: true }
@@ -85,7 +84,7 @@ export default ({ className }: WithClassname) => {
             if (!isFileOrDirectory(e)) return;
             e.preventDefault();
             e.stopPropagation();
-            visible.value = false;
+            setVisible(false);
             if (e.dataTransfer?.files.length) {
                 onFileSubmission(e.dataTransfer.files);
             }
@@ -93,10 +92,10 @@ export default ({ className }: WithClassname) => {
         { capture: true }
     );
 
-    useEventListener('keydown', () => (visible.value = false));
+    useEventListener('keydown', () => (setVisible(false)));
 
     useEffect(() => {
-        return () => timeouts.value.forEach(clearTimeout);
+        return () => timeouts.current.forEach(clearTimeout);
     }, []);
 
     const onUploadProgress = (data: AxiosProgressEvent, name: string) => {
@@ -130,7 +129,7 @@ export default ({ className }: WithClassname) => {
             return () =>
                 getFileUploadUrl(uuid)
                     .then((url) => axios.post(url, form, uploadOptions))
-                    .then(() => timeouts.value.push(setTimeout(() => removeFileUpload(file.name), 500)));
+                    .then(() => timeouts.current.push(setTimeout(() => removeFileUpload(file.name), 500)));
         });
 
         Promise.all(uploads.map((fn) => fn()))
@@ -144,15 +143,15 @@ export default ({ className }: WithClassname) => {
     return (
         <>
             <Portal>
-                <Fade appear in={visible.value} timeout={75} key={'upload_modal_mask'} unmountOnExit>
+                <Fade appear in={visible} timeout={75} key={'upload_modal_mask'} unmountOnExit>
                     <ModalMask
-                        onClick={() => (visible.value = false)}
+                        onClick={() => (setVisible(false))}
                         onDragOver={(e) => e.preventDefault()}
                         onDrop={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
 
-                            visible.value = false;
+                            setVisible(false);
                             if (!e.dataTransfer?.files.length) return;
 
                             onFileSubmission(e.dataTransfer.files);
