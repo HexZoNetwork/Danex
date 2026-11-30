@@ -42,7 +42,7 @@
     "waf_challenge_type": 1,
     "waf_challenge_secret": "replace_me",
     "unblock_portal_token": "replace_me",
-    "unblock_portal_bind": "127.0.0.1",
+    "unblock_portal_bind": "0.0.0.0",
     "unblock_portal_new_per_ip_per_min": 12,
     "unblock_portal_new_per_ip_burst": 24,
     "node_id": "node-local",

@@ -7,7 +7,7 @@ Default mode is warn-only to avoid taking production offline during rotation. Se
 Minimum live requirements:
 
 - `network.waf_challenge_secret`: non-placeholder, at least 24 characters.
-- `network.unblock_portal_token`: non-placeholder, at least 24 characters.
+- `network.unblock_portal_token`: non-empty; short values are allowed, with portal per-IP rate limiting and bad-token bans providing brute-force protection.
 - `network.rce_control_key`: non-placeholder, at least 24 characters.
 - `network.emergency_control_token`: non-placeholder, at least 24 characters.
 - `network.node_auth_key`: non-placeholder, at least 32 characters.

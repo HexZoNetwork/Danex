@@ -50,6 +50,14 @@ _API_ACTION_RATE = {}
 _LOCAL_BAN_UNTIL = {}
 
 
+def _positive_int(value, default):
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        return default
+    return parsed if parsed > 0 else default
+
+
 def read_config():
     cfg = {}
     try:
@@ -59,8 +67,10 @@ def read_config():
     network = cfg.get("network", {}) if isinstance(cfg, dict) else {}
     return {
         "bind": str(network.get("unblock_portal_bind", "127.0.0.1")),
-        "port": int(network.get("unblock_portal_port", 18443)),
+        "port": _positive_int(network.get("unblock_portal_port", 18443), 18443),
         "token": str(network.get("unblock_portal_token", "")),
+        "rate_per_min": _positive_int(network.get("unblock_portal_new_per_ip_per_min", 12), 12),
+        "rate_burst": _positive_int(network.get("unblock_portal_new_per_ip_burst", 24), 24),
     }
 
 
@@ -865,14 +875,17 @@ def remove_essential_allowlist(ips):
     return removed
 
 def main():
+    global REQ_RATE_WINDOW_SEC, REQ_RATE_MAX
     cfg = read_config()
+    REQ_RATE_WINDOW_SEC = 60
+    REQ_RATE_MAX = max(int(cfg["rate_per_min"]), int(cfg["rate_burst"]))
     token = cfg["token"].strip()
     if not token:
         print("[unblock-portal] missing network.unblock_portal_token in config.json")
         raise SystemExit(1)
     srv = ThreadingHTTPServer((cfg["bind"], cfg["port"]), Handler)
     srv.admin_token = token
-    print(f"[unblock-portal] listening on {cfg['bind']}:{cfg['port']}")
+    print(f"[unblock-portal] listening on {cfg['bind']}:{cfg['port']} rate={REQ_RATE_MAX}/{REQ_RATE_WINDOW_SEC}s")
     srv.serve_forever()
 
 

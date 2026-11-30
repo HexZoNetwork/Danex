@@ -119,22 +119,24 @@ cp config.example.json config.json
 
 Edit `config.json` before installing. At minimum, set the database credentials
 and Telegram values (or leave Telegram disabled). The installer runs
-`security_startup_policy.py --generate-missing`, which replaces every weak or
-placeholder control secret with a unique random value:
+`security_startup_policy.py --generate-missing`, which replaces missing or
+placeholder control secrets with unique random values:
 
 - `network.waf_challenge_secret`
-- `network.unblock_portal_token`
 - `network.rce_control_key`
 - `network.node_auth_key`
 - `network.emergency_control_token`
 - `resilience.replay.hmac_secret`
 
-It also replaces the template `network.node_id` value (`node-local`) with the
-short hostname so each node has a stable, unique identity. Do not reuse the
-panel database password or a panel API key. The challenge secret must not be a
-plain hex string shorter than the startup policy accepts; prefix it with
-mixed-case letters, digits, and a symbol, for example `Aa1!` plus a 32-byte
-random hex value.
+`network.unblock_portal_token` is exempt from the 24-character minimum. Set it
+to any non-empty value you can remember. The portal is public on port `18443`
+by default and applies a per-IP request limit plus a bad-token ban, so a short
+token is not treated as a startup-policy failure. It also replaces the template
+`network.node_id` value (`node-local`) with the short hostname so each node has
+a stable, unique identity. Do not reuse the panel database password or a panel
+API key. The challenge secret must not be a plain hex string shorter than the
+startup policy accepts; prefix it with mixed-case letters, digits, and a symbol,
+for example `Aa1!` plus a 32-byte random hex value.
 
 Build and install:
 

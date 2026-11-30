@@ -44,6 +44,16 @@ def main() -> int:
         if policy.validate(good):
             raise AssertionError("good config should pass startup policy")
 
+        short_token = root / "short-token.json"
+        data = json.loads(good.read_text(encoding="utf-8"))
+        data["network"]["unblock_portal_token"] = "hexzo11"
+        write_config(short_token, data)
+        changed = policy.generate_missing(short_token)
+        if "network.unblock_portal_token" in changed:
+            raise AssertionError("short unblock token should be preserved, not regenerated")
+        if policy.validate(short_token):
+            raise AssertionError("short unblock token should not fail validation")
+
         bad = root / "bad.json"
         write_config(bad, {
             "database": {"password": "admin001"},
