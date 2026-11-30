@@ -578,15 +578,17 @@ for raw in env_path.read_text().splitlines():
         v = v[1:-1]
     env[k] = v
 
+if not all(isinstance(env.get(k), str) and env.get(k, "").strip() != "" for k in ("DB_HOST", "DB_DATABASE", "DB_USERNAME")):
+    raise SystemExit(0)
+if "DB_PASSWORD" not in env:
+    raise SystemExit(0)
+
 required = {
     "host": env.get("DB_HOST", ""),
     "name": env.get("DB_DATABASE", ""),
     "user": env.get("DB_USERNAME", ""),
     "password": env.get("DB_PASSWORD", ""),
 }
-
-if not all(isinstance(v, str) and v.strip() != "" for v in required.values()):
-    raise SystemExit(0)
 
 placeholder_values = {"", "panel_db", "panel_user", "replace_me", "changeme", "change_me"}
 force_sync_raw = str(os.environ.get("PTEROPROTECT_FORCE_PANEL_DB_SYNC", "")).strip().lower()
@@ -1400,6 +1402,9 @@ else
 fi
 
 sync_config_database_from_panel_env "${INSTALL_DIR}/config.json" "${PANEL_ENV_FILE}"
+if [[ -f "${PROJECT_DIR}/config.json" && "${PROJECT_DIR}" != "${INSTALL_DIR}" ]]; then
+    sync_config_database_from_panel_env "${PROJECT_DIR}/config.json" "${PANEL_ENV_FILE}"
+fi
 
 if [[ -f "${INSTALL_DIR}/scripts/bootstrap_provider_cache.py" && -f "${INSTALL_DIR}/config.json" ]]; then
     echo "[setup] bootstrapping provider IP cache (one-time lookup if cache is empty)..."
@@ -1724,6 +1729,9 @@ if [[ -f "${INSTALL_DIR}/config.json" ]]; then
     # Final safeguard: ensure database section reflects panel .env (or at least
     # replaces obvious template placeholders) before service startup.
     sync_config_database_from_panel_env "${INSTALL_DIR}/config.json" "${PANEL_ENV_FILE}"
+    if [[ -f "${PROJECT_DIR}/config.json" && "${PROJECT_DIR}" != "${INSTALL_DIR}" ]]; then
+        sync_config_database_from_panel_env "${PROJECT_DIR}/config.json" "${PANEL_ENV_FILE}"
+    fi
 
     # Generate strong control secrets for fresh/placeholder installs so the
     # enforced startup policy can fail closed without bricking first boot.

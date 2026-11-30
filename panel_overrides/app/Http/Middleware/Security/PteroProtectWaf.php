@@ -1078,6 +1078,10 @@ class PteroProtectWaf
         };
 
         $multiplier = $this->modeMultiplier($mode, $config);
+        if ($limit <= 0) {
+            return 0;
+        }
+
         return max(1, (int) ceil($limit * $multiplier));
     }
 

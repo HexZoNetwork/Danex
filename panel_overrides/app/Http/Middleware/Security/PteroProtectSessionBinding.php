@@ -32,8 +32,11 @@ class PteroProtectSessionBinding
             return $next($request);
         }
 
+        $user = $request->user();
+        $userId = $user ? (int) $user->id : 0;
+
         $ipChallengeKey = $this->ipChallengeKey($request);
-        if ($ipChallengeKey !== null && (bool) Cache::get($ipChallengeKey, false)) {
+        if ($userId <= 0 && $ipChallengeKey !== null && (bool) Cache::get($ipChallengeKey, false)) {
             if (!$this->hasClearanceCookie($request)) {
                 if (!$this->isChallengeEnabled()) {
                     Cache::forget($ipChallengeKey);
@@ -46,13 +49,29 @@ class PteroProtectSessionBinding
             Cache::forget($ipChallengeKey);
         }
 
-        $user = $request->user();
-        $userId = $user ? (int) $user->id : 0;
         $cacheKey = 'pteroprotect:session:bind:' . hash('sha256', $sessionId);
         $rebindKey = 'pteroprotect:session:rebind:' . hash('sha256', $sessionId);
 
-        // If this session is marked for rebind, force challenge until clearance cookie exists.
+        // If this session is marked for rebind, force challenge until clearance cookie exists,
+        // unless the stored fingerprint still matches this exact session.
         if ((bool) Cache::get($rebindKey, false)) {
+            $boundAtRebind = Cache::get($cacheKey);
+            $currentAtRebind = $this->fingerprintPayload($request, $userId);
+            $rebindStillMatches = is_array($boundAtRebind)
+                && (int) ($boundAtRebind['user_id'] ?? 0) === $userId
+                && (string) ($boundAtRebind['fp'] ?? '') !== ''
+                && hash_equals((string) ($boundAtRebind['fp'] ?? ''), (string) ($currentAtRebind['fp'] ?? ''));
+
+            if ($rebindStillMatches) {
+                Cache::put($cacheKey, $currentAtRebind, $this->ttlSeconds());
+                Cache::forget($rebindKey);
+                if ($ipChallengeKey !== null) {
+                    Cache::forget($ipChallengeKey);
+                }
+
+                return $next($request);
+            }
+
             if (!$this->hasClearanceCookie($request)) {
                 if (!$this->isChallengeEnabled()) {
                     Cache::forget($rebindKey);
@@ -92,9 +111,6 @@ class PteroProtectSessionBinding
             $this->auditMismatch($request, 'user_mismatch', $bound, $current);
             Cache::put($rebindKey, true, $this->ttlSeconds());
             Cache::forget($cacheKey);
-            if ($ipChallengeKey !== null) {
-                Cache::put($ipChallengeKey, true, $this->ttlSeconds());
-            }
 
             return $this->challengeResponse($request);
         }
@@ -132,9 +148,6 @@ class PteroProtectSessionBinding
 
         Cache::put($rebindKey, true, $this->ttlSeconds());
         Cache::forget($cacheKey);
-        if ($ipChallengeKey !== null) {
-            Cache::put($ipChallengeKey, true, $this->ttlSeconds());
-        }
 
         return $this->challengeResponse($request, $clearance['reason']);
     }

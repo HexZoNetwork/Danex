@@ -78,7 +78,6 @@
             }
             .wrapper {
                 position: relative;
-                z-index: 1;
             }
             .main-header {
                 position: relative;

@@ -90,6 +90,70 @@
             border-color: rgba(216, 195, 184, .72);
             box-shadow: none;
         }
+        .danex-api-key-cell {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .danex-api-key-cell code {
+            flex: 1;
+        }
+        .danex-api-reveal {
+            display: inline-flex;
+            width: 32px;
+            height: 32px;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            background: #10111b;
+            border: 1px solid rgba(242, 238, 230, .28);
+            color: #b0aaa0;
+            transition: box-shadow .18s ease, border-color .18s ease, color .18s ease;
+        }
+        .danex-api-reveal:hover {
+            color: #f2eee6;
+            border-color: rgba(242, 238, 230, .7);
+            box-shadow: none;
+        }
+        .danex-api-reveal:disabled {
+            opacity: .55;
+            cursor: wait;
+        }
+        .danex-api-modal {
+            background: #12110f;
+            border: 1px solid rgba(242, 238, 230, .42);
+            border-radius: 10px;
+            box-shadow: 0 24px 70px rgba(0, 0, 0, .68);
+            color: #d8d2c7;
+        }
+        .danex-api-modal .modal-header,
+        .danex-api-modal .modal-footer {
+            border-color: rgba(242, 238, 230, .18);
+        }
+        .danex-api-modal .modal-header .close {
+            color: #d8d2c7;
+            opacity: .8;
+        }
+        .danex-api-modal .form-control {
+            background: #0a0908;
+            border-color: rgba(242, 238, 230, .28);
+            color: #f2eee6;
+        }
+        .danex-api-modal .form-control:focus {
+            border-color: rgba(242, 238, 230, .72);
+            box-shadow: 0 0 0 1px rgba(242, 238, 230, .34);
+        }
+        .danex-api-modal pre {
+            margin: 12px 0;
+            padding: 10px;
+            background: #0a0908;
+            border: 1px solid rgba(242, 238, 230, .26);
+            border-radius: 8px;
+            color: #d8d2c7;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
         @media (max-width: 767px) {
             .danex-api-table {
                 min-width: 720px;
@@ -127,7 +191,16 @@
                         <tbody>
                         @foreach($keys as $key)
                             <tr>
-                                <td><code>{{ $key->identifier }}****</code></td>
+                                <td>
+                                    <div class="danex-api-key-cell">
+                                        <code>{{ $key->identifier }}****</code>
+                                        @if((int) $key->user_id === (int) auth()->id())
+                                            <button type="button" class="danex-api-reveal" data-action="reveal-key" data-attr="{{ $key->identifier }}" title="Reveal full token" aria-label="Reveal full API key">
+                                                <i class="fa fa-eye"></i>
+                                            </button>
+                                        @endif
+                                    </div>
+                                </td>
                                 <td>{{ $key->memo }}</td>
                                 <td>
                                     @if(!is_null($key->last_used_at))
@@ -150,6 +223,32 @@
                         </tbody>
                     </table>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="danexApiRevealModal" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content danex-api-modal">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                    <h4 class="modal-title">Reveal Application API Key</h4>
+                </div>
+                <form id="danexApiRevealForm">
+                    <div class="modal-body">
+                        <p>Confirm your account password before revealing this token. Only the owner of this key can reveal it.</p>
+                        <input type="password" id="danexApiRevealPassword" class="form-control" autocomplete="current-password" placeholder="Account password" required>
+                        <p id="danexApiRevealError" class="text-danger" style="display: none; margin-top: 10px;"></p>
+                        <div id="danexApiRevealResult" style="display: none;">
+                            <pre><code id="danexApiRevealToken"></code></pre>
+                            <button type="button" id="danexApiRevealCopy" class="btn btn-sm btn-primary">Copy full token</button>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
+                        <button type="submit" id="danexApiRevealSubmit" class="btn btn-primary">Reveal token</button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
@@ -195,6 +294,109 @@
                         });
                     });
                 });
+            });
+        });
+    </script>
+    <script>
+        $(document).ready(function() {
+            var revealIdentifier = '';
+            var modal = $('#danexApiRevealModal');
+            var form = $('#danexApiRevealForm');
+            var passwordInput = $('#danexApiRevealPassword');
+            var errorBox = $('#danexApiRevealError');
+            var resultBox = $('#danexApiRevealResult');
+            var tokenBox = $('#danexApiRevealToken');
+            var submitButton = $('#danexApiRevealSubmit');
+
+            function resetReveal() {
+                passwordInput.val('');
+                errorBox.text('').hide();
+                resultBox.hide();
+                tokenBox.text('');
+                submitButton.prop('disabled', false).text('Reveal token');
+                $('#danexApiRevealCopy').text('Copy full token');
+            }
+
+            $('[data-action="reveal-key"]').click(function(event) {
+                event.preventDefault();
+                revealIdentifier = $(this).data('attr');
+                resetReveal();
+                modal.modal('show');
+            });
+
+            modal.on('hidden.bs.modal', function() {
+                revealIdentifier = '';
+                resetReveal();
+            });
+
+            form.on('submit', function(event) {
+                event.preventDefault();
+                if (!revealIdentifier) {
+                    return;
+                }
+
+                errorBox.text('').hide();
+                resultBox.hide();
+                submitButton.prop('disabled', true).text('Loading...');
+
+                $.ajax({
+                    method: 'POST',
+                    url: '/admin/api/reveal/' + encodeURIComponent(revealIdentifier),
+                    data: { password: passwordInput.val() },
+                    headers: {
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                        'Accept': 'application/json'
+                    }
+                }).done(function(response) {
+                    if (!response || !response.token) {
+                        errorBox.text('The full token could not be loaded.').show();
+                        return;
+                    }
+
+                    tokenBox.text(response.token);
+                    resultBox.show();
+                }).fail(function(xhr) {
+                    var payload = xhr.responseJSON || {};
+                    var message = (payload.errors && payload.errors.password && payload.errors.password[0]) || payload.message || 'The token could not be revealed.';
+                    errorBox.text(message).show();
+                }).always(function() {
+                    submitButton.prop('disabled', false).text('Reveal token');
+                });
+            });
+
+            $('#danexApiRevealCopy').click(function() {
+                var token = tokenBox.text();
+                if (!token) {
+                    return;
+                }
+
+                var done = function(copied) {
+                    $('#danexApiRevealCopy').text(copied ? 'Copied' : 'Select and copy manually');
+                };
+
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(token).then(function() { done(true); }, function() {
+                        var element = document.createElement('textarea');
+                        element.value = token;
+                        element.setAttribute('readonly', 'true');
+                        element.style.position = 'fixed';
+                        element.style.opacity = '0';
+                        document.body.appendChild(element);
+                        element.select();
+                        done(document.execCommand('copy'));
+                        document.body.removeChild(element);
+                    });
+                } else {
+                    var element = document.createElement('textarea');
+                    element.value = token;
+                    element.setAttribute('readonly', 'true');
+                    element.style.position = 'fixed';
+                    element.style.opacity = '0';
+                    document.body.appendChild(element);
+                    element.select();
+                    done(document.execCommand('copy'));
+                    document.body.removeChild(element);
+                }
             });
         });
     </script>

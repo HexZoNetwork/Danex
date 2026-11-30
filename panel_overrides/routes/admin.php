@@ -60,6 +60,10 @@ Route::middleware([PteroProtectRestrictedAdmin::class])->group(function () {
 
         Route::post('/new', [Admin\ApiController::class, 'store']);
 
+        Route::post('/reveal/{identifier}', [Admin\ApiController::class, 'reveal'])
+            ->middleware('throttle:10,1')
+            ->name('admin.api.reveal');
+
         Route::delete('/revoke/{identifier}', [Admin\ApiController::class, 'delete'])->name('admin.api.delete');
     });
 

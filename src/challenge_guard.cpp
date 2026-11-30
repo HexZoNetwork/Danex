@@ -78,7 +78,7 @@ struct Settings {
     std::string db_user;
     std::string db_password;
     std::string db_name;
-    std::string db_ssl_mode = "verify_ca";
+    std::string db_ssl_mode = "preferred";
     std::string db_ssl_ca;
     std::string panel_app_key;
     bool allow_weak_secret = false;
@@ -175,6 +175,7 @@ static std::string to_lower(std::string s);
 static bool base64_decode(const std::string& in, std::string& out);
 static std::string hmac_sha256_hex(const std::string& key, const std::string& data);
 static bool secure_equals(const std::string& a, const std::string& b);
+static std::string sha256_hex(const std::string& input);
 
 static std::string ip_prefix_of(const std::string& ip, int v4_prefix_bits, int v6_prefix_bits);
 static bool ip_in_same_prefix(const std::string& a, const std::string& b, int v4_prefix_bits, int v6_prefix_bits);
@@ -661,24 +662,28 @@ static bool is_valid_panel_api_bearer(const Settings& s, const std::string& toke
             s.db_password.c_str(),
             s.db_name.c_str(),
             0, nullptr, 0) != nullptr) {
-        std::string esc;
-        esc.resize(token.size() * 2 + 1);
-        unsigned long esc_len = mysql_real_escape_string(conn, &esc[0], token.c_str(), static_cast<unsigned long>(token.size()));
-        if (esc_len == 0) {
-            mysql_close(conn);
-            return false;
-        }
-        esc.resize(esc_len);
-        std::string q1 = "SELECT 1 FROM api_keys WHERE token='" + esc + "' LIMIT 1";
-        if (mysql_query(conn, q1.c_str()) == 0) {
-            MYSQL_RES* res = mysql_store_result(conn);
-            if (res) {
-                ok = mysql_num_rows(res) > 0;
-                mysql_free_result(res);
+        if (!s.panel_app_key.empty() && (begins_with(token, "ptla_") || begins_with(token, "ptlc_")) && token.size() > 16) {
+            const std::string identifier = token.substr(0, 16);
+            const std::string suffix = token.substr(16);
+            const std::string q1 = "SELECT token FROM api_keys WHERE identifier='" + identifier +
+                                   "' AND (expires_at IS NULL OR expires_at > NOW()) LIMIT 1";
+            if (mysql_query(conn, q1.c_str()) == 0) {
+                MYSQL_RES* res = mysql_store_result(conn);
+                if (res) {
+                    MYSQL_ROW row = mysql_fetch_row(res);
+                    if (row && row[0]) {
+                        std::string plain;
+                        if (laravel_decrypt_string(s.panel_app_key, row[0], plain)) {
+                            ok = timing_safe_equal(plain, suffix);
+                        }
+                    }
+                    mysql_free_result(res);
+                }
             }
         }
         if (!ok) {
-            std::string q2 = "SELECT 1 FROM personal_access_tokens WHERE token='" + esc + "' LIMIT 1";
+            std::string token_hash = sha256_hex(token);
+            std::string q2 = "SELECT 1 FROM personal_access_tokens WHERE token='" + token_hash + "' LIMIT 1";
             if (mysql_query(conn, q2.c_str()) == 0) {
                 MYSQL_RES* res2 = mysql_store_result(conn);
                 if (res2) {
@@ -1346,8 +1351,8 @@ static Settings load_settings() {
             s.db_user = trim(db.value("user", std::string("")));
             s.db_password = db.value("password", std::string(""));
             s.db_name = trim(db.value("name", std::string("")));
-            s.db_ssl_mode = to_lower(trim(db.value("tls_mode", std::string("verify_ca"))));
-            if (s.db_ssl_mode.empty()) s.db_ssl_mode = "verify_ca";
+            s.db_ssl_mode = to_lower(trim(db.value("tls_mode", std::string("preferred"))));
+            if (s.db_ssl_mode.empty()) s.db_ssl_mode = "preferred";
             s.db_ssl_ca = trim(db.value("tls_ca", std::string("")));
             s.allow_weak_secret = parse_bool(net.value("waf_challenge_allow_weak_secret", json(false)), false);
             s.panel_app_key = trim(ptlc.value("app_key", std::string("")));
@@ -2502,10 +2507,6 @@ static bool verify_token(const Settings& s, const std::string& token, const std:
         const std::string token_ip = p.value("ip", std::string());
         const std::string token_ua = p.value("ua_fp", p.value("ua", std::string()));
         if (token_ip.empty() || token_ua.empty()) return fail("claims_missing");
-        const std::string token_sid_fp = p.value("sid_fp", std::string());
-        if (!token_sid_fp.empty() && (req_sid_fp.empty() || token_sid_fp != req_sid_fp)) {
-            return fail("session_mismatch");
-        }
         const bool ip_prefix_ok = ip_in_same_prefix(token_ip, ip, s.session_ip_prefix_v4, s.session_ip_prefix_v6);
         const bool ua_match = (token_ua == ua_fp);
         if (!ua_match && !ip_prefix_ok) return fail("ua_miss");
@@ -2725,6 +2726,12 @@ static void handle_client(int fd, std::string remote_ip) {
             close(fd);
             return;
         }
+        if (has_valid_auth_token_header(s, req, ip)) {
+            log_event_json("token_validated", {{"ok", true}, {"ip", ip}, {"node_id", s.node_id}, {"path", "check-api-key"}});
+            send_response(fd, 204, "No Content", "", {}, head_only);
+            close(fd);
+            return;
+        }
         std::string cookie = req.headers.count("cookie") ? req.headers["cookie"] : "";
         std::string tok = read_cookie(cookie, s.cookie_name);
         std::string req_sid_fp = session_cookie_fingerprint(s, read_cookie(cookie, s.session_cookie_name));
@@ -2753,6 +2760,12 @@ static void handle_client(int fd, std::string remote_ip) {
 
     if (req.path == "/check-web") {
         if (!s.enabled) {
+            send_response(fd, 204, "No Content", "", {}, head_only);
+            close(fd);
+            return;
+        }
+        if (has_valid_auth_token_header(s, req, ip)) {
+            log_event_json("token_validated", {{"ok", true}, {"ip", ip}, {"node_id", s.node_id}, {"path", "check-web-api-key"}});
             send_response(fd, 204, "No Content", "", {}, head_only);
             close(fd);
             return;

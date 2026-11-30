@@ -62,14 +62,6 @@ class PteroProtectClearanceToken
                 return self::result(false, 'invalid_signature', $payload);
             }
 
-            $sidFpClaim = trim((string) ($payload['sid_fp'] ?? ''));
-            if ($sidFpClaim !== '') {
-                $requestSidFp = self::requestSessionFingerprint($request, $secret);
-                if ($requestSidFp === '' || !hash_equals($sidFpClaim, $requestSidFp)) {
-                    return self::result(false, 'session_mismatch', $payload);
-                }
-            }
-
             if ($prefixClaim !== '') {
                 $requestPrefix = self::ipPrefixForBinding($requestIp);
                 if ($requestPrefix === '' || !hash_equals($prefixClaim, $requestPrefix)) {

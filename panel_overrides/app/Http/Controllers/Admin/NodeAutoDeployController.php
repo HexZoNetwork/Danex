@@ -13,7 +13,7 @@ class NodeAutoDeployController extends Controller
     public function __invoke(Request $request, Node $node): JsonResponse
     {
         $tokenId = (string) $node->daemon_token_id;
-        $token = (string) Crypt::decryptString((string) $node->daemon_token);
+        $token = (string) Crypt::decrypt((string) $node->daemon_token);
 
         return new JsonResponse([
             'token' => $tokenId . '.' . $token,

@@ -71,8 +71,13 @@ def main() -> int:
     )
     assert_contains(
         nginx,
-        "add_header X-PteroProtect-Challenge-Fallback \"fail-closed\" always;",
-        "challenge fallback must fail closed instead of granting access when the guard is down",
+        "add_header X-PteroProtect-Challenge-Fallback \"allow\" always;",
+        "challenge fallback must fail open when the guard upstream itself is unavailable",
+    )
+    assert_contains(
+        nginx,
+        "return 204;",
+        "challenge fallback must return an auth_request allow status instead of browser 503",
     )
     assert_contains(
         nginx,

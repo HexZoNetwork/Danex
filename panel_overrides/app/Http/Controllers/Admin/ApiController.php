@@ -6,11 +6,14 @@ use Illuminate\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Pterodactyl\Models\ApiKey;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Http\RedirectResponse;
 use Prologue\Alerts\AlertsMessageBag;
 use Pterodactyl\Services\Acl\Api\AdminAcl;
 use Pterodactyl\Http\Controllers\Controller;
 use Pterodactyl\Services\Api\KeyCreationService;
+use Illuminate\Validation\ValidationException;
 use Pterodactyl\Http\Requests\Admin\Api\StoreApplicationApiKeyRequest;
 
 class ApiController extends Controller
@@ -74,6 +77,40 @@ class ApiController extends Controller
         $this->alert->success('A new application API key has been generated for your account.')->flash();
 
         return redirect()->route('admin.api.index');
+    }
+
+    /**
+     * Reveal the full token for an application API key owned by the current user.
+     */
+    public function reveal(Request $request, string $identifier): JsonResponse
+    {
+        $validated = $request->validate([
+            'password' => ['required', 'string'],
+        ]);
+
+        if (!Hash::check($validated['password'], (string) $request->user()->password)) {
+            throw ValidationException::withMessages(['password' => 'The provided password is invalid.']);
+        }
+
+        $key = ApiKey::query()
+            ->where('key_type', ApiKey::TYPE_APPLICATION)
+            ->where('identifier', $identifier)
+            ->where('user_id', $request->user()->id)
+            ->first();
+
+        if (!$key) {
+            abort(404);
+        }
+
+        try {
+            $secret = decrypt($key->token);
+        } catch (\Throwable) {
+            abort(422, 'This API key cannot be revealed. Revoke it and create a new key.');
+        }
+
+        return new JsonResponse([
+            'token' => $key->identifier . $secret,
+        ]);
     }
 
     /**
