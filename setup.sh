@@ -590,6 +590,13 @@ required = {
     "password": env.get("DB_PASSWORD", ""),
 }
 
+port_raw = env.get("DB_PORT", "").strip()
+if port_raw:
+    try:
+        required["port"] = int(port_raw)
+    except ValueError:
+        required["port"] = port_raw
+
 placeholder_values = {"", "panel_db", "panel_user", "replace_me", "changeme", "change_me"}
 force_sync_raw = str(os.environ.get("PTEROPROTECT_FORCE_PANEL_DB_SYNC", "")).strip().lower()
 force_sync = force_sync_raw not in {"0", "false", "no", "off"}
@@ -1504,6 +1511,7 @@ if [[ -f "${INSTALL_DIR}/config.json" ]]; then
                 name => "DB_DATABASE",
                 user => "DB_USERNAME",
                 password => "DB_PASSWORD",
+                port => "DB_PORT",
             );
             for my $db_key (keys %db_env) {
                 my $ek = $db_env{$db_key};
@@ -1520,7 +1528,11 @@ if [[ -f "${INSTALL_DIR}/config.json" ]]; then
                     next if $db_key ne "password" && $val eq "";
                 }
 
-                $j->{database}{$db_key} = $val;
+                if ($db_key eq "port" && $val =~ /^\d+$/) {
+                    $j->{database}{$db_key} = 0 + $val;
+                } else {
+                    $j->{database}{$db_key} = $val;
+                }
             }
 
             # Config-only mode: network settings are sourced strictly from config.json.
