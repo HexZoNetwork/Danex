@@ -15,3 +15,4 @@ Minimum live requirements:
 - `database.password`: must not be a known weak/default value such as `admin001`, must be at least 16 characters, and must not be highly repetitive.
 - `telegram.token`: if set, must match Telegram bot token format.
 - Control secrets must be unique; reusing one value across two paths is a validation failure.
+- `network.node_id` must not stay at the template value `node-local`; startup generation replaces it with the short hostname.

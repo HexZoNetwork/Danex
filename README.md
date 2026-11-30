@@ -117,20 +117,24 @@ cd Danex
 cp config.example.json config.json
 ```
 
-Edit `config.json` before installing. At minimum, set the database credentials,
-Telegram values (or leave Telegram disabled), and generate every secret marked
-`replace_me`:
+Edit `config.json` before installing. At minimum, set the database credentials
+and Telegram values (or leave Telegram disabled). The installer runs
+`security_startup_policy.py --generate-missing`, which replaces every weak or
+placeholder control secret with a unique random value:
 
 - `network.waf_challenge_secret`
 - `network.unblock_portal_token`
 - `network.rce_control_key`
 - `network.node_auth_key`
 - `network.emergency_control_token`
+- `resilience.replay.hmac_secret`
 
-Use long random values. Do not reuse the panel database password or a panel API
-key. The challenge secret must not be a plain hex string shorter than the
-startup policy accepts; prefix it with mixed-case letters, digits, and a symbol,
-for example `Aa1!` plus a 32-byte random hex value.
+It also replaces the template `network.node_id` value (`node-local`) with the
+short hostname so each node has a stable, unique identity. Do not reuse the
+panel database password or a panel API key. The challenge secret must not be a
+plain hex string shorter than the startup policy accepts; prefix it with
+mixed-case letters, digits, and a symbol, for example `Aa1!` plus a 32-byte
+random hex value.
 
 Build and install:
 

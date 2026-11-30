@@ -6,12 +6,14 @@ import json
 import os
 import re
 import secrets
+import socket
 import string
 import sys
 from pathlib import Path
 
 
 PLACEHOLDERS = {"", "replace_me", "changeme", "change_me", "default", "dummy", "fake", "test", "password", "secret", "token"}
+NODE_ID_PLACEHOLDERS = {"", "node-local", "local-node", "localhost", "replace_me", "change_me", "changeme"}
 REQUIRED_SECRET_PATHS = {
     "network.waf_challenge_secret": 24,
     "network.unblock_portal_token": 24,
@@ -69,6 +71,14 @@ def _random_secret(prefix: str, length: int = 40) -> str:
     return prefix + ''.join(secrets.choice(alphabet) for _ in range(max(24, length)))
 
 
+def _default_node_id() -> str:
+    host = socket.gethostname().split('.')[0]
+    host = re.sub(r'[^A-Za-z0-9._-]+', '-', host).strip('-._')[:64]
+    if host.lower() in NODE_ID_PLACEHOLDERS:
+        return 'node-' + secrets.token_hex(4)
+    return host or 'node-' + secrets.token_hex(4)
+
+
 def generate_missing(path: Path) -> list[str]:
     data = json.loads(path.read_text(encoding='utf-8'))
     if not isinstance(data, dict):
@@ -95,6 +105,13 @@ def generate_missing(path: Path) -> list[str]:
             changed.append(dotted)
         else:
             seen.add(raw)
+
+    node_id = str(json_get(data, 'network.node_id') or '').strip()
+    if node_id.lower() in NODE_ID_PLACEHOLDERS:
+        value = _default_node_id()
+        if value != node_id:
+            json_set(data, 'network.node_id', value)
+            changed.append('network.node_id')
 
     if changed:
         path.write_text(json.dumps(data, indent=2, sort_keys=True) + chr(10), encoding='utf-8')

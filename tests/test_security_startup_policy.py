@@ -64,8 +64,18 @@ def main() -> int:
         changed = policy.generate_missing(generated)
         if "resilience.replay.hmac_secret" not in changed:
             raise AssertionError(f"generate_missing should fill nested replay secret, got {changed!r}")
+        if "network.node_id" not in changed:
+            raise AssertionError(f"generate_missing should replace placeholder node_id, got {changed!r}")
         if policy.validate(generated):
             raise AssertionError("generated config should satisfy secret policy")
+
+        custom = root / "custom.json"
+        write_config(custom, {
+            "database": {"password": "long-non-default-db-password"},
+            "network": {"node_id": "edge-sgp-1", "node_auth_key": "nod-2Vf5jR9cT4mY8pK1xH6sD3wQ7zB4nL9"},
+        })
+        if "network.node_id" in policy.generate_missing(custom):
+            raise AssertionError("generate_missing must preserve a real node_id")
 
     print("security startup policy tests ok")
     return 0
