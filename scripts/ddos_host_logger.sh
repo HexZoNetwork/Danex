@@ -1867,12 +1867,14 @@ extract_path_error_swarm_stats() {
     local log_tail_lines="$1"
     local ignore_re="$2"
     local status_re="$3"
-    safe_cmd "tail -n ${log_tail_lines} ${PANEL_ACCESS_LOG} 2>/dev/null | awk -v ignore_re='${ignore_re}' -v status_re='${status_re}' '
+    local path_re="${4:-.*}"
+    safe_cmd "tail -n ${log_tail_lines} ${PANEL_ACCESS_LOG} 2>/dev/null | awk -v ignore_re='${ignore_re}' -v status_re='${status_re}' -v path_re='${path_re}' '
         NF >= 9 {
             ip=\$1; path=\$7; status=\$9;
             gsub(/\/+/, \"/\", path);
             if (path ~ ignore_re) next;
             if (status !~ status_re) next;
+            if (path_re != \"\" && path !~ path_re) next;
             gsub(/,.*/, \"\", ip);
             gsub(/^\[/, \"\", ip);
             gsub(/\]$/, \"\", ip);
@@ -3237,6 +3239,8 @@ while true; do
     SWARM_ERROR_BLOCK_TTL_SEC="$(clamp_min_int "$(read_network_setting swarm_error_block_ttl_sec 900)" 120)"
     SWARM_ERROR_STATUS_REGEX="$(read_network_setting swarm_error_status_regex '^(401|403|429)$')"
     SWARM_ERROR_STATUS_REGEX="$(sanitize_shell_single_quoted "${SWARM_ERROR_STATUS_REGEX}")"
+    SWARM_ERROR_PATH_REGEX="$(read_network_setting swarm_error_path_regex '^(/auth/login|/admin|/api/application)')"
+    SWARM_ERROR_PATH_REGEX="$(sanitize_shell_single_quoted "${SWARM_ERROR_PATH_REGEX}")"
     ADAPTIVE_GUARD_ENABLED="$(normalize_bool "$(read_network_setting adaptive_guard_enabled 1)")"
     ADAPTIVE_ALPHA_PCT="$(clamp_percentage "$(read_network_setting adaptive_alpha_pct 12)" 2 60)"
     ADAPTIVE_MIN_SAMPLES="$(clamp_min_int "$(read_network_setting adaptive_min_samples 20)" 5)"
@@ -3446,7 +3450,7 @@ while true; do
     behavior_ip_stats="$(extract_behavior_ip_stats "${LOG_TAIL_LINES}" "${HTTP_IGNORE_PATH_REGEX}")"
     BEHAVIOR_IP_STATS="${behavior_ip_stats}"
     path_swarm_stats="$(extract_path_swarm_stats "${LOG_TAIL_LINES}" "${HTTP_IGNORE_PATH_REGEX}")"
-    error_swarm_stats="$(extract_path_error_swarm_stats "${LOG_TAIL_LINES}" "${HTTP_IGNORE_PATH_REGEX}" "${SWARM_ERROR_STATUS_REGEX}")"
+    error_swarm_stats="$(extract_path_error_swarm_stats "${LOG_TAIL_LINES}" "${HTTP_IGNORE_PATH_REGEX}" "${SWARM_ERROR_STATUS_REGEX}" "${SWARM_ERROR_PATH_REGEX}")"
     fingerprint_stats="$(extract_l7_fingerprint_stats "${LOG_TAIL_LINES}" "${HTTP_IGNORE_PATH_REGEX}")"
     update_heavy_hitter_state "syn" "${syn_ip_counts}"
     update_heavy_hitter_state "established" "${established_ip_counts}"

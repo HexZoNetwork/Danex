@@ -83,6 +83,7 @@
     "swarm_error_per_ip_req_threshold": 6,
     "swarm_error_block_ttl_sec": 900,
     "swarm_error_status_regex": "^(401|403|429)$",
+    "swarm_error_path_regex": "^(/auth/login|/admin|/api/application)",
     "waf_challenge_theme_custom_enabled": false,
     "waf_challenge_theme_gradient_start": "#08080a",
     "waf_challenge_theme_gradient_end": "#111113",

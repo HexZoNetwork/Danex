@@ -88,6 +88,18 @@ def main() -> int:
     assert_contains(sysctl, "net.ipv4.conf.all.arp_ignore = 1", "ARP spoofing hardening missing")
     assert_contains(sysctl, "net.ipv4.conf.all.arp_announce = 2", "ARP spoofing hardening missing")
 
+    # The probe endpoints must use a real content handler so limit_req/limit_conn
+    # run before the response; `return 200` short-circuits nginx before preaccess.
+    probe_file = ROOT / "panel_overrides/public/__pteroprotect/unknown.txt"
+    if not probe_file.is_file():
+        raise AssertionError("probe response file missing")
+    for probe in ("/ip", "/whoami", "/origin-ip", "/myip"):
+        line = next((ln for ln in snippet.splitlines() if ln.startswith(f"location = {probe} ")), "")
+        if not line:
+            raise AssertionError(f"probe location missing: {probe}")
+        assert_contains(line, "try_files /__pteroprotect/unknown.txt =404;", f"{probe} must serve a file so limits apply")
+        assert_not_contains(line, "return 200", f"{probe} must not short-circuit rate limits with return")
+
     # Repeat offenders should escalate, but all-port recidive bans stay opt-in.
     assert_contains(jail, "bantime.increment = true", "fail2ban ban escalation missing")
     assert_contains(jail, "bantime.maxtime = 604800", "fail2ban max ban window missing")
