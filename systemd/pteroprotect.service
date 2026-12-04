@@ -24,6 +24,8 @@ ExecStartPre=/usr/bin/env python3 /pteroprotect/scripts/security_startup_policy.
 ExecStart=/pteroprotect/hexgr
 Restart=always
 RestartSec=5
+TimeoutStopSec=20
+KillMode=mixed
 LimitNOFILE=1048576
 
 [Install]

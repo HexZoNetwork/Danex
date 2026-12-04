@@ -145,4 +145,12 @@ return [
         'poison_file' => env('PTEROPROTECT_RESILIENCE_POISON_FILE', '/pteroprotect/runtime/poison_fingerprints.json'),
         'replay_queue_file' => env('PTEROPROTECT_RESILIENCE_REPLAY_FILE', '/pteroprotect/runtime/replay_queue.jsonl'),
     ],
+    'ai' => [
+        'enabled' => env('PTEROPROTECT_AI_ENABLED', true),
+        'gateway_url' => env('PTEROPROTECT_AI_GATEWAY_URL', 'http://127.0.0.1:18190'),
+        'shared_secret' => env('PTEROPROTECT_AI_SHARED_SECRET', ''),
+        'model' => env('PTEROPROTECT_AI_MODEL', 'deepseek-v4.1-flash-free'),
+        'max_steps' => env('PTEROPROTECT_AI_MAX_STEPS', 150),
+        'session_max_bytes' => env('PTEROPROTECT_AI_SESSION_MAX_BYTES', 524288000),
+    ],
 ];

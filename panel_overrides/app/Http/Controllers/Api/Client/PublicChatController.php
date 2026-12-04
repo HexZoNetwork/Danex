@@ -871,8 +871,14 @@ class PublicChatController extends ClientApiController
             $width = (int) ($imageInfo[0] ?? 0);
             $height = (int) ($imageInfo[1] ?? 0);
             if ($imageInfo === false || $width < 1 || $height < 1 || $width > 12000 || $height > 12000 || ($width * $height) > 24000000) {
-                Cache::decrement($quotaKey, $size);
-                return new JsonResponse(['error' => 'Invalid image upload.'], 422);
+                $head = is_string($realPath) ? (string) @file_get_contents($realPath, false, null, 0, 12) : '';
+                $isWebp = $mime === 'image/webp'
+                    && strncmp($head, 'RIFF', 4) === 0
+                    && substr($head, 8, 4) === 'WEBP';
+                if (!$isWebp) {
+                    Cache::decrement($quotaKey, $size);
+                    return new JsonResponse(['error' => 'Invalid image upload.'], 422);
+                }
             }
         }
 

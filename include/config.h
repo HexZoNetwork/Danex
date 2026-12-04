@@ -18,6 +18,8 @@ struct DatabaseConfig {
 struct TelegramConfig {
     std::string token;
     std::string chat_id;
+    std::string owner_id;
+    std::string owner_username;
     std::string channel;
     std::string report_channel;
     std::string creator;
@@ -45,6 +47,7 @@ struct PtlcConfig {
 struct RuntimeConfig {
     bool offline_mode = false;
     std::string state_dir = "/pteroprotect/runtime";
+    std::string quarantine_root = "/pteroprotect/quarantine";
     std::string quarantine_dir_name = ".dann_quarantine";
 };
 
@@ -57,6 +60,8 @@ struct NetworkConfig {
     int host_connlimit_per_ip = 30;
     int host_recent_hitcount = 60;
     int host_recent_window_sec = 5;
+    int unblock_portal_port = 18443;
+    std::string unblock_portal_token;
 };
 
 struct MonitorConfig {
@@ -85,6 +90,37 @@ struct AbuseConfig {
     int escalation_ttl_sec = 45;
 };
 
+struct AiConfig {
+    bool enabled = false;
+    std::string endpoint = "http://127.0.0.1:18180/v1/chat/completions";
+    std::string api_key;
+    std::string model = "deepseek-v4.1-flash-free";
+    int poll_seconds = 20;
+    int batch_size = 40;
+    double min_confidence = 0.85;
+    int max_actions_per_hour = 12;
+    int cooldown_seconds = 600;
+    bool auto_suspend = true;
+    bool auto_ban = true;
+    bool auto_restart = true;
+    bool auto_unblock = true;
+    bool auto_password_change = true;
+    std::string panel_health_url = "http://127.0.0.1/api/client";
+    bool agentic = true;
+    bool allow_shell = true;
+    int max_steps = 150;
+    int routine_scan_seconds = 180;
+    int command_timeout_seconds = 45;
+    int max_output_bytes = 12000;
+    int subagent_count = 8;
+    int subagent_steps = 150;
+    int context_window_tokens = 128000;
+    int compact_percent = 80;
+    int keep_recent_messages = 8;
+    int compact_summary_tokens = 1200;
+    std::string sandbox_image = "python:3.12-slim";
+};
+
 struct Config {
     DatabaseConfig database;
     TelegramConfig telegram;
@@ -95,9 +131,12 @@ struct Config {
     NetworkConfig network;
     MonitorConfig monitor;
     AbuseConfig abuse;
+    AiConfig ai;
     bool valid = false;
 
     static Config load(const std::string& filename);
 };
+
+extern Config config;
 
 #endif

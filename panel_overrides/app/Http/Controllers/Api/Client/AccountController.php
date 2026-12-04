@@ -114,13 +114,16 @@ class AccountController extends ClientApiController
 
         $imageInfo = @getimagesizefromstring($raw);
         $imageType = (int) ($imageInfo[2] ?? 0);
+        $webpSignature = strncmp($raw, 'RIFF', 4) === 0 && substr($raw, 8, 4) === 'WEBP';
         if (!$imageInfo || !in_array($imageType, [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_GIF, IMAGETYPE_WEBP], true)) {
-            return new JsonResponse(['error' => 'Unsupported image type.'], 422);
+            if ($imageType !== IMAGETYPE_WEBP && !$webpSignature) {
+                return new JsonResponse(['error' => 'Unsupported image type.'], 422);
+            }
         }
 
         // SEC-030: reject decompression bombs before GD allocates the full bitmap.
-        $sourceWidth = (int) ($imageInfo[0] ?? 0);
-        $sourceHeight = (int) ($imageInfo[1] ?? 0);
+        $sourceWidth = (int) ($imageInfo[0] ?? 1);
+        $sourceHeight = (int) ($imageInfo[1] ?? 1);
         if ($sourceWidth < 1 || $sourceHeight < 1 || $sourceWidth > 12000 || $sourceHeight > 12000 || ($sourceWidth * $sourceHeight) > 24000000) {
             return new JsonResponse(['error' => 'Image dimensions are too large.'], 422);
         }
@@ -131,26 +134,37 @@ class AccountController extends ClientApiController
 
         $resource = @imagecreatefromstring($raw);
         if (!$resource) {
-            return new JsonResponse(['error' => 'Failed to process image.'], 422);
+            $isWebp = $imageType === IMAGETYPE_WEBP
+                && strncmp($raw, 'RIFF', 4) === 0
+                && substr($raw, 8, 4) === 'WEBP';
+            if (!$isWebp) {
+                return new JsonResponse(['error' => 'Failed to process image.'], 422);
+            }
+            $tmpPath = tempnam(sys_get_temp_dir(), 'avatar_');
+            file_put_contents($tmpPath, $raw);
+            $extension = 'webp';
         }
 
-        $maxEdge = 1024;
-        $width = imagesx($resource);
-        $height = imagesy($resource);
-        $ratio = min(1, $maxEdge / max(1, max($width, $height)));
-        $targetWidth = max(1, (int) floor($width * $ratio));
-        $targetHeight = max(1, (int) floor($height * $ratio));
+        if ($resource) {
+            $maxEdge = 1024;
+            $width = imagesx($resource);
+            $height = imagesy($resource);
+            $ratio = min(1, $maxEdge / max(1, max($width, $height)));
+            $targetWidth = max(1, (int) floor($width * $ratio));
+            $targetHeight = max(1, (int) floor($height * $ratio));
 
-        $canvas = imagecreatetruecolor($targetWidth, $targetHeight);
-        imagefill($canvas, 0, 0, imagecolorallocate($canvas, 18, 27, 43));
-        imagecopyresampled($canvas, $resource, 0, 0, 0, 0, $targetWidth, $targetHeight, $width, $height);
+            $canvas = imagecreatetruecolor($targetWidth, $targetHeight);
+            imagefill($canvas, 0, 0, imagecolorallocate($canvas, 18, 27, 43));
+            imagecopyresampled($canvas, $resource, 0, 0, 0, 0, $targetWidth, $targetHeight, $width, $height);
 
-        $tmpPath = tempnam(sys_get_temp_dir(), 'avatar_');
-        imagejpeg($canvas, $tmpPath, 86);
-        imagedestroy($canvas);
-        imagedestroy($resource);
+            $tmpPath = tempnam(sys_get_temp_dir(), 'avatar_');
+            imagejpeg($canvas, $tmpPath, 86);
+            imagedestroy($canvas);
+            imagedestroy($resource);
+            $extension = 'jpg';
+        }
 
-        $path = 'profile-avatars/' . (string) $request->user()->uuid . '/' . Str::random(40) . '.jpg';
+        $path = 'profile-avatars/' . (string) $request->user()->uuid . '/' . Str::random(40) . '.' . $extension;
         Storage::disk('public')->put($path, (string) file_get_contents($tmpPath), ['visibility' => 'public']);
         @unlink($tmpPath);
 

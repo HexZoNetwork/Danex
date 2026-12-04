@@ -1104,6 +1104,10 @@ if iptables -S DOCKER-USER >/dev/null 2>&1; then
         iptables -A "${DOCKER_CHAIN}" -d "${host_ip_v4}/32" -p tcp -m multiport --dports 22,80,443,8080,2022,3306,5432,6379,8443 -j DROP
         iptables -A "${DOCKER_CHAIN}" -d "${host_ip_v4}/32" -p udp -m multiport --dports 53,123,443,8080,2022,3306,5432,6379 -j DROP
     done < <(ip -o -4 addr show scope global 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | sort -u)
+    # Published container ports (Wings allocations) arrive here already DNATed to the
+    # Docker bridge. Allow those connections before the private-range isolation rules
+    # below, which would otherwise drop every externally published game/server port.
+    iptables -A "${DOCKER_CHAIN}" -m conntrack --ctstate DNAT -j RETURN
     if [[ "${DOCKER_STRICT_ISOLATION_ENABLED}" == "1" ]]; then
         WINGS_DOCKER_NETWORK_NAME="$(read_wings_docker_network_name)"
         while read -r docker_subnet_v4; do
@@ -1156,6 +1160,7 @@ if [[ "${IPV6_ENABLED}" == "1" ]] && have_cmd ip6tables; then
             ip6tables -A "${DOCKER_CHAIN}" -d "${host_ip_v6}/128" -p tcp -m multiport --dports 22,80,443,8080,2022,3306,5432,6379,8443 -j DROP
             ip6tables -A "${DOCKER_CHAIN}" -d "${host_ip_v6}/128" -p udp -m multiport --dports 53,123,443,8080,2022,3306,5432,6379 -j DROP
         done < <(ip -o -6 addr show scope global 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | sort -u)
+        ip6tables -A "${DOCKER_CHAIN}" -m conntrack --ctstate DNAT -j RETURN
         if [[ "${EGRESS_GUARD_ENABLED}" == "1" ]]; then
             ip6tables -A "${DOCKER_CHAIN}" -p tcp --syn -m connlimit --connlimit-above 40 --connlimit-mask 128 -j DROP
             ip6tables -A "${DOCKER_CHAIN}" -p tcp -m conntrack --ctstate NEW -m hashlimit \

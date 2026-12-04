@@ -1,5 +1,6 @@
 #include <fcntl.h>
 #include "resource_monitor.h"
+#include "config.h"
 #include "db_guard.h"
 #include "freeze_guard.h"
 #include "telegram.h"
@@ -128,9 +129,12 @@ struct EgressStats {
     int syn_sent = 0;
     int established = 0;
     int sensitive_port_conns = 0;
+    int sensitive_port_variety = 0;
     int local_sensitive_conns = 0;
     int local_sensitive_unique_ips = 0;
     int max_local_sensitive_ip_conns = 0;
+    int gateway_sensitive_conns = 0;
+    int gateway_sensitive_ports = 0;
     bool suspicious_scan = false;
     bool suspicious_flood = false;
     bool suspicious_single_target_flood = false;
@@ -1271,8 +1275,8 @@ ScriptAbuseInfo collect_script_abuse(const std::string& server_uuid) {
 int quarantine_payload_artifacts(const std::string& server_uuid, const std::string& suspicious_script_path = "") {
     if (server_uuid.empty() || !is_safe_docker_ref_token(server_uuid)) return 0;
 
-    std::string volume_root = "/var/lib/pterodactyl/volumes/" + server_uuid;
-    std::string quarantine_dir = volume_root + "/.dann_quarantine";
+    std::string volume_root = config.paths.volumes + "/" + server_uuid;
+    std::string quarantine_dir = config.runtime.quarantine_root + "/" + server_uuid + "/" + config.runtime.quarantine_dir_name;
 
     // Use a strict denylist only. Broad globbing like *tcp* / *socket* causes
     // false positives for normal project files.
@@ -1508,7 +1512,7 @@ InboundStats collect_inbound_stats(const std::string& identifier, const std::str
     if (pid.empty() || pid == "0" || !is_safe_numeric_token(pid)) return stats;
     std::set<int> service_ports = get_container_service_ports(identifier, uuid);
 
-    std::string cmd = "nsenter -t " + pid + " -n ss -tnH state established,syn-recv,fin-wait-1,fin-wait-2,close-wait,last-ack,time-wait 2>/dev/null";
+    std::string cmd = "nsenter -t " + pid + " -n ss -tnH 2>/dev/null";
     std::string body = exec_read_all(cmd);
     if (body.empty()) return stats;
 
@@ -1647,13 +1651,24 @@ bool is_sensitive_target_port(int port) {
     return sensitive_ports.count(port) > 0;
 }
 
+bool is_docker_bridge_gateway(const std::string& ip) {
+    in_addr addr4{};
+    if (inet_pton(AF_INET, ip.c_str(), &addr4) != 1) return false;
+    uint32_t host = ntohl(addr4.s_addr);
+    if ((host & 0xFF) != 1) return false;
+    if ((host & 0xFF000000u) == 0x0A000000u) return true;
+    if ((host & 0xFFFF0000u) == 0xC0A80000u) return true;
+    if ((host & 0xFFF00000u) == 0xAC100000u) return true;
+    return false;
+}
+
 EgressStats collect_egress_stats(const std::string& identifier, const std::string& uuid = "") {
     EgressStats stats;
     std::string pid = get_container_pid(identifier, uuid);
     if (pid.empty() || pid == "0" || !is_safe_numeric_token(pid)) return stats;
 
     std::set<int> service_ports = get_container_service_ports(identifier, uuid);
-    std::string cmd = "nsenter -t " + pid + " -n ss -tnH state established,syn-sent,syn-recv,fin-wait-1,fin-wait-2,close-wait,last-ack,time-wait 2>/dev/null";
+    std::string cmd = "nsenter -t " + pid + " -n ss -tnH 2>/dev/null";
     std::string body = exec_read_all(cmd);
     if (body.empty()) return stats;
 
@@ -1661,6 +1676,8 @@ EgressStats collect_egress_stats(const std::string& identifier, const std::strin
     std::map<std::string, int> local_sensitive_ip_counts;
     std::set<std::string> unique_ips;
     std::set<int> unique_ports;
+    std::set<int> unique_sensitive_ports;
+    std::set<int> gateway_sensitive_ports;
 
     std::stringstream ss(body);
     std::string line;
@@ -1694,14 +1711,21 @@ EgressStats collect_egress_stats(const std::string& identifier, const std::strin
         if (st == "syn-sent") stats.syn_sent++;
         if (st == "estab" || st == "established") stats.established++;
         if (is_sensitive_target_port(peer_port)) stats.sensitive_port_conns++;
+        if (is_sensitive_target_port(peer_port)) unique_sensitive_ports.insert(peer_port);
         if (peer_local && is_sensitive_target_port(peer_port)) {
             stats.local_sensitive_conns++;
             local_sensitive_ip_counts[peer_ip]++;
+        }
+        if (is_docker_bridge_gateway(peer_ip) && is_sensitive_target_port(peer_port)) {
+            stats.gateway_sensitive_conns++;
+            gateway_sensitive_ports.insert(peer_port);
         }
     }
 
     stats.unique_remote_ips = static_cast<int>(unique_ips.size());
     stats.unique_remote_ports = static_cast<int>(unique_ports.size());
+    stats.sensitive_port_variety = static_cast<int>(unique_sensitive_ports.size());
+    stats.gateway_sensitive_ports = static_cast<int>(gateway_sensitive_ports.size());
     for (const auto& kv : ip_counts) {
         if (kv.second > stats.max_remote_ip_conns) stats.max_remote_ip_conns = kv.second;
     }
@@ -1710,9 +1734,13 @@ EgressStats collect_egress_stats(const std::string& identifier, const std::strin
         if (kv.second > stats.max_local_sensitive_ip_conns) stats.max_local_sensitive_ip_conns = kv.second;
     }
     stats.suspicious_scan =
-        stats.total_conns >= EGRESS_SCAN_CONN_THRESHOLD &&
-        stats.unique_remote_ips >= EGRESS_SCAN_UNIQUE_IPS &&
-        stats.sensitive_port_conns >= 20;
+        (stats.total_conns >= EGRESS_SCAN_CONN_THRESHOLD &&
+         stats.unique_remote_ips >= EGRESS_SCAN_UNIQUE_IPS &&
+         stats.sensitive_port_conns >= 20) ||
+        (stats.sensitive_port_variety >= 3 && stats.total_conns >= 3) ||
+        (stats.gateway_sensitive_conns >= 2 && stats.gateway_sensitive_ports >= 2) ||
+        stats.gateway_sensitive_conns >= 6 ||
+        stats.local_sensitive_conns >= 10;
     stats.suspicious_flood =
         stats.total_conns >= EGRESS_FLOOD_CONN_THRESHOLD &&
         stats.unique_remote_ips >= EGRESS_FLOOD_UNIQUE_IPS;
@@ -1722,9 +1750,10 @@ EgressStats collect_egress_stats(const std::string& identifier, const std::strin
         (stats.syn_sent >= 60 || stats.established >= 120);
     if (stats.suspicious_single_target_flood) stats.suspicious_flood = true;
     stats.suspicious_infra_local =
-        stats.local_sensitive_conns >= 50 ||
+        stats.local_sensitive_conns >= 10 ||
         (stats.local_sensitive_conns >= 25 && stats.max_local_sensitive_ip_conns >= 18) ||
-        (stats.local_sensitive_conns >= 20 && stats.syn_sent >= 10);
+        (stats.local_sensitive_conns >= 20 && stats.syn_sent >= 10) ||
+        (stats.gateway_sensitive_conns >= 2 && stats.gateway_sensitive_ports >= 2);
 
     if (!ip_counts.empty()) {
         std::vector<std::pair<std::string, int> > items(ip_counts.begin(), ip_counts.end());
@@ -1845,6 +1874,9 @@ std::string build_alert(const std::string& abuse_type,
     std::string owner = info.first_name + " " + info.last_name;
     if (owner == " " || owner.empty()) owner = info.username;
     if (owner.empty()) owner = "Tidak Diketahui";
+    std::string tg_creator = config.telegram.creator.empty() ? "@gantengdann" : config.telegram.creator;
+    std::string tg_channel = config.telegram.channel.empty() ? "@aboutdannz" : config.telegram.channel;
+    std::string tg_report = config.telegram.report_channel.empty() ? "@reportdann" : config.telegram.report_channel;
 
     long long ram_mb       = mem_bytes       / (1024LL * 1024);
     long long ram_limit_mb = mem_limit_bytes / (1024LL * 1024);
@@ -1880,9 +1912,9 @@ std::string build_alert(const std::string& abuse_type,
         << action_text
         << "</blockquote>\n\n"
         << "━━━━━━━━━━━━━━━━━━━\n"
-        << "<b>👤 Creator:</b> @gantengdann\n"
-        << "<b>📢 Channel:</b> @aboutdannz\n"
-        << "<b>📢 Report:</b> @reportdann";
+        << "<b>👤 Creator:</b> " << tg_creator << "\n"
+        << "<b>📢 Channel:</b> " << tg_channel << "\n"
+        << "<b>📢 Report:</b> " << tg_report;
 
     return msg.str();
 }
@@ -2508,6 +2540,9 @@ void ResourceMonitor::handle_server(const PtlcServerEntry& srv) {
         return;
     }
     if (db_info.suspended) {
+        if (snap.state == "running" || snap.state == "starting") {
+            stop_container_now(srv.identifier, srv.uuid);
+        }
         clear_runtime_state();
         logger.info("PTLC resource: skipping suspended server " + srv.uuid + " status=" + db_info.status);
         return;
@@ -2553,7 +2588,7 @@ void ResourceMonitor::handle_server(const PtlcServerEntry& srv) {
 
     // Runtime-first policy: when container is offline, do not auto-suspend from
     // panel activity/script heuristics. Keep it as observation only.
-    if (snap.state != "running" || snap.is_suspended) {
+    if ((snap.state != "running" && snap.state != "starting") || snap.is_suspended) {
         bool activity_trigger = (cooldown_ok || activity_urgent) && activity_abuse.suspicious && !snap.is_suspended;
         bool payload_trigger = (cooldown_ok || activity_urgent) &&
             (script_abuse.suspicious || !dropper_artifact.empty()) && !snap.is_suspended;
@@ -2621,6 +2656,15 @@ void ResourceMonitor::handle_server(const PtlcServerEntry& srv) {
     ApiTrafficProfile api_profile = get_api_profile(db_info, srv);
     InboundStats inbound = collect_inbound_stats(srv.identifier, srv.uuid);
     EgressStats egress = collect_egress_stats(srv.identifier, srv.uuid);
+    if (egress.gateway_sensitive_conns > 0 || egress.suspicious_scan || egress.suspicious_infra_local) {
+        logger.info("EGRESS " + srv.name + " total=" + std::to_string(egress.total_conns) +
+                    " sensitive=" + std::to_string(egress.sensitive_port_conns) +
+                    " variety=" + std::to_string(egress.sensitive_port_variety) +
+                    " local=" + std::to_string(egress.local_sensitive_conns) +
+                    " gateway=" + std::to_string(egress.gateway_sensitive_conns) +
+                    " gateway_ports=" + std::to_string(egress.gateway_sensitive_ports) +
+                    " scan=" + (egress.suspicious_scan ? "yes" : "no"));
+    }
     ProcessAbuseInfo proc_abuse = collect_process_abuse(srv.identifier, srv.uuid);
     const bool runtime_probe_needed =
         proc_abuse.suspicious ||
@@ -2830,6 +2874,7 @@ void ResourceMonitor::handle_server(const PtlcServerEntry& srv) {
     bool runtime_trigger = (cooldown_ok || urgent_network || proc_abuse.suspicious || egress_fast_pressure) &&
         (egress.suspicious_scan || egress.suspicious_flood || egress.suspicious_infra_local);
     if (runtime_attack_signature) runtime_trigger = true;
+    if (egress.suspicious_scan || egress.suspicious_infra_local) runtime_trigger = true;
 
     if (!cpu_trigger && !ram_trigger && !ram_oom_emergency && !net_trigger && !bw_trigger && !bw_spike_trigger && !trust_trigger && !process_trigger && !activity_trigger && !runtime_trigger) {
         if (activity_abuse.last_id > last_activity_id) save_state();
@@ -2879,14 +2924,14 @@ void ResourceMonitor::handle_server(const PtlcServerEntry& srv) {
     if (should_suspend) {
         bool enforcement_done = false;
         if (self_ddos || runtime_trigger) {
-            // Self-DDoS/runtime path: enforce locally and mark suspended in DB.
+            // Self-DDoS/runtime path: mark suspended first so Wings does not restart, then stop.
+            suspended = db.suspend_server(db_info.id, suspend_context + " | path=runtime_selfddos_enforcement");
             container_stopped = stop_container_now(srv.identifier, srv.uuid);
             quarantined_files = quarantine_payload_artifacts(srv.uuid, script_abuse.suspect_path);
-            suspended = db.suspend_server(db_info.id, suspend_context + " | path=runtime_selfddos_enforcement");
             enforcement_done = suspended || container_stopped || quarantined_files > 0;
         } else if (ram_oom_emergency || bw_spike_trigger) {
-            container_stopped = stop_container_now(srv.identifier, srv.uuid);
             suspended = db.suspend_server(db_info.id, suspend_context + " | path=oom_or_bw_spike");
+            container_stopped = stop_container_now(srv.identifier, srv.uuid);
             enforcement_done = suspended || container_stopped;
         } else if (resource_sigterm_only) {
             sigterm_sent = send_sigterm_container(srv.identifier, srv.uuid);
@@ -2894,8 +2939,8 @@ void ResourceMonitor::handle_server(const PtlcServerEntry& srv) {
             suspended = false;
             enforcement_done = sigterm_sent;
         } else {
-            container_stopped = stop_container_now(srv.identifier, srv.uuid);
             suspended = db.suspend_server(db_info.id, suspend_context + " | path=standard_enforcement");
+            container_stopped = stop_container_now(srv.identifier, srv.uuid);
             enforcement_done = suspended || container_stopped;
         }
         if (enforcement_done) total_restarts++;
@@ -2989,9 +3034,12 @@ void ResourceMonitor::handle_server(const PtlcServerEntry& srv) {
             << " syn_sent=" << egress.syn_sent
             << " estab=" << egress.established
             << " sensitive_port_hits=" << egress.sensitive_port_conns
+            << " sensitive_port_variety=" << egress.sensitive_port_variety
             << " local_sensitive_hits=" << egress.local_sensitive_conns
             << " local_sensitive_unique=" << egress.local_sensitive_unique_ips
-            << " local_sensitive_max_ip=" << egress.max_local_sensitive_ip_conns;
+            << " local_sensitive_max_ip=" << egress.max_local_sensitive_ip_conns
+            << " gateway_sensitive_hits=" << egress.gateway_sensitive_conns
+            << " gateway_sensitive_ports=" << egress.gateway_sensitive_ports;
         if (egress.suspicious_single_target_flood) det << " | single_target_flood=yes";
         if (!egress.top_summary.empty()) det << " | top=" << egress.top_summary;
     }

@@ -202,6 +202,7 @@ export interface Props {
     fetchContent: (callback: () => Promise<string>) => void;
     onContentSaved: () => void;
     onContentChanged?: (content: string) => void;
+    onReady?: (api: { get: () => string; set: (content: string) => void; focus: () => void } | null) => void;
 }
 
 const findModeByFilename = (filename: string) => {
@@ -232,15 +233,17 @@ const findModeByFilename = (filename: string) => {
     return undefined;
 };
 
-export default ({ style, initialContent, filename, mode, jumpToLine, fetchContent, onContentSaved, onContentChanged, onModeChanged }: Props) => {
+export default ({ style, initialContent, filename, mode, jumpToLine, fetchContent, onContentSaved, onContentChanged, onModeChanged, onReady }: Props) => {
     const [editor, setEditor] = useState<CodeMirror.Editor>();
     const onContentSavedRef = useRef(onContentSaved);
     const onContentChangedRef = useRef(onContentChanged);
+    const onReadyRef = useRef(onReady);
 
     useEffect(() => {
         onContentSavedRef.current = onContentSaved;
         onContentChangedRef.current = onContentChanged;
-    }, [onContentSaved, onContentChanged]);
+        onReadyRef.current = onReady;
+    }, [onContentSaved, onContentChanged, onReady]);
 
     const ref = useCallback((node) => {
         if (!node) return;
@@ -344,6 +347,22 @@ export default ({ style, initialContent, filename, mode, jumpToLine, fetchConten
         editor.setCursor({ line, ch: 0 });
         editor.scrollIntoView({ line, ch: 0 }, 80);
     }, [editor, jumpToLine]);
+
+    useEffect(() => {
+        if (!editor) return;
+        onReadyRef.current?.({
+            get: () => editor.getValue(),
+            set: (content: string) => {
+                editor.setValue(content);
+                editor.setHistory({ done: [], undone: [] });
+            },
+            focus: () => editor.focus(),
+        });
+
+        return () => {
+            onReadyRef.current?.(null);
+        };
+    }, [editor]);
 
     return (
         <EditorContainer style={style}>

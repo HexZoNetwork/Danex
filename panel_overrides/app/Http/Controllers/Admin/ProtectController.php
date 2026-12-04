@@ -133,7 +133,7 @@ class ProtectController extends Controller
         }
 
         $quarantineInfo = $this->quarantineConfig();
-        $groups = $this->scanQuarantineGroups($quarantineInfo['volumesPath'], $quarantineInfo['dirName']);
+        $groups = $this->scanQuarantineGroups($quarantineInfo['roots'], $quarantineInfo['dirName']);
 
         return view('admin.protect.quarantine', [
             'quarantineGroups' => $groups,
@@ -1369,24 +1369,16 @@ class ProtectController extends Controller
         if ($guard instanceof RedirectResponse) {
             return $guard;
         }
+        $guard = $this->actionGuardFailure($request, 'cleanup', 'panel', 'CLEANUP');
+        if ($guard instanceof RedirectResponse) {
+            return $guard;
+        }
 
         if (!Schema::hasTable('protect_cleanup_runs')) {
             $this->alert->danger('Cleanup run table is missing. Run panel migrations first.')->flash();
             return redirect()->route('admin.protect');
         }
 
-        $confirm = (string) $request->input('confirm', '');
-        if (!hash_equals('CLEANUP', $confirm)) {
-            $this->alert->danger('Type CLEANUP to confirm the offline cleanup job.')->flash();
-            return redirect()->route('admin.protect');
-        }
-
-        $guardFailure = $this->actionGuardFailure($request, 'cleanup', 'offline-cleanup', 'CLEANUP');
-        if ($guardFailure !== null) {
-            return $guardFailure;
-        }
-
-        $dryRun = filter_var($request->input('dry_run', true), FILTER_VALIDATE_BOOLEAN);
         $allowUserDeletion = filter_var($request->input('allow_user_deletion', false), FILTER_VALIDATE_BOOLEAN);
 
         $activeRun = ProtectCleanupRun::query()
@@ -1401,10 +1393,10 @@ class ProtectController extends Controller
         $payload = [
             'user_id' => (int) ($request->user()?->id ?? 0),
             'status' => ProtectCleanupRun::STATUS_PENDING,
-            'messages' => [$dryRun ? 'Queued dry-run cleanup job.' : 'Queued destructive cleanup job.'],
+            'messages' => ['Queued destructive cleanup job.'],
         ];
         if (Schema::hasColumn('protect_cleanup_runs', 'dry_run')) {
-            $payload['dry_run'] = $dryRun;
+            $payload['dry_run'] = false;
             $payload['allow_user_deletion'] = $allowUserDeletion;
         }
 
@@ -1412,7 +1404,7 @@ class ProtectController extends Controller
 
         ExecuteProtectCleanupJob::dispatch((int) $run->id)->onQueue('standard');
         $this->alert->success(
-            ($dryRun ? 'Dry-run cleanup' : 'Offline cleanup') . ' queued as job #' . $run->id .
+            'Offline cleanup queued as job #' . $run->id .
             '. You can leave this page; progress is tracked below.'
         )->flash();
 
@@ -2424,16 +2416,13 @@ class ProtectController extends Controller
     }
 
     /**
-     * @return array{volumesPath:string,dirName:string}
+     * @return array{volumesPath:string,quarantineRoot:string,roots:array<int,string>,dirName:string}
      */
     private function quarantineConfig(): array
     {
-        $paths = array_values(array_unique(array_filter([
-            (string) env('PTEROPROTECT_CONFIG_PATH', self::DEFAULT_CONFIG_PATH),
-            self::DEFAULT_CONFIG_PATH,
-        ])));
+        $configPaths = $this->configPaths();
 
-        foreach ($paths as $configPath) {
+        foreach ($configPaths as $configPath) {
             try {
                 if (!File::exists($configPath) || !File::isReadable($configPath)) {
                     continue;
@@ -2446,19 +2435,42 @@ class ProtectController extends Controller
                 }
 
                 $runtime = is_array($data['runtime'] ?? null) ? $data['runtime'] : [];
-                $paths = is_array($data['paths'] ?? null) ? $data['paths'] : [];
+                $pathConfig = is_array($data['paths'] ?? null) ? $data['paths'] : [];
                 $volumesPath = trim((string) (
                     ($runtime['volumes'] ?? '')
-                    ?: ($paths['volumes'] ?? '')
+                    ?: ($pathConfig['volumes'] ?? '')
                 ));
+                $quarantineRoot = trim((string) ($runtime['quarantine_root'] ?? ''));
                 $dirName = trim((string) ($runtime['quarantine_dir_name'] ?? ''));
 
-                if ($volumesPath !== '' && $dirName !== '') {
-                    return [
-                        'volumesPath' => $volumesPath,
-                        'dirName' => $dirName,
-                    ];
+                if ($volumesPath === '' || !str_starts_with($volumesPath, '/')) {
+                    $volumesPath = '/var/lib/pterodactyl/volumes';
                 }
+                if ($quarantineRoot === '' || !str_starts_with($quarantineRoot, '/')
+                    || str_contains($quarantineRoot, '/../')) {
+                    $quarantineRoot = '/pteroprotect/quarantine';
+                }
+                if ($quarantineRoot === rtrim($volumesPath, '/')
+                    || str_starts_with($quarantineRoot, rtrim($volumesPath, '/') . '/')) {
+                    $quarantineRoot = '/pteroprotect/quarantine';
+                }
+                if (preg_match('/^\.?[A-Za-z0-9._-]{1,64}$/', $dirName) !== 1
+                    || $dirName === '.' || $dirName === '..') {
+                    $dirName = '.dann_quarantine';
+                }
+
+                $quarantineRoot = rtrim($quarantineRoot, '/');
+                $roots = array_values(array_unique(array_filter([
+                    $quarantineRoot,
+                    rtrim($volumesPath, '/'),
+                ], static fn (string $root): bool => $root !== '')));
+
+                return [
+                    'volumesPath' => rtrim($volumesPath, '/'),
+                    'quarantineRoot' => $quarantineRoot,
+                    'roots' => $roots,
+                    'dirName' => $dirName,
+                ];
             } catch (Throwable) {
                 // Try next path.
             }
@@ -2466,16 +2478,20 @@ class ProtectController extends Controller
 
         return [
             'volumesPath' => '/var/lib/pterodactyl/volumes',
+            'quarantineRoot' => '/pteroprotect/quarantine',
+            'roots' => ['/pteroprotect/quarantine', '/var/lib/pterodactyl/volumes'],
             'dirName' => '.dann_quarantine',
         ];
     }
 
     /**
+     * @param array<int,string> $roots
      * @return array<int,array<string,mixed>>
      */
-    private function scanQuarantineGroups(string $volumesPath, string $quarantineDirName): array
+    private function scanQuarantineGroups(array $roots, string $quarantineDirName): array
     {
-        if ($volumesPath === '') {
+        $roots = array_values(array_filter($roots, static fn (string $root): bool => $root !== ''));
+        if ($roots === []) {
             return [];
         }
 
@@ -2486,27 +2502,30 @@ class ProtectController extends Controller
         }
 
         $groups = [];
-        $dirsResult = $this->runRootRaw([
-            'find',
-            $volumesPath,
-            '-mindepth', '2',
-            '-maxdepth', '2',
-            '-type', 'd',
-            '-name', $quarantineDirName,
-            '-print',
-        ], 20);
-        if ($dirsResult['exit'] !== 0) {
-            return [];
-        }
-
-        $quarantineDirs = array_values(array_filter(array_map('trim', explode("\n", $dirsResult['output'])), static fn (string $v) => $v !== ''));
-        foreach ($quarantineDirs as $quarantinePath) {
-            $parts = explode('/', trim($quarantinePath, '/'));
-            $volIdx = array_search('volumes', $parts, true);
-            if ($volIdx === false || !isset($parts[$volIdx + 1])) {
+        $quarantineDirs = [];
+        foreach ($roots as $root) {
+            $dirsResult = $this->runRootRaw([
+                'find',
+                $root,
+                '-mindepth', '2',
+                '-maxdepth', '2',
+                '-type', 'd',
+                '-name', $quarantineDirName,
+                '-print',
+            ], 20);
+            if ($dirsResult['exit'] !== 0) {
                 continue;
             }
-            $uuid = $parts[$volIdx + 1];
+            foreach (explode("\n", trim((string) $dirsResult['output'])) as $line) {
+                $line = trim($line);
+                if ($line !== '') {
+                    $quarantineDirs[$line] = true;
+                }
+            }
+        }
+
+        foreach (array_keys($quarantineDirs) as $quarantinePath) {
+            $uuid = basename(dirname($quarantinePath));
 
             $files = [];
             $filesResult = $this->runRootRaw([
@@ -2554,13 +2573,11 @@ class ProtectController extends Controller
 
     private function serverNameByQuarantinePath(string $path): ?string
     {
-        $parts = explode('/', trim($path, '/'));
-        $volIdx = array_search('volumes', $parts, true);
-        if ($volIdx === false || !isset($parts[$volIdx + 1])) {
+        $uuid = basename(dirname($path));
+        if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $uuid) !== 1) {
             return null;
         }
 
-        $uuid = $parts[$volIdx + 1];
         $server = Server::query()->where('uuid', $uuid)->first();
 
         return $server?->name;
@@ -2585,12 +2602,17 @@ class ProtectController extends Controller
         }
 
         $cfg = $this->quarantineConfig();
-        $base = rtrim($cfg['volumesPath'], '/');
         $marker = '/' . trim($cfg['dirName'], '/') . '/';
-        if (!str_starts_with($path, $base . '/')) {
-            return null;
+        $matchedRoot = null;
+        foreach ($cfg['roots'] as $root) {
+            $base = rtrim($root, '/');
+            if ($base !== '' && str_starts_with($path, $base . '/')
+                && strpos($path, $marker) !== false) {
+                $matchedRoot = $base;
+                break;
+            }
         }
-        if (strpos($path, $marker) === false) {
+        if ($matchedRoot === null) {
             return null;
         }
 
@@ -2598,7 +2620,7 @@ class ProtectController extends Controller
             return null;
         }
 
-        $baseReal = realpath($base);
+        $baseReal = realpath($matchedRoot);
         $pathReal = realpath($path);
         if ($baseReal === false || $pathReal === false) {
             return null;

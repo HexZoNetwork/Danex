@@ -60,8 +60,6 @@ class PteroProtectRestrictedApplicationApi
         $adminUserId = (int) $user->id;
 
         if (preg_match('#^api/application/users(?:/|$)#i', $path) === 1) {
-            $request->merge(['root_admin' => false]);
-
             if ($request->isMethod('get') && preg_match('#^api/application/users/?$#i', $path) === 1) {
                 $request->attributes->set(
                     'pteroprotect_owned_user_ids',

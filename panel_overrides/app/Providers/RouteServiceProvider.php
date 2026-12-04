@@ -92,6 +92,16 @@ class RouteServiceProvider extends ServiceProvider
         // around the limits.
         RateLimiter::for('api.client', function (Request $request) {
             $key = optional($request->user())->uuid ?: $request->ip();
+            if (str_starts_with($request->path(), 'api/client/ai/')) {
+                return Limit::perMinute(6000)->by($key . ':ai');
+            }
+            if ($request->header('X-HexAI-UI') === '1') {
+                return Limit::perMinute(1200)->by($key . ':ui');
+            }
+            $accessToken = optional($request->user())->currentAccessToken();
+            if ($accessToken instanceof \Pterodactyl\Models\ApiKey && $accessToken->memo === 'hexai-run') {
+                return Limit::perMinute(10000)->by($key . ':hexai');
+            }
 
             return Limit::perMinutes(
                 config('http.rate_limit.client_period'),

@@ -31,6 +31,8 @@ export default () => {
 
     const id = ServerContext.useStoreState((state) => state.server.data?.id);
     const uuid = ServerContext.useStoreState((state) => state.server.data?.uuid);
+    const status = ServerContext.useStoreState((state) => state.server.data?.status);
+    const suspensionReason = ServerContext.useStoreState((state) => state.server.data?.suspensionReason);
     const inConflictState = ServerContext.useStoreState((state) => state.server.inConflictState);
     const serverId = ServerContext.useStoreState((state) => state.server.data?.internalId);
     const getServer = ServerContext.useStoreActions((actions) => actions.server.getServer);
@@ -105,7 +107,14 @@ export default () => {
                     <TransferListener />
                     <WebsocketHandler />
                     <AdsSurface />
-                    {inConflictState && (!rootAdmin || (rootAdmin && !location.pathname.endsWith(`/server/${id}`))) ? (
+                    {status === 'suspended' ? (
+                        <ServerError
+                            title={'Your server has been suspended by AI'}
+                            message={`Because: ${
+                                suspensionReason || 'a high-confidence security violation was detected.'
+                            }`}
+                        />
+                    ) : inConflictState && (!rootAdmin || (rootAdmin && !location.pathname.endsWith(`/server/${id}`))) ? (
                         <ConflictStateRenderer />
                     ) : (
                         <ErrorBoundary>

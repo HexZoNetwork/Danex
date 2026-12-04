@@ -61,6 +61,36 @@ Route::prefix('/chat')->group(function () {
     Route::post('/upload', [Client\PublicChatController::class, 'upload'])->middleware('throttle:6,1');
 });
 
+Route::prefix('/ai')->group(function () {
+    Route::get('/config', [Client\AiChatController::class, 'config']);
+    Route::get('/sessions', [Client\AiChatController::class, 'sessions']);
+    Route::post('/sessions', [Client\AiChatController::class, 'createSession'])->middleware('throttle:20,1');
+    Route::get('/sessions/{session}', [Client\AiChatController::class, 'show'])
+        ->where('session', '[A-Za-z0-9_-]{8,64}');
+    Route::get('/sessions/{session}/stream', [Client\AiChatController::class, 'stream'])
+        ->where('session', '[A-Za-z0-9_-]{8,64}');
+    Route::post('/sessions/{session}/cancel', [Client\AiChatController::class, 'cancelRun'])
+        ->where('session', '[A-Za-z0-9_-]{8,64}')
+        ->middleware('throttle:60,1');
+    Route::delete('/sessions/{session}', [Client\AiChatController::class, 'destroy'])
+        ->where('session', '[A-Za-z0-9_-]{8,64}')
+        ->middleware('throttle:30,1');
+    Route::get('/memory', [Client\AiChatController::class, 'memory']);
+    Route::put('/memory', [Client\AiChatController::class, 'memorySave'])->middleware('throttle:20,1');
+    Route::get('/profile', [Client\AiChatController::class, 'profile']);
+    Route::put('/profile', [Client\AiChatController::class, 'profileSave'])->middleware('throttle:20,1');
+    Route::get('/skills', [Client\AiChatController::class, 'skills']);
+    Route::post('/skills', [Client\AiChatController::class, 'skillCreate'])->middleware('throttle:20,1');
+    Route::put('/skills/{skill}', [Client\AiChatController::class, 'skillUpdate'])
+        ->where('skill', '[a-f0-9]{12}')
+        ->middleware('throttle:40,1');
+    Route::delete('/skills/{skill}', [Client\AiChatController::class, 'skillDelete'])
+        ->where('skill', '[a-f0-9]{12}')
+        ->middleware('throttle:20,1');
+    Route::post('/chat', [Client\AiChatController::class, 'chat'])->middleware('throttle:60,1');
+    Route::post('/tool-result', [Client\AiChatController::class, 'toolResult'])->middleware('throttle:900,1');
+});
+
 Route::prefix('/danexcoin')->group(function () {
     Route::get('/', [Client\DanexCoinController::class, 'index']);
     Route::post('/spin', [Client\DanexCoinController::class, 'spin'])->middleware('throttle:45,1');

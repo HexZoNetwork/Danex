@@ -30,6 +30,7 @@ PANEL_RUNTIME_DIR = os.environ.get("PTEROPROTECT_PANEL_RUNTIME_DIR", "/pteroprot
 DEFAULT_CHALLENGE_PATH = "/__pteroprotect/challenge/page"
 DEFAULT_EXTERNAL_CHECK_API = "https://mywebcheck.netlify.app/.netlify/functions/check"
 LAST_SELF_HEAL_TS = 0.0
+LAST_CHALLENGE_RESTART_TS = 0.0
 
 
 def is_placeholder_url(value: str) -> bool:
@@ -283,6 +284,29 @@ def trigger_self_heal(reason: str, cooldown_sec: int = 180) -> None:
     LAST_SELF_HEAL_TS = now
 
 
+def read_load1() -> float:
+    try:
+        with open("/proc/loadavg", "r", encoding="utf-8") as fh:
+            return float(fh.read().split()[0])
+    except Exception:
+        return 0.0
+
+
+def restart_challenge_if_hung(reason: str, cooldown_sec: int = 90) -> bool:
+    global LAST_CHALLENGE_RESTART_TS
+    now = time.time()
+    if now - LAST_CHALLENGE_RESTART_TS < cooldown_sec:
+        log(f"challenge restart suppressed by cooldown reason={reason}")
+        return False
+    log(f"challenge unhealthy ({reason}); restarting pteroprotect-challenge")
+    rc, _, err = run(["systemctl", "restart", "pteroprotect-challenge"], timeout=15)
+    LAST_CHALLENGE_RESTART_TS = now
+    if rc != 0:
+        log(f"challenge restart failed rc={rc} err={err.strip()[:200]}")
+        return False
+    return True
+
+
 def main() -> int:
     cfg = load_config()
     runtime = cfg.get("runtime", {}) if isinstance(cfg, dict) else {}
@@ -296,6 +320,7 @@ def main() -> int:
     base_url = resolve_external_url(cfg, monitor)
     challenge_path = str(monitor.get("challenge_path", DEFAULT_CHALLENGE_PATH))
     local_health_url = str(monitor.get("local_health_url", "http://127.0.0.1:18080/api/system"))
+    challenge_health_url = str(monitor.get("challenge_health_url", "http://127.0.0.1:18444/health")).strip()
     origin_probe_url = str(monitor.get("origin_probe_url", "")).strip()
 
     normal_sec = max(2, as_int(monitor.get("check_interval_normal_sec", 5), 5))
@@ -316,6 +341,7 @@ def main() -> int:
 
     window = []
     external_fail_streak = 0
+    challenge_fail_streak = 0
     mode = "normal"
     last_checkhost_ts = 0.0
     last_checkhost = (False, 0.0, "mywebcheck:not-run")
@@ -373,6 +399,16 @@ def main() -> int:
         if not local_origin_ok:
             external_src = f"{external_src};local-origin:{codelo}:{bodylo[:80]}"
 
+        challenge_health_ok = True
+        if challenge_health_url:
+            okch, codech, _, bodych = http_probe(challenge_health_url, timeout_sec=2.0)
+            challenge_health_ok = okch and codech in (200, 204)
+            if challenge_health_ok:
+                challenge_fail_streak = 0
+            else:
+                challenge_fail_streak += 1
+                external_src = f"{external_src};challenge-health:{codech}:{bodych[:80]}"
+
         web_ok = (domain_ok or origin_ok) and (local_domain_ok or local_origin_ok)
         window.append((ts, web_ok, external_latency or lat2))
         window = [x for x in window if (ts - x[0]) <= 30]
@@ -394,6 +430,14 @@ def main() -> int:
         cond_external = external_fail_streak >= external_fail_streak_threshold and not (local_domain_ok or local_origin_ok)
         signals = sum(1 for x in (cond_latency, cond_error, cond_external) if x)
 
+        if challenge_fail_streak >= 2:
+            load1 = read_load1()
+            cpu_count = os.cpu_count() or 1
+            if load1 > cpu_count * 2.0:
+                log(f"challenge health failing but host load {load1:.2f} exceeds {cpu_count * 2}; deferring restart src={external_src}")
+            elif restart_challenge_if_hung(f"health_fail_streak={challenge_fail_streak};src={external_src}"):
+                challenge_fail_streak = 0
+
         self_ddos_recent = read_recent_self_ddos(state_dir, max_age_sec=30)
 
         # Persist a dependency snapshot for orchestration and debugging.
@@ -405,6 +449,8 @@ def main() -> int:
             'origin_ok': bool(origin_ok),
             'local_domain_ok': bool(local_domain_ok),
             'local_origin_ok': bool(local_origin_ok),
+            'challenge_health_ok': bool(challenge_health_ok),
+            'challenge_fail_streak': int(challenge_fail_streak),
             'external_latency_ms': float(external_latency),
             'p95_ms': float(p95),
             'error_rate': float(error_rate),
@@ -472,6 +518,8 @@ def main() -> int:
             "external_ok": 1.0 if domain_ok else 0.0,
             "local_domain_ok": 1.0 if local_domain_ok else 0.0,
             "local_origin_ok": 1.0 if local_origin_ok else 0.0,
+            "challenge_health_ok": 1.0 if challenge_health_ok else 0.0,
+            "challenge_fail_streak": float(challenge_fail_streak),
             "self_ddos_recent": 1.0 if self_ddos_recent else 0.0,
             "orchestrator_primary": 1.0 if orchestrator_primary else 0.0,
         })

@@ -341,6 +341,67 @@ ServerInfo DatabaseGuard::get_server_info(const std::string& uuid) {
     return info;
 }
 
+std::string DatabaseGuard::get_server_uuid_by_id(int server_id) {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    if (server_id <= 0 || !ensure_connection()) return "";
+
+    std::ostringstream query;
+    query << "SELECT uuid FROM servers WHERE id = " << server_id << " LIMIT 1";
+    if (mysql_query(conn, query.str().c_str()) != 0) {
+        logger.error("get_server_uuid_by_id failed: " + std::string(mysql_error(conn)));
+        return "";
+    }
+
+    MYSQL_RES* result = mysql_store_result(conn);
+    if (!result) return "";
+    MYSQL_ROW row = mysql_fetch_row(result);
+    std::string uuid = (row && row[0]) ? row[0] : "";
+    mysql_free_result(result);
+    return uuid;
+}
+
+bool DatabaseGuard::has_recent_violation(int server_id, int within_minutes) {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    if (server_id <= 0 || !ensure_connection()) return false;
+    if (within_minutes < 1) within_minutes = 1;
+
+    std::ostringstream query;
+    query << "SELECT 1 FROM user_violations WHERE server_id = " << server_id
+          << " AND created_at >= DATE_SUB(NOW(), INTERVAL " << within_minutes
+          << " MINUTE) LIMIT 1";
+    if (mysql_query(conn, query.str().c_str()) != 0) {
+        logger.error("has_recent_violation failed: " + std::string(mysql_error(conn)));
+        return false;
+    }
+
+    MYSQL_RES* result = mysql_store_result(conn);
+    if (!result) return false;
+    MYSQL_ROW row = mysql_fetch_row(result);
+    bool found = row != nullptr;
+    mysql_free_result(result);
+    return found;
+}
+
+bool DatabaseGuard::is_server_owned_by_admin(int server_id) {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    if (server_id <= 0 || !ensure_connection()) return false;
+
+    std::ostringstream query;
+    query << "SELECT 1 FROM servers s JOIN users u ON u.id = s.owner_id "
+          << "WHERE s.id = " << server_id << " AND u.root_admin = 1 LIMIT 1";
+    if (mysql_query(conn, query.str().c_str()) != 0) {
+        logger.error("is_server_owned_by_admin failed: " + std::string(mysql_error(conn)));
+        return false;
+    }
+
+    MYSQL_RES* result = mysql_store_result(conn);
+    if (!result) return false;
+    MYSQL_ROW row = mysql_fetch_row(result);
+    bool owned = row != nullptr;
+    mysql_free_result(result);
+    return owned;
+}
+
 std::vector<std::string> DatabaseGuard::get_all_server_uuids() {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     std::vector<std::string> uuids;
@@ -404,6 +465,134 @@ std::vector<ServerActivityEntry> DatabaseGuard::get_recent_server_activity(int s
 
     mysql_free_result(result);
     return rows;
+}
+
+std::vector<ServerActivityEntry> DatabaseGuard::get_recent_activity(long long after_id, int limit) {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    std::vector<ServerActivityEntry> rows;
+    if (limit <= 0) return rows;
+    if (!ensure_connection()) return rows;
+
+    std::ostringstream query;
+    query << "SELECT al.id, COALESCE(al.event,''), COALESCE(al.ip,''), COALESCE(al.properties,'{}'), "
+          << "COALESCE(al.timestamp,''), COALESCE(al.actor_id,0), COALESCE(MAX(u.username),''), "
+          << "COALESCE(MAX(s.id),0), COALESCE(MAX(s.uuid),''), COALESCE(MAX(s.name),'') "
+          << "FROM activity_logs al "
+          << "LEFT JOIN users u ON u.id = al.actor_id "
+          << "LEFT JOIN activity_log_subjects als ON als.activity_log_id = al.id AND als.subject_type = 'server' "
+          << "LEFT JOIN servers s ON s.id = als.subject_id "
+          << "WHERE al.id > " << after_id << " "
+          << "GROUP BY al.id, al.event, al.ip, al.properties, al.timestamp, al.actor_id "
+          << "ORDER BY al.id ASC LIMIT " << limit;
+
+    if (mysql_query(conn, query.str().c_str()) != 0) {
+        logger.error("get_recent_activity failed: " + std::string(mysql_error(conn)));
+        return rows;
+    }
+
+    MYSQL_RES* result = mysql_store_result(conn);
+    if (!result) return rows;
+
+    MYSQL_ROW row;
+    while ((row = mysql_fetch_row(result)) != nullptr) {
+        ServerActivityEntry entry;
+        entry.id = row[0] ? atoll(row[0]) : 0;
+        entry.event = row[1] ? row[1] : "";
+        entry.ip = row[2] ? row[2] : "";
+        entry.properties_json = row[3] ? row[3] : "{}";
+        entry.timestamp = row[4] ? row[4] : "";
+        entry.actor_id = row[5] ? atoll(row[5]) : 0;
+        entry.username = row[6] ? row[6] : "";
+        entry.server_id = row[7] ? atoi(row[7]) : 0;
+        entry.server_uuid = row[8] ? row[8] : "";
+        entry.server_name = row[9] ? row[9] : "";
+        rows.push_back(entry);
+    }
+
+    mysql_free_result(result);
+    return rows;
+}
+
+long long DatabaseGuard::get_latest_activity_id() {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    if (!ensure_connection()) return 0;
+
+    if (mysql_query(conn, "SELECT COALESCE(MAX(id),0) FROM activity_logs") != 0) {
+        logger.error("get_latest_activity_id failed: " + std::string(mysql_error(conn)));
+        return 0;
+    }
+
+    MYSQL_RES* result = mysql_store_result(conn);
+    if (!result) return 0;
+    MYSQL_ROW row = mysql_fetch_row(result);
+    long long value = (row && row[0]) ? atoll(row[0]) : 0;
+    mysql_free_result(result);
+    return value;
+}
+
+std::vector<ViolationEntry> DatabaseGuard::get_recent_violations(long long after_id, int limit) {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    std::vector<ViolationEntry> rows;
+    if (limit <= 0) return rows;
+    if (!ensure_connection()) return rows;
+
+    std::ostringstream query;
+    query << "SELECT id, COALESCE(user_id,0), COALESCE(username,''), COALESCE(server_id,0), "
+          << "COALESCE(server_uuid,''), COALESCE(server_name,''), COALESCE(violation_type,''), "
+          << "COALESCE(details,''), COALESCE(file_name,''), COALESCE(file_size,0), "
+          << "COALESCE(disk_usage_gb,0), COALESCE(file_count,0), COALESCE(action_taken,''), "
+          << "COALESCE(severity,0), COALESCE(created_at,'') "
+          << "FROM user_violations WHERE id > " << after_id
+          << " ORDER BY id ASC LIMIT " << limit;
+
+    if (mysql_query(conn, query.str().c_str()) != 0) {
+        logger.error("get_recent_violations failed: " + std::string(mysql_error(conn)));
+        return rows;
+    }
+
+    MYSQL_RES* result = mysql_store_result(conn);
+    if (!result) return rows;
+
+    MYSQL_ROW row;
+    while ((row = mysql_fetch_row(result)) != nullptr) {
+        ViolationEntry entry;
+        entry.id = row[0] ? atoll(row[0]) : 0;
+        entry.user_id = row[1] ? atoi(row[1]) : 0;
+        entry.username = row[2] ? row[2] : "";
+        entry.server_id = row[3] ? atoi(row[3]) : 0;
+        entry.server_uuid = row[4] ? row[4] : "";
+        entry.server_name = row[5] ? row[5] : "";
+        entry.violation_type = row[6] ? row[6] : "";
+        entry.details = row[7] ? row[7] : "";
+        entry.file_name = row[8] ? row[8] : "";
+        entry.file_size = row[9] ? atoll(row[9]) : 0;
+        entry.disk_usage_gb = row[10] ? atof(row[10]) : 0.0;
+        entry.file_count = row[11] ? atoi(row[11]) : 0;
+        entry.action_taken = row[12] ? row[12] : "";
+        entry.severity = row[13] ? atoi(row[13]) : 0;
+        entry.created_at = row[14] ? row[14] : "";
+        rows.push_back(entry);
+    }
+
+    mysql_free_result(result);
+    return rows;
+}
+
+long long DatabaseGuard::get_latest_violation_id() {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    if (!ensure_connection()) return 0;
+
+    if (mysql_query(conn, "SELECT COALESCE(MAX(id),0) FROM user_violations") != 0) {
+        logger.error("get_latest_violation_id failed: " + std::string(mysql_error(conn)));
+        return 0;
+    }
+
+    MYSQL_RES* result = mysql_store_result(conn);
+    if (!result) return 0;
+    MYSQL_ROW row = mysql_fetch_row(result);
+    long long value = (row && row[0]) ? atoll(row[0]) : 0;
+    mysql_free_result(result);
+    return value;
 }
 
 bool DatabaseGuard::suspend_server(int server_id, const std::string& reason) {

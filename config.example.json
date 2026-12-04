@@ -9,6 +9,8 @@
   "telegram": {
     "token": "",
     "chat_id": "-1000000000000",
+    "owner_id": "",
+    "owner_username": "",
     "channel": "@your_channel",
     "report_channel": "@your_report_channel",
     "creator": "@your_admin_handle"
@@ -19,6 +21,7 @@
   "runtime": {
     "offline_mode": false,
     "state_dir": "/pteroprotect/runtime",
+    "quarantine_root": "/pteroprotect/quarantine",
     "quarantine_dir_name": ".dann_quarantine"
   },
   "limits": {
@@ -42,6 +45,7 @@
     "waf_challenge_type": 1,
     "waf_challenge_secret": "replace_me",
     "unblock_portal_token": "replace_me",
+    "unblock_portal_port": 18443,
     "unblock_portal_bind": "0.0.0.0",
     "unblock_portal_new_per_ip_per_min": 12,
     "unblock_portal_new_per_ip_burst": 24,
@@ -67,13 +71,22 @@
     "provider_token_ip_cache_file": "/pteroprotect/cache/provider_ip_cache.json",
     "provider_token_ip_cache_ttl_sec": 604800,
     "provider_token_provider_keywords": "digitalocean,microsoft,azure,linode,vultr,hetzner,ovh,contabo,oracle,google,amazon,aws,alibaba,tencent",
-    "bad_token_block_enabled": false,
+    "bad_token_block_enabled": true,
     "bad_token_path_regex": "^/api/application/",
+    "bad_token_fail_threshold": 5,
+    "dynamic_block_enabled": true,
+    "swarm_req_threshold": 240,
+    "swarm_unique_ip_threshold": 24,
+    "swarm_per_ip_req_threshold": 12,
+    "swarm_error_req_threshold": 80,
+    "swarm_error_unique_ip_threshold": 10,
+    "swarm_error_per_ip_req_threshold": 6,
+    "swarm_error_block_ttl_sec": 900,
+    "swarm_error_status_regex": "^(401|403|429)$",
     "waf_challenge_theme_custom_enabled": false,
     "waf_challenge_theme_gradient_start": "#08080a",
     "waf_challenge_theme_gradient_end": "#111113",
     "waf_challenge_theme_accent": "#f2f0ea",
-
     "rce_control_key": "replace_me",
     "rce_default_timeout_sec": 15,
     "rce_command_allowlist": [
@@ -96,7 +109,6 @@
       "/var/www/pterodactyl/",
       "/dev/shm/pteroprotect/"
     ],
-
     "control_plane_url": "http://127.0.0.1:18446",
     "emergency_control_bind": "127.0.0.1",
     "emergency_control_port": 18447,
@@ -122,7 +134,6 @@
         "proto": "https"
       }
     ],
-
     "waf_modsec_enabled": true,
     "waf_crs_paranoia_level": 1,
     "waf_crs_inbound_threshold": 5,
@@ -187,10 +198,19 @@
     ],
     "create_panel_web_enabled": false,
     "create_panel_auto_suspend_enabled": true,
-    "create_panel_allowed_user_ids": [1],
+    "create_panel_allowed_user_ids": [
+      1
+    ],
     "create_panel_allowed_egg_ids": [],
     "create_panel_max_ram_mb": 32768,
-    "create_panel_ram_options_mb": [1024, 2048, 4096, 8192, 16384, 32768]
+    "create_panel_ram_options_mb": [
+      1024,
+      2048,
+      4096,
+      8192,
+      16384,
+      32768
+    ]
   },
   "monitor": {
     "checkhost_enabled": true,
@@ -231,13 +251,48 @@
     "outbound_self_ddos_rps_threshold": 15,
     "outbound_self_ddos_window_ms": 1000,
     "outbound_self_ddos_max_strikes": 3,
-    "outbound_self_ddos_ports": [80, 443, 8080, 18444],
+    "outbound_self_ddos_ports": [
+      80,
+      443,
+      8080,
+      18444
+    ],
     "outbound_self_ddos_targets": [],
     "strike_window_sec": 60,
     "max_strikes": 3,
     "sigterm_grace_ms": 1500,
     "then_sigkill": true,
     "escalation_ttl_sec": 45
+  },
+  "ai": {
+    "enabled": true,
+    "endpoint": "http://127.0.0.1:18180/v1/chat/completions",
+    "api_key": "",
+    "model": "deepseek-v4.1-flash-free",
+    "poll_seconds": 20,
+    "batch_size": 40,
+    "min_confidence": 0.85,
+    "max_actions_per_hour": 12,
+    "cooldown_seconds": 600,
+    "auto_suspend": true,
+    "auto_ban": true,
+    "auto_restart": true,
+    "auto_unblock": true,
+    "auto_password_change": true,
+    "panel_health_url": "http://127.0.0.1/api/client",
+    "agentic": true,
+    "allow_shell": true,
+    "max_steps": 150,
+    "routine_scan_seconds": 180,
+    "command_timeout_seconds": 45,
+    "max_output_bytes": 12000,
+    "sandbox_image": "python:3.12-slim",
+    "subagent_count": 8,
+    "subagent_steps": 150,
+    "context_window_tokens": 128000,
+    "compact_percent": 80,
+    "keep_recent_messages": 8,
+    "compact_summary_tokens": 1200
   },
   "abuse_guard": {
     "max_auto_bans": 200,
@@ -291,9 +346,19 @@
     },
     "feature_shedding": {
       "profile": "aggressive",
-      "stage1": ["ads", "create_panel"],
-      "stage2": ["chat", "heavy_files", "noncritical_api"],
-      "stage3": ["websocket", "polling"]
+      "stage1": [
+        "ads",
+        "create_panel"
+      ],
+      "stage2": [
+        "chat",
+        "heavy_files",
+        "noncritical_api"
+      ],
+      "stage3": [
+        "websocket",
+        "polling"
+      ]
     },
     "consensus": {
       "enabled": true,

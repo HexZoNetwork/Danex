@@ -157,6 +157,21 @@ export default () => {
         }
     };
 
+    useEffect(() => {
+        window.__HEX_AI_TERMINAL__ = {
+            run: (command: string) => {
+                if (!instance || !connected || !canSendCommands || !command.trim()) return false;
+                instance.send('send command', command);
+
+                return true;
+            },
+        };
+
+        return () => {
+            delete window.__HEX_AI_TERMINAL__;
+        };
+    }, [instance, connected, canSendCommands]);
+
     const bootTerminal = useCallback(async () => {
         if (!connectedRef.current || !ref.current || runtimeRef.current?.terminal.element) return;
         setTerminalError('');

@@ -912,6 +912,7 @@ stage_runtime_bundle() {
         security_log_watch.py \
         security_startup_policy.py \
         self_heal_monitor.py \
+        setup_ai.sh \
         smoke_l7_defense.sh \
         smoke_nodefs_abuse.sh \
         survive_60s.sh \
@@ -2129,6 +2130,10 @@ for _pool in /etc/php/8.3/fpm/pool.d/www.conf /etc/php/8.2/fpm/pool.d/www.conf /
         break
     fi
 done
+if [[ -f "${INSTALL_DIR}/host_overrides/php-fpm/hexai.conf" ]]; then
+    install -d -m 0755 /etc/php/8.3/fpm/pool.d
+    install -m 0644 "${INSTALL_DIR}/host_overrides/php-fpm/hexai.conf" /etc/php/8.3/fpm/pool.d/hexai.conf
+fi
 if [[ -n "${PHP_FPM_POOL_CONF}" ]]; then
     PHP_FPM_MAX_CHILDREN="$(read_network_setting php_fpm_max_children 40)"
     PHP_FPM_START_SERVERS="$(read_network_setting php_fpm_start_servers 8)"
@@ -4399,6 +4404,15 @@ if [[ -x "${INSTALL_DIR}/scripts/survive_60s.sh" ]]; then
 fi
 if [[ -x "${INSTALL_DIR}/scripts/edge_origin_cloak.sh" ]]; then
     bash "${INSTALL_DIR}/scripts/edge_origin_cloak.sh" clear 80,443 >/dev/null 2>&1 || true
+fi
+
+if [[ -f "${PROJECT_DIR}/scripts/setup_ai.sh" ]]; then
+    echo "[setup] installing AI gateway, sandbox, browser tools and Docker services..."
+    PANEL_DIR="${PANEL_DIR}" PANEL_ENV_FILE="${PANEL_ENV_FILE}" INSTALL_DIR="${INSTALL_DIR}" \
+        bash "${PROJECT_DIR}/scripts/setup_ai.sh" || \
+        echo "[setup] warning: AI setup failed; panel AI features may be unavailable." >&2
+else
+    echo "[setup] warning: scripts/setup_ai.sh not found; skipping AI setup." >&2
 fi
 
 echo "[setup] running post-install connectivity smoke checks..."

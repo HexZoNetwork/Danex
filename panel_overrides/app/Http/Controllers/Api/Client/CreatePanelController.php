@@ -270,6 +270,10 @@ class CreatePanelController extends ClientApiController
                 $first = (string) ($parts[1] ?? $parts[0]);
             }
 
+            if (preg_match('~(?:ghcr\.io|docker\.io|quay\.io|registry\.[A-Za-z0-9.-]+)/[^\s|]+~i', $first, $matches)) {
+                $first = $matches[0];
+            }
+
             return trim($first);
         }
 

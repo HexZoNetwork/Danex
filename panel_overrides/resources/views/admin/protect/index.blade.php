@@ -176,9 +176,8 @@
         <div class="box box-danger">
             <div class="box-header with-border"><h3 class="box-title">Offline Server Cleanup</h3></div>
             <div class="box-body">
-                <p class="text-danger">Deletes offline, suspended servers only when the server carries the Create Panel marker AND its owner is a panel-created non-admin. Servers created in the last 15 minutes are skipped.</p>
-                <p class="text-muted">User deletion is disabled by default. Enable it only if you also want empty panel-created non-admin owners removed. Admin users and user #1 are never deleted.</p>
-                <p class="text-muted">Dry-run is on by default and only reports what would be deleted. Uncheck it to perform a destructive run.</p>
+                <p class="text-danger">Deletes offline, suspended servers owned by non-admin users. The Create Panel marker is also accepted. Servers created in the last 15 minutes are skipped.</p>
+                <p class="text-muted">User deletion is disabled by default. Enable it to remove empty non-admin users after the server pass. Admin users and user #1 are never deleted.</p>
                 @if(isset($latestCleanupRun) && $latestCleanupRun)
                     <div id="cleanup-run-status" class="alert alert-info" data-status-url="{{ route('admin.protect.create_panel_cleanup.status', $latestCleanupRun->id) }}">
                         <strong>Latest cleanup job #{{ $latestCleanupRun->id }}:</strong>
@@ -192,20 +191,20 @@
                         <div class="small text-muted" data-cleanup-field="message">{{ implode(' | ', (array) ($latestCleanupRun->messages ?? [])) }}</div>
                     </div>
                 @endif
-                <form method="POST" action="{{ route('admin.protect.create_panel_cleanup') }}" data-confirm-action="Queue offline cleanup job. This can delete eligible offline servers. Type CLEANUP to continue." data-confirm-token="CLEANUP">
+                <form method="POST" action="{{ route('admin.protect.create_panel_cleanup') }}">
                     @csrf
                     <input type="hidden" name="protect_token" value="{{ $postProtectToken ?? '' }}" />
-                    <label class="checkbox-inline" style="display:block;margin:8px 0;">
-                        <input type="checkbox" name="dry_run" value="1" checked /> Dry run (preview only)
-                    </label>
-                    <input type="hidden" name="guard_confirm" value="CLEANUP" />
                     <div class="form-group">
-                        <label for="protect-cleanup-reason">Action Guard reason (at least 10 characters)</label>
-                        <input id="protect-cleanup-reason" type="text" class="form-control" name="guard_reason" minlength="10" maxlength="500" required />
+                        <label for="protect-cleanup-confirm">Type CLEANUP to confirm</label>
+                        <input id="protect-cleanup-confirm" type="text" class="form-control" name="guard_confirm" value="" pattern="CLEANUP" autocomplete="off" required />
                     </div>
                     <label class="checkbox-inline" style="display:block;margin:8px 0;">
-                        <input type="checkbox" name="allow_user_deletion" value="1" /> Also delete empty panel-created users
+                        <input type="checkbox" name="allow_user_deletion" value="1" /> Also delete empty non-admin users
                     </label>
+                    <div class="form-group">
+                        <label for="protect-cleanup-reason">Reason</label>
+                        <input id="protect-cleanup-reason" type="text" class="form-control" name="guard_reason" minlength="10" maxlength="500" required />
+                    </div>
                     <button type="submit" class="btn btn-danger">Queue Offline Cleanup Job</button>
                 </form>
             </div>

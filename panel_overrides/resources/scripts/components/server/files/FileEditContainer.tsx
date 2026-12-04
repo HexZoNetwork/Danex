@@ -51,6 +51,7 @@ type FileCacheEntry = {
 type BubblePanel = 'files' | 'console';
 type BottomDockPanel = 'problems' | BubblePanel;
 type ResizeTarget = 'files' | 'console' | null;
+type EditorApi = { get: () => string; set: (content: string) => void; focus: () => void };
 type BubblePosition = { x: number; y: number };
 type BubbleDrag = { panel: BubblePanel; offsetX: number; offsetY: number; startX: number; startY: number; moved: boolean };
 type DirectoryFiles = Record<string, QuickFile[]>;
@@ -645,6 +646,8 @@ export default () => {
     const bubbleLayerRef = useRef<HTMLDivElement>(null);
     const bottomDockRef = useRef<HTMLDivElement>(null);
     const suppressBubbleClick = useRef(false);
+    const editorApiRef = useRef<EditorApi | null>(null);
+    const saveRef = useRef<() => void>(() => undefined);
     const currentPath = hashToPath(hash);
     const problems = parseSyntaxProblems(currentPath || 'New file', content, mode);
     const bindFileContent = useCallback((value: () => Promise<string>) => {
@@ -770,6 +773,24 @@ export default () => {
             })
             .then(() => setLoading(false));
     };
+    saveRef.current = save;
+
+    useEffect(() => {
+        window.__HEX_AI_EDITOR__ = {
+            filename: currentPath,
+            get: () => editorApiRef.current?.get() ?? null,
+            set: (next: string) => {
+                editorApiRef.current?.set(next);
+            },
+            save: () => saveRef.current(),
+        };
+
+        return () => {
+            if (window.__HEX_AI_EDITOR__?.filename === currentPath) {
+                delete window.__HEX_AI_EDITOR__;
+            }
+        };
+    }, [currentPath]);
 
     const saveSplit = () => {
         const fetchContent = fetchSplitContent.current;
@@ -1101,6 +1122,9 @@ export default () => {
                                         initialContent={content}
                                         onContentChanged={setContent}
                                         fetchContent={bindFileContent}
+                                        onReady={(api: EditorApi | null) => {
+                                            editorApiRef.current = api;
+                                        }}
                                         onContentSaved={() => {
                                             if (action !== 'edit') {
                                                 setModalVisible(true);

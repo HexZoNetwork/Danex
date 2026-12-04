@@ -101,9 +101,9 @@ class SetSecurityHeaders
             'https://static.cloudflareinsights.com',
         ];
 
-        if ($request->is('server/*/files/edit*')) {
-            // The in-browser ESLint linter used by the file editor validates rule schemas through Ajv,
-            // which requires eval/new Function. Keep this exception scoped to the file editor route only.
+        if ($request->is('server/*')) {
+            // Ajv compiles the server startup-variable and file-editor schemas with eval/new Function.
+            // Keep this exception scoped to authenticated server pages instead of the whole panel.
             $scriptSources[] = "'unsafe-eval'";
         }
 

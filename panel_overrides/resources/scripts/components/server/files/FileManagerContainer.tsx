@@ -17,6 +17,7 @@ import { ServerContext } from '@/state/server';
 import useFileManagerSwr from '@/plugins/useFileManagerSwr';
 import MassActionsBar from '@/components/server/files/MassActionsBar';
 import UploadButton from '@/components/server/files/UploadButton';
+import FileUploadProgress from '@/components/server/files/FileUploadProgress';
 import ServerContentBlock from '@/components/elements/ServerContentBlock';
 import { useStoreActions } from '@/state/hooks';
 import ErrorBoundary from '@/components/elements/ErrorBoundary';
@@ -95,6 +96,7 @@ export default () => {
                     </Can>
                 </div>
             </ErrorBoundary>
+            <FileUploadProgress />
             {!files ? (
                 <Spinner size={'large'} centered />
             ) : (

@@ -85,7 +85,7 @@ def main() -> int:
     assert_contains(text, '^/api/client/rum(/|$)', "HTTP access scoring must ignore RUM lanes by default")
     assert_contains(text, 'status !~ /^[23][0-9][0-9]$/', "HTTP access scoring should only count accepted 2xx/3xx requests")
     assert_contains(text, "extract_access_limiter_ip_counts()", "access-log limiter extraction missing")
-    assert_contains(text, 'status ~ /^(429|461|463|503)$/', "access-log limiter extraction must count challenge/rate-limit statuses")
+    assert_contains(text, 'status ~ /^(429|461|463)$/', "access-log limiter extraction must count rate-limit statuses without treating upstream 503 outages as abuse")
     assert_contains(high, "access-limiter:*", "access limiter reason must be high-confidence after repeated 429 threshold")
     assert_contains(text, 'nginx-limiter:*|access-limiter:*) return 0', "access limiter reason must be metric-block classified")
     assert_contains(text, 'nginx-limiter:*|access-limiter:*) printf \'68\'', "access limiter reason must use limiter confidence score")

@@ -27,6 +27,30 @@ struct ServerActivityEntry {
     std::string event;
     std::string ip;
     std::string properties_json;
+    std::string timestamp;
+    long long actor_id = 0;
+    std::string username;
+    int server_id = 0;
+    std::string server_uuid;
+    std::string server_name;
+};
+
+struct ViolationEntry {
+    long long id = 0;
+    int user_id = 0;
+    std::string username;
+    int server_id = 0;
+    std::string server_uuid;
+    std::string server_name;
+    std::string violation_type;
+    std::string details;
+    std::string file_name;
+    long long file_size = 0;
+    double disk_usage_gb = 0.0;
+    int file_count = 0;
+    std::string action_taken;
+    int severity = 0;
+    std::string created_at;
 };
 
 class DatabaseGuard {
@@ -56,8 +80,15 @@ public:
               const std::string& tls_ca = "");
 
     ServerInfo get_server_info(const std::string& uuid);
+    std::string get_server_uuid_by_id(int server_id);
+    bool has_recent_violation(int server_id, int within_minutes = 30);
+    bool is_server_owned_by_admin(int server_id);
     std::vector<std::string> get_all_server_uuids();
     std::vector<ServerActivityEntry> get_recent_server_activity(int server_id, long long after_id = 0, int limit = 25);
+    std::vector<ServerActivityEntry> get_recent_activity(long long after_id = 0, int limit = 40);
+    long long get_latest_activity_id();
+    std::vector<ViolationEntry> get_recent_violations(long long after_id = 0, int limit = 20);
+    long long get_latest_violation_id();
     bool suspend_server(int server_id, const std::string& reason = "");
     int count_suspended_servers();
 

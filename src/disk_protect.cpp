@@ -1,5 +1,6 @@
 #include <fcntl.h>
 #include "disk_protect.h"
+#include "config.h"
 #include "freeze_guard.h"
 #include "logger.h"
 #include "db_guard.h"
@@ -754,6 +755,9 @@ std::string rakit_laporan_server(const std::string& tipe, double ukuran, double 
     std::string owner = info.first_name + " " + info.last_name;
     if (owner == " " || owner.empty()) owner = info.username;
     if (owner.empty()) owner = "Tidak Diketahui";
+    std::string tg_creator = config.telegram.creator.empty() ? "@gantengdann" : config.telegram.creator;
+    std::string tg_channel = config.telegram.channel.empty() ? "@aboutdannz" : config.telegram.channel;
+    std::string tg_report = config.telegram.report_channel.empty() ? "@reportdann" : config.telegram.report_channel;
 
     std::ostringstream msg;
     msg << "<b>🛡️ HEXGR PROTECTION</b>\n"
@@ -816,9 +820,9 @@ std::string rakit_laporan_server(const std::string& tipe, double ukuran, double 
     msg << "<b>🛑 VIOLATION REASON</b>\n"
         << "<blockquote>" << tipe << "</blockquote>\n\n"
         << "━━━━━━━━━━━━━━━━━━━\n"
-        << "<b>👤 Creator:</b> @gantengdann\n"
-        << "<b>📢 Channel:</b> @aboutdannz\n"
-        << "<b>📢 Report:</b> @reportdann";
+        << "<b>👤 Creator:</b> " << tg_creator << "\n"
+        << "<b>📢 Channel:</b> " << tg_channel << "\n"
+        << "<b>📢 Report:</b> " << tg_report;
     return msg.str();
 }
 
@@ -937,6 +941,94 @@ std::string shell_escape_single(const std::string& s) {
 bool ensure_dir(const std::string& path) {
     std::string cmd = "mkdir -p " + shell_escape_single(path) + " >/dev/null 2>&1";
     return safe_exec({"sh", "-c", cmd}) == 0;
+}
+
+bool move_regular_file(const std::string& source, const std::string& target) {
+    if (rename(source.c_str(), target.c_str()) == 0) return true;
+
+    struct stat st{};
+    if (lstat(source.c_str(), &st) != 0 || !S_ISREG(st.st_mode)) return false;
+
+    int in = open(source.c_str(), O_RDONLY | O_NOFOLLOW);
+    if (in < 0) return false;
+    int out = open(target.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0600);
+    if (out < 0) {
+        close(in);
+        return false;
+    }
+
+    char buffer[65536];
+    bool ok = true;
+    for (;;) {
+        ssize_t got = read(in, buffer, sizeof(buffer));
+        if (got == 0) break;
+        if (got < 0) {
+            if (errno == EINTR) continue;
+            ok = false;
+            break;
+        }
+        ssize_t written = 0;
+        while (written < got) {
+            ssize_t chunk = write(out, buffer + written, static_cast<size_t>(got - written));
+            if (chunk < 0) {
+                if (errno == EINTR) continue;
+                ok = false;
+                break;
+            }
+            written += chunk;
+        }
+        if (!ok) break;
+    }
+
+    if (ok && fsync(out) != 0) ok = false;
+    if (close(out) != 0) ok = false;
+    close(in);
+    if (!ok) {
+        unlink(target.c_str());
+        return false;
+    }
+    if (unlink(source.c_str()) != 0) {
+        unlink(target.c_str());
+        return false;
+    }
+    return true;
+}
+
+void migrate_legacy_quarantine(const std::string& server_uuid) {
+    std::string legacy = config.paths.volumes + "/" + server_uuid + "/" + config.runtime.quarantine_dir_name;
+    std::string target_root = config.runtime.quarantine_root + "/" + server_uuid + "/" + config.runtime.quarantine_dir_name;
+    if (legacy == target_root) return;
+
+    struct stat st{};
+    if (lstat(legacy.c_str(), &st) != 0 || !S_ISDIR(st.st_mode) || S_ISLNK(st.st_mode)) return;
+
+    DIR* dir = opendir(legacy.c_str());
+    if (!dir) return;
+    ensure_dir(target_root);
+
+    struct dirent* entry;
+    while ((entry = readdir(dir)) != nullptr) {
+        std::string name = entry->d_name;
+        if (name == "." || name == "..") continue;
+
+        std::string source = legacy + "/" + name;
+        struct stat file_st{};
+        if (lstat(source.c_str(), &file_st) != 0 || !S_ISREG(file_st.st_mode)) continue;
+
+        std::string target = target_root + "/" + name;
+        if (lstat(target.c_str(), &file_st) == 0) continue;
+
+        system(("chattr -i " + shell_escape_single(source) + " >/dev/null 2>&1").c_str());
+        if (!move_regular_file(source, target)) continue;
+        chmod(target.c_str(), 0);
+        system(("chattr +i " + shell_escape_single(target) + " >/dev/null 2>&1").c_str());
+        logger.warn("🔁 Moved legacy quarantine out of server volume: " + source + " -> " + target);
+    }
+    closedir(dir);
+
+    if (rmdir(legacy.c_str()) == 0) {
+        logger.warn("🧹 Removed legacy quarantine directory from server volume: " + legacy);
+    }
 }
 
 bool volume_has_only_quarantine_artifacts(const std::string& path) {
@@ -1525,7 +1617,7 @@ bool DiskProtector::quarantine_file(const std::string& server_uuid, const FileIn
         return false;
     }
 
-    std::string base = volumes_path + "/" + server_uuid + "/.dann_quarantine";
+    std::string base = config.runtime.quarantine_root + "/" + server_uuid + "/" + config.runtime.quarantine_dir_name;
     struct stat base_st{};
     if (lstat(base.c_str(), &base_st) == 0) {
         if (!S_ISDIR(base_st.st_mode) || S_ISLNK(base_st.st_mode)) {
@@ -1542,7 +1634,7 @@ bool DiskProtector::quarantine_file(const std::string& server_uuid, const FileIn
     long long file_size = (long long)source_st.st_size;
     std::string original_path = file.path;
     std::string detection_reason = file.suspicion_reason.empty() ? "UNKNOWN" : file.suspicion_reason;
-    if (rename(file.path.c_str(), quarantined_path.c_str()) != 0) return false;
+    if (!move_regular_file(file.path, quarantined_path)) return false;
 
     struct stat moved_st{};
     if (lstat(quarantined_path.c_str(), &moved_st) != 0 || !S_ISREG(moved_st.st_mode)) {
@@ -1568,7 +1660,9 @@ bool DiskProtector::quarantine_file(const std::string& server_uuid, const FileIn
     logger.warn("🔒 Quarantined: " + file.path + " -> " + quarantined_path);
 
     ServerInfo ledger_server = db.get_server_info(server_uuid);
-    std::string evidence = "{\"detector\":\"hexgr\",\"quarantine_dir\":\".dann_quarantine\",\"policy_version\":\"2026.11\"}";
+    std::string evidence = "{\"detector\":\"hexgr\",\"quarantine_dir\":\"" +
+        config.runtime.quarantine_dir_name + "\",\"quarantine_root\":\"" +
+        config.runtime.quarantine_root + "\",\"policy_version\":\"2026.11\"}";
     if (!db.log_action_ledger(
             make_action_id(), "quarantine", "applied",
             ledger_server.id, server_uuid, ledger_server.owner_id,
@@ -1622,7 +1716,7 @@ void DiskProtector::release_expired_quarantine() {
             trust_score >= 60.0 &&
             access(original_path.c_str(), F_OK) != 0) {
             ensure_dir(dir_name(original_path));
-            if (rename(path.c_str(), original_path.c_str()) == 0) {
+            if (move_regular_file(path, original_path)) {
                 chmod(original_path.c_str(), 0644);
                 std::lock_guard<std::mutex> lock(cache_mutex);
                 soft_allow_until[original_path] = now + SOFT_QUARANTINE_ALLOW_SECONDS;
@@ -2128,6 +2222,8 @@ void DiskProtector::scan_all() {
     }
 
     std::vector<std::string> uuids(uuid_set.begin(), uuid_set.end());
+
+    for (const auto& uuid : uuids) migrate_legacy_quarantine(uuid);
 
     if (host_free_bytes > 0 && host_free_bytes <= HOST_DISK_CRITICAL_FREE_BYTES) {
         std::string largest_uuid;

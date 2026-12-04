@@ -3,6 +3,7 @@
 #include <netdb.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <poll.h>
 #include <mysql/mysql.h>
 #include <openssl/evp.h>
 #include <openssl/hmac.h>
@@ -118,6 +119,11 @@ struct SessionRec {
 
 static std::atomic<bool> g_running(true);
 static std::atomic<int> g_active_workers(0);
+static std::atomic<long long> g_accept_heartbeat(0);
+static std::atomic<long long> g_last_emfile_log(0);
+static std::mutex g_db_auth_gate_mu;
+static int g_db_auth_inflight = 0;
+static constexpr int kMaxDbAuthInflight = 8;
 static std::mutex g_nonce_mu;
 static std::map<std::string, NonceRec> g_nonce_map;
 static std::mutex g_session_mu;
@@ -180,6 +186,7 @@ static std::string sha256_hex(const std::string& input);
 static std::string ip_prefix_of(const std::string& ip, int v4_prefix_bits, int v6_prefix_bits);
 static bool ip_in_same_prefix(const std::string& a, const std::string& b, int v4_prefix_bits, int v6_prefix_bits);
 static void handle_client(int fd, std::string remote_ip);
+static void log_event_json(const std::string& event, const json& fields = json::object());
 
 static inline std::string trim(const std::string& in) {
     std::size_t b = 0;
@@ -644,6 +651,20 @@ static bool is_valid_panel_api_bearer(const Settings& s, const std::string& toke
     if (!is_panel_api_token_format(token)) return false;
     if (token_cache_contains_valid_api_token(token)) return true;
     if (token_cache_contains_invalid_api_token(token)) return false;
+    {
+        std::lock_guard<std::mutex> gate(g_db_auth_gate_mu);
+        if (g_db_auth_inflight >= kMaxDbAuthInflight) {
+            log_event_json("panel_auth_saturated", {{"inflight", g_db_auth_inflight}});
+            return false;
+        }
+        ++g_db_auth_inflight;
+    }
+    struct DbAuthSlot {
+        ~DbAuthSlot() {
+            std::lock_guard<std::mutex> gate(g_db_auth_gate_mu);
+            if (g_db_auth_inflight > 0) --g_db_auth_inflight;
+        }
+    } db_auth_slot;
     MYSQL* conn = mysql_init(nullptr);
     if (!conn) return false;
     bool ok = false;
@@ -652,6 +673,12 @@ static bool is_valid_panel_api_bearer(const Settings& s, const std::string& toke
         mysql_close(conn);
         return false;
     }
+    unsigned int connect_timeout = 2;
+    unsigned int read_timeout = 2;
+    unsigned int write_timeout = 2;
+    (void)mysql_options(conn, MYSQL_OPT_CONNECT_TIMEOUT, &connect_timeout);
+    (void)mysql_options(conn, MYSQL_OPT_READ_TIMEOUT, &read_timeout);
+    (void)mysql_options(conn, MYSQL_OPT_WRITE_TIMEOUT, &write_timeout);
     if (!s.db_ssl_ca.empty() && mysql_options(conn, MYSQL_OPT_SSL_CA, s.db_ssl_ca.c_str()) != 0) {
         mysql_close(conn);
         return false;
@@ -1089,7 +1116,7 @@ static std::string json_get_string(const json& root, const std::string& key, con
     return fallback;
 }
 
-static void log_event_json(const std::string& event, const json& fields = json::object()) {
+static void log_event_json(const std::string& event, const json& fields) {
     json out = json::object();
     out["ts"] = static_cast<long long>(std::time(nullptr));
     out["event"] = event;
@@ -2708,7 +2735,14 @@ static void handle_client(int fd, std::string remote_ip) {
         const bool provider_degraded = s.provider_token_gate_enabled && s.provider_token_cidrs.empty();
         const bool provider_stale = s.provider_token_gate_enabled && cache_present &&
             cache_age_sec > s.provider_token_cache_max_age_sec;
+        std::size_t queued_clients = 0;
+        {
+            std::lock_guard<std::mutex> lock(g_client_queue_mu);
+            queued_clients = g_client_queue.size();
+        }
         std::string body = std::string("{\"ok\":true,\"enabled\":") + (s.enabled ? "true" : "false") +
+            ",\"workers_busy\":" + std::to_string(g_active_workers.load()) +
+            ",\"queued_clients\":" + std::to_string(queued_clients) +
             ",\"provider_gate\":{\"enabled\":" + (s.provider_token_gate_enabled ? "true" : "false") +
             ",\"cidr_count\":" + std::to_string(s.provider_token_cidrs.size()) +
             ",\"degraded\":" + (provider_degraded ? "true" : "false") +
@@ -3615,7 +3649,27 @@ static void challenge_worker_loop() {
             client = g_client_queue.front();
             g_client_queue.pop();
         }
-        if (client.fd >= 0) handle_client(client.fd, client.ip);
+        if (client.fd >= 0) {
+            ++g_active_workers;
+            handle_client(client.fd, client.ip);
+            --g_active_workers;
+        }
+    }
+}
+
+static void challenge_watchdog_loop() {
+    while (g_running) {
+        std::this_thread::sleep_for(std::chrono::seconds(5));
+        if (!g_running) return;
+        const long long beat = g_accept_heartbeat.load(std::memory_order_relaxed);
+        if (beat == 0) continue;
+        const long long now = static_cast<long long>(std::time(nullptr));
+        if (now - beat > 20) {
+            const char msg[] = "challenge_guard: accept loop stalled >20s, exiting for systemd restart\n";
+            const ssize_t ignored = ::write(STDERR_FILENO, msg, sizeof(msg) - 1);
+            (void)ignored;
+            _exit(75);
+        }
     }
 }
 
@@ -3677,18 +3731,50 @@ int main() {
         workers.emplace_back(challenge_worker_loop);
     }
 
+    g_accept_heartbeat.store(static_cast<long long>(std::time(nullptr)), std::memory_order_relaxed);
+    std::thread watchdog(challenge_watchdog_loop);
+    watchdog.detach();
+
+    struct pollfd listen_poll {};
+    listen_poll.fd = server_fd;
+    listen_poll.events = POLLIN;
+
     while (g_running) {
+        int poll_rc = poll(&listen_poll, 1, 500);
+        if (poll_rc < 0) {
+            if (errno == EINTR) continue;
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            continue;
+        }
+        if (poll_rc == 0 || !(listen_poll.revents & POLLIN)) {
+            g_accept_heartbeat.store(static_cast<long long>(std::time(nullptr)), std::memory_order_relaxed);
+            continue;
+        }
         sockaddr_in cli{};
         socklen_t cl = sizeof(cli);
         int fd = accept(server_fd, reinterpret_cast<sockaddr*>(&cli), &cl);
         if (fd < 0) {
-            if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) {
-                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            if (errno == EINTR) continue;
+            if (errno == EAGAIN || errno == EWOULDBLOCK) {
+                g_accept_heartbeat.store(static_cast<long long>(std::time(nullptr)), std::memory_order_relaxed);
+                continue;
+            }
+            if (errno == EMFILE || errno == ENFILE) {
+                const long long now = static_cast<long long>(std::time(nullptr));
+                long long last = g_last_emfile_log.load(std::memory_order_relaxed);
+                if (now - last >= 5 &&
+                    g_last_emfile_log.compare_exchange_strong(last, now, std::memory_order_relaxed)) {
+                    const char msg[] = "challenge_guard: accept failed, file descriptor limit reached\n";
+                    const ssize_t ignored = ::write(STDERR_FILENO, msg, sizeof(msg) - 1);
+                    (void)ignored;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
                 continue;
             }
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
             continue;
         }
+        g_accept_heartbeat.store(static_cast<long long>(std::time(nullptr)), std::memory_order_relaxed);
         timeval rcv_tv{};
         rcv_tv.tv_sec = kClientReadTimeoutSec;
         timeval snd_tv{};

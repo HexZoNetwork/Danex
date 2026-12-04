@@ -4,9 +4,40 @@
 #include <iomanip>
 #include <sstream>
 #include <ctime>
+#include <cstring>
+#include <cctype>
 #include <sys/stat.h>
 
 namespace {
+std::string redact_secret_text(const std::string& msg) {
+    std::string out = msg;
+    std::string lower = msg;
+    for (char& c : lower) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    static const char* keys[] = {
+        "db_password", "password", "passwd", "api_key", "apikey", "secret",
+        "token", "authorization", "bearer", "ptla_", "ptlc_", "ai_upstream_key"
+    };
+    for (const char* key : keys) {
+        size_t pos = lower.find(key);
+        while (pos != std::string::npos) {
+            size_t key_len = std::strlen(key);
+            size_t sep = lower.find_first_of("=:", pos + key_len);
+            if (sep != std::string::npos && sep < pos + key_len + 16) {
+                size_t start = sep + 1;
+                while (start < out.size() && (out[start] == ' ' || out[start] == '"' || out[start] == '\'')) ++start;
+                size_t end = out.find_first_of(" \t\r\n,;&\"'", start);
+                if (end == std::string::npos) end = out.size();
+                if (end > start + 3) {
+                    out.replace(start, end - start, "[REDACTED]");
+                    lower.replace(start, end - start, "[REDACTED]");
+                }
+            }
+            pos = lower.find(key, pos + key_len);
+        }
+    }
+    return out;
+}
+
 std::string sanitize_log_message(const std::string& msg) {
     std::string out;
     out.reserve(msg.size());
@@ -19,7 +50,7 @@ std::string sanitize_log_message(const std::string& msg) {
             out += static_cast<char>(c);
         }
     }
-    return out;
+    return redact_secret_text(out);
 }
 } // namespace
 

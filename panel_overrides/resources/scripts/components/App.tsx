@@ -13,6 +13,7 @@ import AuthenticatedRoute from '@/components/elements/AuthenticatedRoute';
 import { ServerContext } from '@/state/server';
 import '@/assets/tailwind.css';
 import Spinner from '@/components/elements/Spinner';
+import AiChatDock from '@/components/ai/AiChatDock';
 
 const DashboardRouter = lazy(() => import(/* webpackChunkName: "dashboard-panel" */ '@/routers/DashboardRouter'));
 const ServerRouter = lazy(() => import(/* webpackChunkName: "server" */ '@/routers/ServerRouter'));
@@ -82,6 +83,14 @@ const App = () => {
         loadRum();
     }, []);
 
+    useEffect(() => {
+        window.__HEX_AI_NAVIGATE__ = (path: string) => history.push(path);
+
+        return () => {
+            delete window.__HEX_AI_NAVIGATE__;
+        };
+    }, []);
+
     return (
         <>
             <GlobalStylesheet />
@@ -113,6 +122,7 @@ const App = () => {
                         </Switch>
                     </Router>
                 </div>
+                {PterodactylUser && <AiChatDock />}
             </StoreProvider>
         </>
     );

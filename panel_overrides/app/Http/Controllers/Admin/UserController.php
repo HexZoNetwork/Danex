@@ -121,9 +121,6 @@ class UserController extends Controller
     public function store(NewUserFormRequest $request): RedirectResponse
     {
         $data = $request->normalize();
-        if ((int) $request->user()->id !== 1) {
-            $data['root_admin'] = false;
-        }
 
         $user = $this->creationService->handle($data);
         $this->ownership->remember('users', (int) $user->id, (int) $request->user()->id);
@@ -140,8 +137,6 @@ class UserController extends Controller
         $data = $request->normalize();
         if ((int) $user->id === 1) {
             $data['root_admin'] = true;
-        } elseif ((int) $request->user()->id !== 1) {
-            $data['root_admin'] = false;
         }
 
         $this->updateService

@@ -156,6 +156,9 @@ class GuardSuspensionCommand extends Command
         if ($action === SuspensionService::ACTION_UNSUSPEND) {
             return;
         }
+        if (str_starts_with($reason, 'ai:')) {
+            return;
+        }
 
         $config = $this->loadTelegramConfig();
         if ($config === null) {

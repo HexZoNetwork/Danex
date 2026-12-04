@@ -79,8 +79,6 @@ class UserController extends ApplicationApiController
         $data = $request->validated();
         if ((int) $user->id === 1) {
             $data['root_admin'] = true;
-        } elseif ((int) $request->user()->id !== 1) {
-            $data['root_admin'] = false;
         }
 
         $this->updateService->setUserLevel(User::USER_LEVEL_ADMIN);
@@ -95,9 +93,6 @@ class UserController extends ApplicationApiController
     public function store(StoreUserRequest $request): JsonResponse
     {
         $data = $request->validated();
-        if ((int) $request->user()->id !== 1) {
-            $data['root_admin'] = false;
-        }
 
         $user = $this->creationService->handle($data);
         $this->ownership->remember('users', (int) $user->id, (int) $request->user()->id, $this->tokenIdentifier($request));

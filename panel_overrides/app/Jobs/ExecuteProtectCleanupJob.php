@@ -39,6 +39,16 @@ class ExecuteProtectCleanupJob implements ShouldQueue
             return;
         }
 
+        $dryRun = $run->dry_run === null ? true : (bool) $run->dry_run;
+        $allowUserDeletion = (bool) ($run->allow_user_deletion ?? false);
+        $graceSeconds = 900;
+
+        $run->forceFill([
+            'status' => ProtectCleanupRun::STATUS_RUNNING,
+            'started_at' => now(),
+            'messages' => ['Cleanup worker picked up the job.'],
+        ])->save();
+
         $requester = User::query()->find((int) $run->user_id);
         if (!$requester || !$requester->root_admin) {
             $run->forceFill([
@@ -50,13 +60,7 @@ class ExecuteProtectCleanupJob implements ShouldQueue
             return;
         }
 
-        $dryRun = $run->dry_run === null ? true : (bool) $run->dry_run;
-        $allowUserDeletion = (bool) ($run->allow_user_deletion ?? false);
-        $graceSeconds = 900;
-
         $run->forceFill([
-            'status' => ProtectCleanupRun::STATUS_RUNNING,
-            'started_at' => now(),
             'messages' => [sprintf(
                 'Cleanup started on server worker (%s mode).',
                 $dryRun ? 'dry-run' : 'destructive'
@@ -66,9 +70,10 @@ class ExecuteProtectCleanupJob implements ShouldQueue
         $ownerIds = [];
         $failures = [];
         $notes = [];
+        $wouldDeleteServerIds = [];
 
         try {
-            Server::query()->with('user')->orderBy('id')->chunkById(25, function ($servers) use ($daemonServerRepository, $serverDeletionService, &$ownerIds, &$failures, &$notes, $run, $dryRun, $graceSeconds) {
+            Server::query()->with('user')->orderBy('id')->chunkById(25, function ($servers) use ($daemonServerRepository, $serverDeletionService, &$ownerIds, &$failures, &$notes, &$wouldDeleteServerIds, $run, $dryRun, $graceSeconds) {
                 foreach ($servers as $server) {
                     $run->increment('checked_servers');
                     $state = null;
@@ -89,11 +94,14 @@ class ExecuteProtectCleanupJob implements ShouldQueue
                     $isOffline = $state === 'offline';
                     $isSuspended = (string) $server->status === Server::STATUS_SUSPENDED;
 
-                    // The description marker is user-editable, so never delete a
-                    // server unless its owner is also panel-created and non-admin.
-                    if (!$isPanelCreated || !$isPanelOwner || $isRootOwner) {
+                    // A server is eligible when it was created through the panel
+                    // marker flow or when it is explicitly suspended and owned by
+                    // a non-admin. The marker path is kept for compatibility.
+                    $eligibleByMarker = $isPanelCreated && $isPanelOwner && !$isRootOwner;
+                    $eligibleBySuspension = $isSuspended && !$isRootOwner;
+                    if (!$eligibleByMarker && !$eligibleBySuspension) {
                         $run->increment('skipped_unverified');
-                        $notes[] = sprintf('server #%d skipped: marker/owner not eligible', (int) $server->id);
+                        $notes[] = sprintf('server #%d skipped: not a suspended non-admin server', (int) $server->id);
                         $this->flushMessages($run, $failures, $notes);
                         continue;
                     }
@@ -109,6 +117,7 @@ class ExecuteProtectCleanupJob implements ShouldQueue
                     }
 
                     if ($dryRun) {
+                        $wouldDeleteServerIds[(int) $server->id] = true;
                         $notes[] = sprintf(
                             'dry-run: would delete server #%d (owner #%d, state %s)',
                             (int) $server->id,
@@ -133,12 +142,21 @@ class ExecuteProtectCleanupJob implements ShouldQueue
                 }
             });
 
+            if ($dryRun) {
+                $notes[] = sprintf('dry-run: %d servers would be deleted', count($wouldDeleteServerIds));
+            }
+
             if ($allowUserDeletion && !$dryRun) {
                 $this->cleanupOwners($run, array_keys($ownerIds), $userDeletionService, $failures, $notes);
             } else {
-                $notes[] = $allowUserDeletion
-                    ? 'dry-run: user deletion not executed'
-                    : 'user deletion disabled for this run';
+                if ($allowUserDeletion) {
+                    $notes[] = sprintf(
+                        'dry-run: %d non-admin users would be deleted (empty now or after the server pass)',
+                        $this->countProjectedOrphanUsers(array_keys($wouldDeleteServerIds))
+                    );
+                } else {
+                    $notes[] = 'user deletion disabled for this run';
+                }
             }
 
             $run->forceFill([
@@ -156,6 +174,34 @@ class ExecuteProtectCleanupJob implements ShouldQueue
             ])->save();
             throw $exception;
         }
+    }
+
+    /**
+     * @param array<int,int> $serverIds
+     */
+    private function countProjectedOrphanUsers(array $serverIds): int
+    {
+        $query = User::query()
+            ->where('id', '!=', 1)
+            ->where('root_admin', false)
+            ->whereNotExists(function ($query) use ($serverIds) {
+                $query->selectRaw('1')
+                    ->from('servers')
+                    ->whereColumn('servers.owner_id', 'users.id');
+                if ($serverIds !== []) {
+                    $query->whereNotIn('servers.id', $serverIds);
+                }
+            });
+
+        if (Schema::hasTable('subusers')) {
+            $query->whereNotExists(function ($query) {
+                $query->selectRaw('1')
+                    ->from('subusers')
+                    ->whereColumn('subusers.user_id', 'users.id');
+            });
+        }
+
+        return (int) $query->count();
     }
 
     /**
@@ -195,14 +241,9 @@ class ExecuteProtectCleanupJob implements ShouldQueue
             $run->increment('skipped_users', $skippedUsers);
         }
 
-        if (!Schema::hasColumn('users', 'madeinweb_panel_created_at')) {
-            return;
-        }
-
         $orphanQuery = User::query()
             ->where('id', '!=', 1)
             ->where('root_admin', false)
-            ->whereNotNull('madeinweb_panel_created_at')
             ->whereNotExists(function ($query) {
                 $query->selectRaw('1')
                     ->from('servers')

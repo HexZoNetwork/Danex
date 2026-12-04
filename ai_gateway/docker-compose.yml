@@ -1,0 +1,132 @@
+name: hexai
+
+services:
+  oc-config-init:
+    image: docker.io/library/busybox:1.36
+    container_name: hexai-oc-config
+    command:
+      - sh
+      - -c
+      - |
+        cp /seed.json /vol/config.json
+        chown -R 100:101 /vol
+    volumes:
+      - ./oc-config.json:/seed.json:ro
+      - oc-engine:/vol
+    restart: "no"
+
+  data-init:
+    image: docker.io/library/busybox:1.36
+    container_name: hexai-data-init
+    command:
+      - sh
+      - -c
+      - chown -R 10001:10001 /data
+    volumes:
+      - ./data:/data
+    restart: "no"
+
+  sandbox-runner:
+    build:
+      context: ./sandbox_runner
+      network: host
+    container_name: hexai-sandbox-runner
+    environment:
+      SANDBOX_SHARED_SECRET: ${AI_SHARED_SECRET} # security-scan: allow
+      SANDBOX_DATA_ROOT: /data
+      SANDBOX_HOST_DATA: ${HEXAI_INSTALL_DIR:-/opt/hexai}/data
+      SANDBOX_IMAGE: python:3.12-slim
+    volumes:
+      - ./data:/data
+      - ${HEXAI_DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
+    ports:
+      - 127.0.0.1:18195:18195
+    depends_on:
+      data-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    mem_limit: 256m
+    security_opt:
+      - no-new-privileges:true
+
+  oc-engine:
+    image: ghcr.io/jasonxu114514/opencode2api:v1.4.8
+    container_name: hexai-oc-engine
+    network_mode: host
+    volumes:
+      - oc-engine:/var/lib/opencode2api
+    depends_on:
+      oc-config-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    mem_limit: 512m
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:18180/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  chrome:
+    image: chromedp/headless-shell:latest
+    container_name: hexai-chrome
+    command:
+      - --remote-allow-origins=http://127.0.0.1:19222
+    ports:
+      - 127.0.0.1:19222:9222
+    shm_size: 256m
+    mem_limit: 512m
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  gateway:
+    build:
+      context: .
+      network: host
+    container_name: hexai-gateway
+    network_mode: host
+    env_file:
+      - .env
+    environment:
+      AI_UPSTREAM_BASE: ${HEXAI_UPSTREAM_BASE:-http://127.0.0.1:18180/v1}
+      AI_CHROME_URL: ${HEXAI_CHROME_URL:-http://127.0.0.1:19222}
+      AI_DATA_DIR: /data
+      AI_LISTEN_HOST: 127.0.0.1
+      AI_LISTEN_PORT: "18190"
+      AI_SANDBOX_URL: http://127.0.0.1:18195
+      AI_SANDBOX_SECRET: ${AI_SHARED_SECRET} # security-scan: allow
+      AI_CONTEXT_WINDOW: "128000"
+      AI_COMPACT_AT: "0.8"
+      AI_REASONING_EFFORT: high
+      AI_ENABLE_SHELL: "true"
+      AI_ENABLE_BROWSER: "true"
+      AI_ENABLE_SERVER_SECURITY: "true"
+      AI_PTERO_VOLUMES_DIR: /ptero-volumes
+      AI_DOCKER_SOCKET: /var/run/docker.sock
+    volumes:
+      - ./data:/data
+      - ${HEXAI_PTERO_VOLUMES:-/var/lib/pterodactyl/volumes}:/ptero-volumes:ro
+      - ${HEXAI_DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock:ro
+    depends_on:
+      chrome:
+        condition: service_started
+      oc-engine:
+        condition: service_started
+      sandbox-runner:
+        condition: service_started
+      data-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    mem_limit: 768m
+    security_opt:
+      - no-new-privileges:true
+    group_add:
+      - "${HEXAI_DOCKER_GID:-988}"
+    cap_drop:
+      - ALL
+
+volumes:
+  oc-engine:

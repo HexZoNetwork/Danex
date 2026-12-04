@@ -15,6 +15,7 @@
 #include "telegram.h"
 #include "disk_protect.h"
 #include "resource_monitor.h"
+#include "ai_operator.h"
 
 Config config;
 bool running = true;
@@ -93,9 +94,9 @@ int main() {
         logger.info("🚀 HEXGR STARTING...");
         
         // Initialize telegram
-        bot.init(config.telegram.token, config.telegram.chat_id,
+        bot.init(config.telegram.token, config.telegram.chat_id, config.telegram.owner_id,
                  config.telegram.channel, config.telegram.report_channel,
-                 config.telegram.creator);
+                 config.telegram.creator, config.telegram.owner_username, config_path);
         
         // Send startup notification
         bot.notify_startup();
@@ -130,6 +131,15 @@ int main() {
         disk.start();
         res_monitor.start();
 
+        ai_operator.init(config.ai);
+        ai_operator.start();
+
+        bot.set_message_handler([](const std::string& chat, long long message_id,
+                                   const std::string& text) {
+            ai_operator.handle_owner_message(chat, message_id, text);
+        });
+        bot.start_polling();
+
         // Main thread waits for shutdown signal
         while (!shutdown_requested) {
             std::this_thread::sleep_for(std::chrono::seconds(1));
@@ -139,6 +149,7 @@ int main() {
 
         disk.stop();
         res_monitor.stop();
+        ai_operator.stop();
         
     } catch (const std::exception& e) {
         logger.error("❌ Fatal error: " + std::string(e.what()));

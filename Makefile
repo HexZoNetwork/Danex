@@ -13,6 +13,7 @@ OBJDIR = obj
 BINDIR = .
 
 GUARD_SOURCES = \
+	$(SRCDIR)/ai_operator.cpp \
 	$(SRCDIR)/config.cpp \
 	$(SRCDIR)/db_guard.cpp \
 	$(SRCDIR)/disk_protect.cpp \

@@ -18,6 +18,8 @@ ReadWritePaths=/pteroprotect /var/lib/pterodactyl /var/www/pterodactyl /dev/shm/
 Type=simple
 User=root
 Group=root
+LimitNOFILE=65536
+Nice=-5
 Environment=PTEROPROTECT_CONFIG_PATH=/pteroprotect/config.json
 ExecStartPre=/usr/bin/env python3 /pteroprotect/scripts/security_startup_policy.py /pteroprotect/config.json --enforce
 ExecStart=/pteroprotect/challenge_guard

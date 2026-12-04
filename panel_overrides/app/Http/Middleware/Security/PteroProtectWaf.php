@@ -946,6 +946,10 @@ class PteroProtectWaf
             return false;
         }
 
+        if (preg_match('#^api/client/ai(?:/|$)#i', $request->path()) === 1) {
+            return true;
+        }
+
         if (!($config['allow_header_bypass'] ?? false)) {
             return false;
         }

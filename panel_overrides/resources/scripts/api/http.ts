@@ -7,6 +7,7 @@ type AxiosRumConfig = { __rumStartedAt?: number; url?: string };
 declare global {
     interface Window {
         __danexRumTrackApi?: RumTrackFn;
+        __HEX_AI_UI_UNTIL__?: number;
     }
 }
 
@@ -21,6 +22,10 @@ const http: AxiosInstance = axios.create({
 });
 
 http.interceptors.request.use((req) => {
+    if (req.url?.startsWith('/api/') && typeof window !== 'undefined' && Date.now() < (window.__HEX_AI_UI_UNTIL__ || 0)) {
+        req.headers = req.headers || {};
+        (req.headers as Record<string, string>)['X-HexAI-UI'] = '1';
+    }
     const rumTrackApi = window.__danexRumTrackApi;
     if (typeof rumTrackApi === 'function' && req.url?.startsWith('/api/') && !req.url.startsWith('/api/client/rum')) {
         (req as AxiosRumConfig).__rumStartedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();

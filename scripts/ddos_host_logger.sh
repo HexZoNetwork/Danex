@@ -168,6 +168,37 @@ read_network_setting() {
     ' "${CONFIG_FILE}" "${key}" "${default_value}" 2>/dev/null || printf '%s' "${default_value}"
 }
 
+read_runtime_setting() {
+    local key="$1"
+    local default_value="$2"
+
+    if [[ ! -f "${CONFIG_FILE}" ]]; then
+        printf '%s' "${default_value}"
+        return 0
+    fi
+
+    perl -MJSON::PP -e '
+        my ($file, $key, $default_value) = @ARGV;
+        open my $fh, "<", $file or die "open failed";
+        local $/;
+        my $raw = <$fh>;
+        my $data = eval { decode_json($raw) };
+        if (!$data || ref($data) ne "HASH" || ref($data->{runtime}) ne "HASH" || !exists $data->{runtime}{$key}) {
+            print $default_value;
+            exit 0;
+        }
+
+        my $value = $data->{runtime}{$key};
+        if (ref($value) eq "ARRAY") {
+            print join(",", @{$value});
+        } elsif (!defined $value) {
+            print $default_value;
+        } else {
+            print $value;
+        }
+    ' "${CONFIG_FILE}" "${key}" "${default_value}" 2>/dev/null || printf '%s' "${default_value}"
+}
+
 read_runtime_json_value() {
     local file="$1"
     local key="$2"
@@ -911,7 +942,7 @@ is_ip_trust_protected_ip() {
 is_high_confidence_block_reason() {
     local reason="$1"
     case "${reason}" in
-        bad-token:*|sqli-probe:*|probe-scan:*|proxy-swarm:*|nginx-limiter:*|access-limiter:*|fingerprint-flood:*) return 0 ;;
+        bad-token:*|sqli-probe:*|probe-scan:*|proxy-swarm:*|error-swarm:*|nginx-limiter:*|access-limiter:*|fingerprint-flood:*) return 0 ;;
     esac
     return 1
 }
@@ -985,7 +1016,7 @@ default_confidence_score() {
     local reason="$1"
     case "${reason}" in
         fingerprint-flood:*) printf '88' ;;
-        bad-token:*|sqli-probe:*|probe-scan:*|proxy-swarm:*) printf '92' ;;
+        bad-token:*|sqli-probe:*|probe-scan:*|proxy-swarm:*|error-swarm:*) printf '92' ;;
         clear-threshold:*) printf '78' ;;
         *-hard:*) printf '74' ;;
         nginx-limiter:*|access-limiter:*) printf '68' ;;
@@ -1741,7 +1772,7 @@ extract_limiter_ip_counts() {
 extract_access_limiter_ip_counts() {
     local log_tail_lines="$1"
     local ignore_re="$2"
-    safe_cmd "tail -n ${log_tail_lines} ${PANEL_ACCESS_LOG} 2>/dev/null | awk -v ignore_re='${ignore_re}' 'NF >= 9 { ip=\$1; path=\$7; status=\$9; gsub(/\/+/, \"/\", path); if (path ~ ignore_re) next; if (status ~ /^(429|461|463|503)$/) print ip }' | sed 's/,.*//; s/\[//g; s/\]//g' | sed '/^$/d' | sort | uniq -c | sort -nr"
+    safe_cmd "tail -n ${log_tail_lines} ${PANEL_ACCESS_LOG} 2>/dev/null | awk -v ignore_re='${ignore_re}' 'NF >= 9 { ip=\$1; path=\$7; status=\$9; gsub(/\/+/, \"/\", path); if (path ~ ignore_re) next; if (status ~ /^(429|461|463)$/) print ip }' | sed 's/,.*//; s/\[//g; s/\]//g' | sed '/^$/d' | sort | uniq -c | sort -nr"
 }
 
 merge_ip_count_sets() {
@@ -1828,6 +1859,41 @@ extract_path_swarm_stats() {
             for (key in ip_count) {
                 split(key, a, SUBSEP);
                 printf \"IP\\t%s\\t%s\\t%s\\n\", a[1], a[2], ip_count[key]+0;
+            }
+        }' | sed '/^$/d'"
+}
+
+extract_path_error_swarm_stats() {
+    local log_tail_lines="$1"
+    local ignore_re="$2"
+    local status_re="$3"
+    safe_cmd "tail -n ${log_tail_lines} ${PANEL_ACCESS_LOG} 2>/dev/null | awk -v ignore_re='${ignore_re}' -v status_re='${status_re}' '
+        NF >= 9 {
+            ip=\$1; path=\$7; status=\$9;
+            gsub(/\/+/, \"/\", path);
+            if (path ~ ignore_re) next;
+            if (status !~ status_re) next;
+            gsub(/,.*/, \"\", ip);
+            gsub(/^\[/, \"\", ip);
+            gsub(/\]$/, \"\", ip);
+            gsub(/[?].*$/, \"\", path);
+            gsub(/\/api\/client\/servers\/[^\/]+\//, \"/api/client/servers/:id/\", path);
+            gsub(/\/api\/application\/servers\/[0-9]+/, \"/api/application/servers/:id\", path);
+            count[path]++;
+            key=path SUBSEP ip;
+            if (!(key in seen)) {
+                seen[key]=1;
+                uniq[path]++;
+            }
+            ip_count[key]++;
+        }
+        END {
+            for (path in count) {
+                printf \"PATH\t%s\t%s\t%s\n\", path, count[path]+0, uniq[path]+0;
+            }
+            for (key in ip_count) {
+                split(key, a, SUBSEP);
+                printf \"IP\t%s\t%s\t%s\n\", a[1], a[2], ip_count[key]+0;
             }
         }' | sed '/^$/d'"
 }
@@ -2191,12 +2257,18 @@ has_running_container_for_uuid() {
 
 quarantine_server_volume() {
     local server_uuid="$1"
-    local volume_root quarantine_root moved_count
+    local volume_root quarantine_base quarantine_dir_name quarantine_root moved_count
     local file rel dest
     [[ -n "${server_uuid}" ]] || return 0
-    volume_root="/var/lib/pterodactyl/volumes/${server_uuid}"
+    volume_root="$(read_runtime_setting volumes /var/lib/pterodactyl/volumes)"
+    volume_root="${volume_root%/}/${server_uuid}"
     [[ -d "${volume_root}" ]] || return 0
-    quarantine_root="${volume_root}/.dann_quarantine"
+    quarantine_base="$(read_runtime_setting quarantine_root /pteroprotect/quarantine)"
+    quarantine_dir_name="$(read_runtime_setting quarantine_dir_name .dann_quarantine)"
+    quarantine_base="${quarantine_base%/}"
+    quarantine_dir_name="${quarantine_dir_name#/}"
+    [[ -n "${quarantine_base}" && -n "${quarantine_dir_name}" ]] || return 0
+    quarantine_root="${quarantine_base}/${server_uuid}/${quarantine_dir_name}"
     mkdir -p "${quarantine_root}" >/dev/null 2>&1 || true
     moved_count=0
 
@@ -2207,7 +2279,7 @@ quarantine_server_volume() {
         mkdir -p "$(dirname "${dest}")" >/dev/null 2>&1 || true
         mv -f "${file}" "${dest}" 2>/dev/null || continue
         moved_count=$(( moved_count + 1 ))
-    done < <(find "${volume_root}" -maxdepth 3 -type f \
+    done < <(find "${volume_root}" -maxdepth 3 \( -path "${volume_root}/.dann_quarantine" -o -path "${volume_root}/${quarantine_dir_name}" \) -prune -o -type f \
         \( -iname "spiker.js" -o -iname "*flood*" -o -iname "*ddos*" -o -iname "*stress*" -o -iname "*attack*" -o -iname "*udp*" -o -iname "*tcp*" \) \
         -print0 2>/dev/null)
 
@@ -2218,7 +2290,7 @@ quarantine_server_volume() {
         mkdir -p "$(dirname "${dest}")" >/dev/null 2>&1 || true
         mv -f "${file}" "${dest}" 2>/dev/null || continue
         moved_count=$(( moved_count + 1 ))
-    done < <(find "${volume_root}" -maxdepth 2 -type f \
+    done < <(find "${volume_root}" -maxdepth 2 \( -path "${volume_root}/.dann_quarantine" -o -path "${volume_root}/${quarantine_dir_name}" \) -prune -o -type f \
         \( -name "*.js" -o -name "*.sh" -o -name "*.py" -o -name "*.php" \) -size +128k -print0 2>/dev/null)
 
     if (( moved_count > 0 )); then
@@ -2714,6 +2786,45 @@ detect_proxy_swarm_patterns() {
     printf '%s' "${triggered}"
 }
 
+detect_error_swarm_patterns() {
+    local swarm_stats="$1"
+    local path line kind p req uniq ip ip_req triggered
+    local -A hot_path
+    triggered=0
+
+    [[ "${DYNAMIC_BLOCK_ENABLED}" == "1" ]] || {
+        printf '0'
+        return 0
+    }
+
+    while IFS=$'\t' read -r kind p req uniq; do
+        [[ "${kind}" == "PATH" ]] || continue
+        [[ -n "${p}" ]] || continue
+        [[ "${req}" =~ ^[0-9]+$ ]] || continue
+        [[ "${uniq}" =~ ^[0-9]+$ ]] || continue
+
+        if (( req >= SWARM_ERROR_REQ_THRESHOLD && uniq >= SWARM_ERROR_UNIQUE_IP_THRESHOLD )); then
+            hot_path["${p}"]=1
+            triggered=$(( triggered + 1 ))
+            printf '[error-swarm] path=%s errors=%s uniq=%s action=trigger\n' "${p}" "${req}" "${uniq}" >> "${LOG_FILE}"
+            printf '[error-swarm] path=%s errors=%s uniq=%s action=trigger\n' "${p}" "${req}" "${uniq}" >> "${LATEST_FILE}"
+        fi
+    done <<< "${swarm_stats}"
+
+    while IFS=$'\t' read -r kind p ip ip_req; do
+        [[ "${kind}" == "IP" ]] || continue
+        [[ -n "${p}" && -n "${ip}" ]] || continue
+        [[ "${ip_req}" =~ ^[0-9]+$ ]] || continue
+        [[ -n "${hot_path[${p}]:-}" ]] || continue
+
+        if (( ip_req >= SWARM_ERROR_PER_IP_REQ_THRESHOLD )); then
+            add_ipset_block "${ip}" "error-swarm:${ip_req}:${p}" "${SWARM_ERROR_BLOCK_TTL_SEC}"
+        fi
+    done <<< "${swarm_stats}"
+
+    printf '%s' "${triggered}"
+}
+
 detect_l7_fingerprint_floods() {
     local fp_stats="$1"
     local kind fp count uniq errors baseline threshold confidence impact err_pct collision_pct line_ip ip ip_req
@@ -3052,7 +3163,7 @@ while true; do
     LIMITER_BLOCK_ENABLED="$(normalize_bool "$(read_network_setting limiter_block_enabled 1)")"
     LIMITER_REQ_THRESHOLD="$(clamp_min_int "$(read_network_setting limiter_req_threshold 20)" 3)"
     LIMITER_LOG_TAIL_LINES="$(clamp_min_int "$(read_network_setting limiter_log_tail_lines 1200)" 100)"
-    BAD_TOKEN_BLOCK_ENABLED="$(normalize_bool "$(read_network_setting bad_token_block_enabled 0)")"
+    BAD_TOKEN_BLOCK_ENABLED="$(normalize_bool "$(read_network_setting bad_token_block_enabled 1)")"
     BAD_TOKEN_FAIL_THRESHOLD="$(clamp_min_int "$(read_network_setting bad_token_fail_threshold 5)" 1)"
     BAD_TOKEN_LOG_TAIL_LINES="$(clamp_min_int "$(read_network_setting bad_token_log_tail_lines 2000)" 100)"
     BAD_TOKEN_PATH_REGEX="$(read_network_setting bad_token_path_regex '^/api/application/')"
@@ -3116,10 +3227,16 @@ while true; do
     EMERGENCY_HEALTH_LATENCY_P95_MS="$(clamp_min_int "$(read_network_setting latency_p95_ms_threshold 2500)" 100)"
     SWARM_REQ_THRESHOLD="$(clamp_min_int "$(read_network_setting swarm_req_threshold 240)" 40)"
     SWARM_UNIQUE_IP_THRESHOLD="$(clamp_min_int "$(read_network_setting swarm_unique_ip_threshold 24)" 4)"
-    SWARM_PER_IP_REQ_THRESHOLD="$(clamp_min_int "$(read_network_setting swarm_per_ip_req_threshold 24)" 4)"
+    SWARM_PER_IP_REQ_THRESHOLD="$(clamp_min_int "$(read_network_setting swarm_per_ip_req_threshold 12)" 4)"
     SWARM_MODE_MIN_TOP_HTTP="$(clamp_min_int "$(read_network_setting swarm_mode_min_top_http 80)" 10)"
     SWARM_EMERGENCY_REQ_THRESHOLD="$(clamp_min_int "$(read_network_setting swarm_emergency_req_threshold 360)" "${SWARM_REQ_THRESHOLD}")"
     SWARM_EMERGENCY_UNIQUE_IP_THRESHOLD="$(clamp_min_int "$(read_network_setting swarm_emergency_unique_ip_threshold 36)" "${SWARM_UNIQUE_IP_THRESHOLD}")"
+    SWARM_ERROR_REQ_THRESHOLD="$(clamp_min_int "$(read_network_setting swarm_error_req_threshold 80)" 20)"
+    SWARM_ERROR_UNIQUE_IP_THRESHOLD="$(clamp_min_int "$(read_network_setting swarm_error_unique_ip_threshold 10)" 3)"
+    SWARM_ERROR_PER_IP_REQ_THRESHOLD="$(clamp_min_int "$(read_network_setting swarm_error_per_ip_req_threshold 6)" 2)"
+    SWARM_ERROR_BLOCK_TTL_SEC="$(clamp_min_int "$(read_network_setting swarm_error_block_ttl_sec 900)" 120)"
+    SWARM_ERROR_STATUS_REGEX="$(read_network_setting swarm_error_status_regex '^(401|403|429)$')"
+    SWARM_ERROR_STATUS_REGEX="$(sanitize_shell_single_quoted "${SWARM_ERROR_STATUS_REGEX}")"
     ADAPTIVE_GUARD_ENABLED="$(normalize_bool "$(read_network_setting adaptive_guard_enabled 1)")"
     ADAPTIVE_ALPHA_PCT="$(clamp_percentage "$(read_network_setting adaptive_alpha_pct 12)" 2 60)"
     ADAPTIVE_MIN_SAMPLES="$(clamp_min_int "$(read_network_setting adaptive_min_samples 20)" 5)"
@@ -3329,6 +3446,7 @@ while true; do
     behavior_ip_stats="$(extract_behavior_ip_stats "${LOG_TAIL_LINES}" "${HTTP_IGNORE_PATH_REGEX}")"
     BEHAVIOR_IP_STATS="${behavior_ip_stats}"
     path_swarm_stats="$(extract_path_swarm_stats "${LOG_TAIL_LINES}" "${HTTP_IGNORE_PATH_REGEX}")"
+    error_swarm_stats="$(extract_path_error_swarm_stats "${LOG_TAIL_LINES}" "${HTTP_IGNORE_PATH_REGEX}" "${SWARM_ERROR_STATUS_REGEX}")"
     fingerprint_stats="$(extract_l7_fingerprint_stats "${LOG_TAIL_LINES}" "${HTTP_IGNORE_PATH_REGEX}")"
     update_heavy_hitter_state "syn" "${syn_ip_counts}"
     update_heavy_hitter_state "established" "${established_ip_counts}"
@@ -3373,6 +3491,9 @@ while true; do
     detect_bad_token_abusers "${bad_token_ip_counts}"
     swarm_hits="$(detect_proxy_swarm_patterns "${path_swarm_stats}")"
     [[ "${swarm_hits}" =~ ^[0-9]+$ ]] || swarm_hits=0
+    error_swarm_hits="$(detect_error_swarm_patterns "${error_swarm_stats}")"
+    [[ "${error_swarm_hits}" =~ ^[0-9]+$ ]] || error_swarm_hits=0
+    swarm_hits=$(( swarm_hits + error_swarm_hits ))
     swarm_peak_req=0
     swarm_peak_uniq=0
     while IFS=$'\t' read -r swarm_kind _swarm_path swarm_req swarm_uniq; do

@@ -51,8 +51,23 @@ class ActionRestoreService
         }
 
         $volumeRoot = rtrim((string) config('pteroprotect.paths.volumes', '/var/lib/pterodactyl/volumes'), '/');
-        $quarantineRoot = $volumeRoot . '/' . $uuid . '/' . $this->quarantineDirName();
-        if (!$this->isConfined($source, $quarantineRoot) || !$this->isConfined($target, $volumeRoot . '/' . $uuid)) {
+        $serverRoot = $volumeRoot . '/' . $uuid;
+        $dirName = $this->quarantineDirName();
+        if (!is_file($source)) {
+            $migrated = $this->quarantineRoot() . '/' . $uuid . '/' . $dirName . '/' . basename($source);
+            if (is_file($migrated)) {
+                $source = $migrated;
+            }
+        }
+        $quarantineRoot = null;
+        foreach ([$this->quarantineRoot() . '/' . $uuid . '/' . $dirName, $serverRoot . '/' . $dirName] as $candidate) {
+            if ($this->isConfined($source, $candidate)) {
+                $quarantineRoot = $candidate;
+                break;
+            }
+        }
+        if ($quarantineRoot === null || !$this->isConfined($source, $quarantineRoot)
+            || !$this->isConfined($target, $serverRoot)) {
             return ['ok' => false, 'message' => 'Restore paths are outside the server volume.', 'path' => null];
         }
         if (str_contains($source, "\0") || str_contains($target, "\0") || str_contains($source, '..') || str_contains($target, '..')) {
@@ -161,6 +176,20 @@ class ActionRestoreService
         ]);
 
         return ['ok' => true, 'message' => 'Server suspension reversed.', 'path' => null];
+    }
+
+    private function quarantineRoot(): string
+    {
+        $home = rtrim((string) config('pteroprotect.paths.home', '/pteroprotect'), '/');
+        $raw = @file_get_contents($home . '/config.json');
+        $config = is_string($raw) ? json_decode($raw, true) : null;
+        $root = is_array($config) ? ($config['runtime']['quarantine_root'] ?? null) : null;
+        if (is_string($root) && str_starts_with($root, '/')
+            && !str_contains($root, '/../') && !str_contains($root, "\0")) {
+            return rtrim($root, '/');
+        }
+
+        return '/pteroprotect/quarantine';
     }
 
     private function quarantineDirName(): string
