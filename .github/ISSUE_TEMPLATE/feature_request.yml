@@ -1,0 +1,59 @@
+name: Feature request
+description: Propose a capability, policy, or hardening change for Danex.
+title: "[feat]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danex is a security stack: a feature that widens what reaches the panel,
+        the host, or a tenant container needs to say what it widens and why the
+        scope is narrow.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What operational situation is not covered today? Who hits it and how often?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour
+      description: What the stack should do, and where it should sit (edge/HTTP, host, or panel).
+    validations:
+      required: true
+  - type: dropdown
+    id: layer
+    attributes:
+      label: Layer
+      options:
+        - Edge and HTTP (nginx, WAF, challenge, rate limit)
+        - Host and game servers (hexgr, systemd, firewall, fail2ban)
+        - Panel (Laravel middleware, routes, migrations, frontend)
+        - Installer and tooling
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: risk
+    attributes:
+      label: Security and false-positive impact
+      description: What new traffic, privilege, or bypass does this introduce? Which legitimate clients could be blocked or challenged?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Existing config keys, scripts, or host-level controls that could solve this without new code.
+    validations:
+      required: false
+  - type: checkboxes
+    id: boundaries
+    attributes:
+      label: Design boundaries
+      options:
+        - label: This keeps IPv4 and IPv6 behaviour identical.
+        - label: This does not make a destructive action (suspend, kill, quarantine, delete, reboot, firewall block) reachable from a single noisy signal.
+        - label: This does not require a broad bypass of the panel, API, or Wings paths.

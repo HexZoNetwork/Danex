@@ -1,0 +1,99 @@
+name: Bug report
+description: Something in Danex misbehaves, breaks a deployment, or is not enforcing what it should.
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not report security vulnerabilities here. Use
+        [private vulnerability reporting](https://github.com/HexZoNetwork/Danex/security/advisories/new)
+        instead — see [SECURITY.md](https://github.com/HexZoNetwork/Danex/blob/main/SECURITY.md).
+
+        Redact every token, password, panel session, and customer identifier before posting.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened
+      description: One paragraph. What did you expect the stack to do, and what did it do instead?
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - hexgr (native guard daemon)
+        - challenge_guard / challenge API
+        - nginx / WAF / rate limiting
+        - fail2ban / firewall policy
+        - unblock portal
+        - control plane / node agent
+        - systemd units / self-heal / resilience
+        - panel override backend (Laravel)
+        - panel override frontend
+        - installer (setup.sh / install_host_protection.sh)
+        - not sure
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Danex version
+      description: Commit hash, tag, or release you tested.
+      placeholder: e.g. 2ea676e or v2.1.0
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS and kernel, Pterodactyl Panel version, Wings version, nginx/fail2ban/ipset present or absent, IPv4-only or dual-stack.
+      placeholder: |
+        OS: Debian 12
+        Panel: 1.15.4
+        Wings: 1.11.x
+        nginx 1.24 + fail2ban 1.0.2 + ipset
+        Dual-stack
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps. State whether it needs an admin session, a tenant account, or only unauthenticated access.
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and evidence
+      description: Relevant lines from `journalctl -u <unit>`, nginx error log, or panel log. Redact secrets.
+      render: shell
+    validations:
+      required: false
+  - type: textarea
+    id: config
+    attributes:
+      label: Relevant config keys
+      description: The keys involved, with values redacted. Never paste the full live config.json.
+      placeholder: |
+        network.waf_challenge_secret: <redacted>
+        resource_monitor.cpu_threshold: 85
+    validations:
+      required: false
+  - type: checkboxes
+    id: hygiene
+    attributes:
+      label: Confirmation
+      options:
+        - label: I removed all secrets, tokens, session identifiers, and customer data from this report.
+          required: true
+        - label: This is not a security vulnerability (those go to private reporting).
+          required: true
+        - label: I searched existing issues for the same symptom.
+          required: true

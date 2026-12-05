@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/HexZoNetwork/Danex/security/advisories/new
+    about: Report exploitable issues privately. Never open a public issue for a vulnerability.
+  - name: Deployment and installation help
+    url: https://github.com/HexZoNetwork/Danex/blob/main/README.md
+    about: Install steps, required ports, config.json fields, and the common operator mistakes list.
+  - name: Threat model and review gates
+    url: https://github.com/HexZoNetwork/Danex/blob/main/docs/THREAT_MODEL.md
+    about: What the stack assumes, what it defends against, and what it explicitly does not cover.
