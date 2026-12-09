@@ -1,44 +1,68 @@
+<a id="readme-top"></a>
+
+[![Contributors][contributors-shield]][contributors-url]
+[![Forks][forks-shield]][forks-url]
+[![Stargazers][stars-shield]][stars-url]
+[![Issues][issues-shield]][issues-url]
+[![License][license-shield]][license-url]
+
+<br />
+
 <div align="center">
+  <h1 align="center">Danex v2</h1>
 
-# Danex v2
-
-**A hardened deployment layer for Pterodactyl 1.15.x.**
-
-Native host guard · HTTP challenge daemon · nginx and fail2ban policy · systemd services · patched panel frontend — delivered as one installable stack.
-
-[![Pterodactyl](https://img.shields.io/badge/Pterodactyl-1.15.x-4f8cff?style=flat-square)](https://pterodactyl.io)
-[![Platform](https://img.shields.io/badge/platform-Linux-1f1f23?style=flat-square&logo=linux&logoColor=white)](#requirements)
-[![C++](https://img.shields.io/badge/C%2B%2B-17-00599c?style=flat-square&logo=cplusplus&logoColor=white)](#development)
-[![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?style=flat-square&logo=nodedotjs&logoColor=white)](#development)
-[![License](https://img.shields.io/badge/license-MIT-f2f0ea?style=flat-square)](#credits)
-
-[Install](#install) · [Architecture](#architecture) · [Configuration](#configuration) · [Operations](#operations) · [Security](#security-notes)
-
+  <p align="center">
+    A hardened deployment layer for Pterodactyl 1.15.x.
+    <br />
+    Native host guard &middot; HTTP challenge daemon &middot; nginx and fail2ban policy &middot; systemd services &middot; patched panel frontend
+    <br />
+    <br />
+    <a href="#about-the-project"><strong>Explore the docs »</strong></a>
+    <br />
+    <br />
+    <a href="#usage">Usage</a>
+    &middot;
+    <a href="https://github.com/HexZoNetwork/Danex/issues/new">Report Bug</a>
+    &middot;
+    <a href="https://github.com/HexZoNetwork/Danex/issues/new">Request Feature</a>
+  </p>
 </div>
 
----
+<details>
+  <summary>Table of Contents</summary>
+  <ol>
+    <li>
+      <a href="#about-the-project">About The Project</a>
+      <ul>
+        <li><a href="#protection-layers">Protection layers</a></li>
+        <li><a href="#built-with">Built With</a></li>
+      </ul>
+    </li>
+    <li>
+      <a href="#getting-started">Getting Started</a>
+      <ul>
+        <li><a href="#prerequisites">Prerequisites</a></li>
+        <li><a href="#installation">Installation</a></li>
+      </ul>
+    </li>
+    <li><a href="#configuration">Configuration</a></li>
+    <li><a href="#usage">Usage</a></li>
+    <li><a href="#development">Development</a></li>
+    <li><a href="#roadmap">Roadmap</a></li>
+    <li><a href="#contributing">Contributing</a></li>
+    <li><a href="#license">License</a></li>
+    <li><a href="#contact">Contact</a></li>
+    <li><a href="#acknowledgments">Acknowledgments</a></li>
+  </ol>
+</details>
 
-## Table of contents
+## About The Project
 
-- [Overview](#overview)
-- [Protection layers](#protection-layers)
-- [Architecture](#architecture)
-- [Requirements](#requirements)
-- [Install](#install)
-- [Configuration](#configuration)
-- [Operations](#operations)
-- [Development](#development)
-- [Repository layout](#repository-layout)
-- [Security notes](#security-notes)
-- [Troubleshooting](#troubleshooting)
-- [Credits](#credits)
-
-## Overview
-
-The v2 release is a security and design upgrade: the panel and challenge pages
-use a restrained monochrome interface, the Freesir role replaces the old
-`name_last` entitlement, and the repository no longer ships lab, bypass, or
-test-login tooling.
+Danex protects a Pterodactyl host at three layers: HTTP edge policy, the host
+and game servers, and the panel itself. The v2 release is a security and design
+upgrade: the panel and challenge pages use a restrained monochrome interface,
+the Freesir role replaces the old `name_last` entitlement, and the repository no
+longer ships lab, bypass, or test-login tooling.
 
 | | |
 | --- | --- |
@@ -48,11 +72,9 @@ test-login tooling.
 | **Edge** | nginx, ModSecurity/CRS, rate limits, real-IP policy, fail2ban |
 | **Panel** | Laravel middleware plus a React/Blade override bundle |
 
-## Protection layers
+### Protection layers
 
-Danex protects a Pterodactyl host at three layers.
-
-### Edge and HTTP
+**Edge and HTTP**
 
 - nginx WAF, rate limiting, real-IP handling, and ModSecurity/CRS rules.
 - A proof-of-work and browser challenge before suspicious clients reach the
@@ -61,7 +83,7 @@ Danex protects a Pterodactyl host at three layers.
   legitimate users.
 - IPv4 and IPv6 parity for firewall, fail2ban, and rate-limit rules.
 
-### Host and game servers
+**Host and game servers**
 
 - `hexgr` watches disk, file-flood, CPU, RAM, and network abuse against
   Pterodactyl volumes, maps UUIDs to panel users and servers, logs violations,
@@ -73,7 +95,7 @@ Danex protects a Pterodactyl host at three layers.
 - Quarantine and destructive actions require repeated evidence; a single noisy
   signal does not suspend or delete a tenant.
 
-### Panel
+**Panel**
 
 - Laravel middleware for session binding, restricted admin scope, client-server
   authorization, node file shielding, avatar upload limits, and security headers.
@@ -84,56 +106,31 @@ Danex protects a Pterodactyl host at three layers.
 - Application and client API transformers expose the role without exposing
   credentials or internal ownership data.
 
-### What changed in v2
-
-- Redesigned the anti-bot challenge page: warm graphite background, ivory text,
-  hairline rules, ambient motion, a bottom-anchored human-verification control,
-  and a single-column challenge layout. The old purple/cyan palette is gone.
-- Added `waf_challenge_theme_*` defaults for the monochrome challenge theme.
-- Added the `Freesir` role and migrated legacy `name_last = 'madeinweb'`
-  accounts. The surname field is now optional and user-owned.
-- Closed the delegated-admin ownership gaps: admin server creation, transfer,
-  mount attachment, and client runtime access are scoped to the acting owner.
-- Removed test-login, bypass, lab harness, and local benchmark units from the
-  shipped tree.
-- Purged committed secrets and reduced the Git history size.
-- Added **Undo** (append-only action ledger with safe quarantine restore and
-  automatic suspension reversal), **Rule Test** (offline replay of recorded
-  traffic against two WAF rule sets before promotion), **Action Guard** (reason,
-  typed phrase, rate limit, and optional break-glass before destructive actions),
-  **Node Check** (Wings fingerprint, version, and identity verifier), and
-  **Panel Bridge** (Pterodactyl 1.x/2.x detection and a capability page).
-- Added the **Feature Pack**: 64 plan-first operator commands, a shared
-  `feature-pack.json` manifest, a panel catalogue, and Freeze support in the
-  native guard loops.
-- Added a dependency-free panel preview (`npm run dev`).
-
-## Architecture
-
-```text
-client
-  │
-  ▼
-nginx  ──►  ModSecurity / CRS, rate limits, real-IP policy
-  │  ╲
-  │   ╲──►  challenge_guard  (PoW, browser proof, clearance cookie)
-  │
-  ▼
-Pterodactyl panel (PHP-FPM)  ◄──►  MariaDB / MySQL
-  │                                   ▲
-  │                                   │
-  └──►  Wings / game servers          │
-                                      │
-hexgr  ───────────────────────────────┘
-  disk, file, CPU, RAM, network, Telegram alerts
-```
-
 Supporting services: `pteroprotect-control-plane`, `pteroprotect-node-agent`,
 `pteroprotect-selfheal`, `pteroprotect-resilience`, `pteroprotect-abuse-guard`,
 `pteroprotect-log-watch`, `pteroprotect-unblock-portal`, and
 `pteroprotect-terminal`.
 
-## Requirements
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+### Built With
+
+* [![Pterodactyl][pterodactyl-shield]][pterodactyl-url]
+* [![C++][cpp-shield]][cpp-url]
+* [![Laravel][laravel-shield]][laravel-url]
+* [![React][react-shield]][react-url]
+* [![nginx][nginx-shield]][nginx-url]
+* [![MariaDB][mariadb-shield]][mariadb-url]
+* [![systemd][systemd-shield]][systemd-url]
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+## Getting Started
+
+Danex runs against an existing Pterodactyl installation. It does not install
+Pterodactyl itself — install the panel first, then run Danex against it.
+
+### Prerequisites
 
 | Requirement | Notes |
 | --- | --- |
@@ -143,65 +140,67 @@ Supporting services: `pteroprotect-control-plane`, `pteroprotect-node-agent`,
 | Node.js ≥ 22 | Only when rebuilding panel assets or using the preview. |
 | Root access | Required for installation and service management. |
 
-The installer does not install Pterodactyl itself. Install the panel first, then
-run Danex against it.
+### Installation
 
-## Install
+1. Clone the repository
 
-```bash
-git clone https://github.com/HexZoNetwork/Danex.git
-cd Danex
-cp config.example.json config.json
-```
+   ```sh
+   git clone https://github.com/HexZoNetwork/Danex.git
+   cd Danex
+   cp config.example.json config.json
+   ```
 
-Edit `config.json` before installing. At minimum, set the database credentials
-and Telegram values (or leave Telegram disabled). The installer runs
-`security_startup_policy.py --generate-missing`, which replaces missing or
-placeholder control secrets with unique random values:
+2. Edit `config.json` before installing. At minimum, set the database
+   credentials and Telegram values (or leave Telegram disabled).
 
-- `network.waf_challenge_secret`
-- `network.rce_control_key`
-- `network.node_auth_key`
-- `network.emergency_control_token`
-- `resilience.replay.hmac_secret`
+   The installer runs `security_startup_policy.py --generate-missing`, which
+   replaces missing or placeholder control secrets with unique random values:
 
-`network.unblock_portal_token` is exempt from the 24-character minimum. Set it
-to any non-empty value you can remember. The portal is public on port `18443`
-by default and applies a per-IP request limit plus a bad-token ban, so a short
-token is not treated as a startup-policy failure. It also replaces the template
-`network.node_id` value (`node-local`) with the short hostname so each node has
-a stable, unique identity.
+   - `network.waf_challenge_secret`
+   - `network.rce_control_key`
+   - `network.node_auth_key`
+   - `network.emergency_control_token`
+   - `resilience.replay.hmac_secret`
 
-> Do not reuse the panel database password or a panel API key. The challenge
-> secret must not be a plain hex string shorter than the startup policy accepts;
-> prefix it with mixed-case letters, digits, and a symbol, for example `Aa1!`
-> plus a 32-byte random hex value.
+   `network.unblock_portal_token` is exempt from the 24-character minimum. Set
+   it to any non-empty value you can remember. The portal is public on port
+   `18443` by default and applies a per-IP request limit plus a bad-token ban,
+   so a short token is not treated as a startup-policy failure. It also
+   replaces the template `network.node_id` value (`node-local`) with the short
+   hostname so each node has a stable, unique identity.
 
-Build and install:
+   > Do not reuse the panel database password or a panel API key. The challenge
+   > secret must not be a plain hex string shorter than the startup policy
+   > accepts; prefix it with mixed-case letters, digits, and a symbol, for
+   > example `Aa1!` plus a 32-byte random hex value.
 
-```bash
-make -j2
-sudo make install
-```
+3. Build and install
 
-`make install` runs `setup.sh` with these defaults:
+   ```sh
+   make -j2
+   sudo make install
+   ```
 
-| Setting | Default |
-| --- | --- |
-| Install prefix | `/pteroprotect` |
-| Panel directory | `/var/www/pterodactyl` |
-| systemd units | `/etc/systemd/system` |
-| nginx config | `/etc/nginx` |
+   `make install` runs `setup.sh` with these defaults:
 
-Override them when needed:
+   | Setting | Default |
+   | --- | --- |
+   | Install prefix | `/pteroprotect` |
+   | Panel directory | `/var/www/pterodactyl` |
+   | systemd units | `/etc/systemd/system` |
+   | nginx config | `/etc/nginx` |
 
-```bash
-sudo make install PREFIX=/opt/danex PANEL_DIR=/srv/pterodactyl
-```
+   Override them when needed:
 
-The installer copies binaries and runtime files, applies nginx/fail2ban/sysctl
-overrides, writes and enables systemd units, applies panel overrides, runs panel
-migrations, and builds frontend assets when Node is available.
+   ```sh
+   sudo make install PREFIX=/opt/danex PANEL_DIR=/srv/pterodactyl
+   ```
+
+   The installer copies binaries and runtime files, applies nginx/fail2ban/sysctl
+   overrides, writes and enables systemd units, applies panel overrides, runs
+   panel migrations, and builds frontend assets when Node is available.
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 ## Configuration
 
@@ -229,9 +228,11 @@ Challenge theme keys:
 Leave custom theming disabled to use the built-in monochrome page. If enabled,
 the values are sanitized before they are inserted into the page CSS.
 
-## Operations
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
 
-```bash
+## Usage
+
+```sh
 # service status
 systemctl status pteroprotect.service pteroprotect-challenge.service
 
@@ -251,6 +252,26 @@ sudo bash scripts/validate_all.sh --live
 bash scripts/validate_all.sh --build
 ```
 
+**Architecture**
+
+```text
+client
+  │
+  ▼
+nginx  ──►  ModSecurity / CRS, rate limits, real-IP policy
+  │  ╲
+  │   ╲──►  challenge_guard  (PoW, browser proof, clearance cookie)
+  │
+  ▼
+Pterodactyl panel (PHP-FPM)  ◄──►  MariaDB / MySQL
+  │                                   ▲
+  │                                   │
+  └──►  Wings / game servers          │
+                                      │
+hexgr  ───────────────────────────────┘
+  disk, file, CPU, RAM, network, Telegram alerts
+```
+
 ### Documentation
 
 | Document | Use it for |
@@ -264,25 +285,27 @@ bash scripts/validate_all.sh --build
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Build, review, and contribution rules. |
 | [`SECURITY.md`](SECURITY.md) | Vulnerability reporting. |
 
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
 ## Development
 
 Native build:
 
-```bash
+```sh
 make -j2
 make clean
 ```
 
 Python regression tests are plain scripts:
 
-```bash
+```sh
 for f in tests/test_*.py; do python3 "$f"; done
 python3 tests/test_challenge_guard_session.py
 ```
 
 Panel override build:
 
-```bash
+```sh
 cd panel_overrides
 corepack yarn install --frozen-lockfile
 corepack yarn build:production
@@ -293,7 +316,7 @@ corepack yarn test
 
 Dependency-free panel preview, without installing Pterodactyl:
 
-```bash
+```sh
 npm run dev
 # http://127.0.0.1:5177
 ```
@@ -302,7 +325,7 @@ The preview lives in `panel_overrides/dev/` and is excluded from deployment. It
 mirrors the production tokens and motion so layout changes can be reviewed
 before a full panel build.
 
-## Repository layout
+**Repository layout**
 
 ```text
 src/, include/          C++ guard and challenge daemons
@@ -316,36 +339,94 @@ patches/                upstream panel patches applied by setup
 docs/                   threat model, secrets, and operations runbooks
 ```
 
-## Security notes
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
 
-- `config.json` contains live secrets. Keep it out of Git and restrict it to
-  root. Never paste tokens, database passwords, or panel API keys into issues.
-- The control-plane, emergency-panel, and unblock endpoints bind to localhost by
-  default. Do not expose them without a reviewed network design.
-- Trusted proxy and real-IP behavior requires explicit CIDRs. Do not accept
-  `X-Forwarded-For` from the public internet.
-- Suspension, quarantine, delete, and firewall-block actions are intentionally
-  conservative. Tune thresholds with evidence, not guesses.
-- The challenge page is a bot filter, not a substitute for authentication,
-  patching, or least privilege.
-- Report vulnerabilities privately as described in [`SECURITY.md`](SECURITY.md).
+## Roadmap
 
-## Troubleshooting
+- [x] Redesigned monochrome challenge page and panel theme
+- [x] `Freesir` role replacing the legacy `name_last` entitlement
+- [x] Delegated-admin ownership scoping for create, transfer, mounts, and runtime
+- [x] Removed test-login, bypass, and lab harness tooling
+- [x] Undo — append-only action ledger with safe quarantine restore
+- [x] Rule Test — offline replay of recorded traffic against two WAF rule sets
+- [x] Action Guard — reason, typed phrase, rate limit, and break-glass
+- [x] Node Check — Wings fingerprint, version, and identity verifier
+- [x] Panel Bridge — Pterodactyl 1.x/2.x detection and capability page
+- [x] Feature Pack — 64 plan-first operator commands and Freeze support
 
-- **Challenge page loads but never clears** — check that nginx forwards
-  `/__pteroprotect/challenge/` to `challenge_guard`, that the challenge secret
-  matches, and that the client clock is correct for the proof-of-work TTL.
-- **Telegram messages do not arrive** — verify the bot is a member of the target
-  chat/channel, the chat ID is correct, and the bot has permission to post.
-- **Panel shows stale assets** — rebuild with `yarn build:production`, clear the
-  panel cache, and confirm `public/assets/manifest.json` was regenerated.
-- **Node certificate errors** — issue a certificate for the node domain with
-  certbot and make sure Wings trusts it.
-- **Ports unreachable** — confirm the required panel and node ports are open in
-  both IPv4 and IPv6 firewall rules.
+See the [open issues](https://github.com/HexZoNetwork/Danex/issues) for a full
+list of proposed features and known issues.
 
-## Credits
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
 
-Danex is built on Pterodactyl Panel and Wings. Pterodactyl is licensed under the
-MIT license; see the upstream project for its notices. Danex-specific code and
-documentation are provided for the operator's own deployment.
+## Contributing
+
+Contributions are what make the open source community an amazing place to
+learn, inspire, and create. Any contributions you make are **greatly
+appreciated**.
+
+If you have a suggestion that would make this better, please fork the repo and
+create a pull request. You can also open an issue with the tag "enhancement".
+
+1. Fork the Project
+2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
+3. Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
+4. Push to the Branch (`git push origin feature/AmazingFeature`)
+5. Open a Pull Request
+
+Read [`CONTRIBUTING.md`](CONTRIBUTING.md) for the build, review, and security
+boundaries this project expects, and [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
+for community expectations.
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+## License
+
+Distributed under the MIT License. See [`LICENSE`](LICENSE) for more
+information.
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+## Contact
+
+Project Link: [https://github.com/HexZoNetwork/Danex](https://github.com/HexZoNetwork/Danex)
+
+Report vulnerabilities privately as described in [`SECURITY.md`](SECURITY.md).
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+## Acknowledgments
+
+* [Pterodactyl Panel and Wings](https://pterodactyl.io)
+* [Img Shields](https://shields.io)
+* [Best-README-Template](https://github.com/othneildrew/Best-README-Template)
+* [Choose an Open Source License](https://choosealicense.com)
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+<!-- MARKDOWN LINKS & IMAGES -->
+<!-- https://www.markdownguide.org/basic-syntax/#reference-style-links -->
+[contributors-shield]: https://img.shields.io/github/contributors/HexZoNetwork/Danex.svg?style=for-the-badge
+[contributors-url]: https://github.com/HexZoNetwork/Danex/graphs/contributors
+[forks-shield]: https://img.shields.io/github/forks/HexZoNetwork/Danex.svg?style=for-the-badge
+[forks-url]: https://github.com/HexZoNetwork/Danex/network/members
+[stars-shield]: https://img.shields.io/github/stars/HexZoNetwork/Danex.svg?style=for-the-badge
+[stars-url]: https://github.com/HexZoNetwork/Danex/stargazers
+[issues-shield]: https://img.shields.io/github/issues/HexZoNetwork/Danex.svg?style=for-the-badge
+[issues-url]: https://github.com/HexZoNetwork/Danex/issues
+[license-shield]: https://img.shields.io/github/license/HexZoNetwork/Danex.svg?style=for-the-badge
+[license-url]: https://github.com/HexZoNetwork/Danex/blob/main/LICENSE
+[pterodactyl-shield]: https://img.shields.io/badge/Pterodactyl-1.15.x-4f8cff?style=for-the-badge&logo=pterodactyl&logoColor=white
+[pterodactyl-url]: https://pterodactyl.io
+[cpp-shield]: https://img.shields.io/badge/C%2B%2B-17-00599c?style=for-the-badge&logo=cplusplus&logoColor=white
+[cpp-url]: https://isocpp.org
+[laravel-shield]: https://img.shields.io/badge/Laravel-FF2D20?style=for-the-badge&logo=laravel&logoColor=white
+[laravel-url]: https://laravel.com
+[react-shield]: https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB
+[react-url]: https://reactjs.org
+[nginx-shield]: https://img.shields.io/badge/nginx-009639?style=for-the-badge&logo=nginx&logoColor=white
+[nginx-url]: https://nginx.org
+[mariadb-shield]: https://img.shields.io/badge/MariaDB-003545?style=for-the-badge&logo=mariadb&logoColor=white
+[mariadb-url]: https://mariadb.org
+[systemd-shield]: https://img.shields.io/badge/systemd-000000?style=for-the-badge&logo=systemd&logoColor=white
+[systemd-url]: https://systemd.io
