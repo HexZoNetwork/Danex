@@ -8,8 +8,6 @@ not only with "does it compile".
 ## Read first
 
 - `docs/THREAT_MODEL.md` — what the stack assumes and defends against.
-- `docs/REVIEW_CHECKLIST.md` — the review gates a security-sensitive change has
-  to pass.
 - `docs/SECRET_POLICY.md` and `docs/SECRET_ROTATION.md` — which values are live
   secrets and where they may never appear.
 - `CLAUDE.md` — repository layout, build targets, and the security boundaries

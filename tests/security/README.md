@@ -20,4 +20,5 @@ This directory contains deterministic fixtures for security scanners and future 
 - Secret scanner malicious fake tokens/private keys.
 - Regression placeholders for Wings certificate selection and DDoS logger log readability.
 
-Future corpus additions should be reviewed with `docs/REVIEW_CHECKLIST.md`.
+Future corpus additions should be reviewed with `CONTRIBUTING.md` and
+`docs/THREAT_MODEL.md`.

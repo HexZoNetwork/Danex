@@ -77,7 +77,7 @@ This repository is PteroProtect: a host + Pterodactyl panel protection stack. It
 ### Tests, fixtures, and docs
 - Python regression tests are plain executable files under `tests/test_*.py`; they are run directly with `python3`, not through pytest.
 - Security fixture corpus lives under `tests/security/`. Fixtures must be fake/local only; do not use production logs, real tokens, private keys, customer data, or live panel sessions.
-- Security review guidance is in `docs/REVIEW_CHECKLIST.md`.
+- Security review guidance is in `CONTRIBUTING.md` and `docs/THREAT_MODEL.md`.
 - Threat model and assumptions are in `docs/THREAT_MODEL.md`.
 - Live secret requirements are in `docs/SECRET_POLICY.md`.
 - Operator/runbook context is in `docs/incident-response.md` and `docs/resilience-operations.md`.

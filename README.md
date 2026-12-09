@@ -1,19 +1,58 @@
+<div align="center">
+
 # Danex v2
 
-Danex is a hardened deployment layer for **Pterodactyl 1.15.x**. It combines a
-native host guard, an HTTP challenge daemon, nginx and fail2ban policy, systemd
-services, and a patched panel frontend into one installable stack.
+**A hardened deployment layer for Pterodactyl 1.15.x.**
+
+Native host guard · HTTP challenge daemon · nginx and fail2ban policy · systemd services · patched panel frontend — delivered as one installable stack.
+
+[![Pterodactyl](https://img.shields.io/badge/Pterodactyl-1.15.x-4f8cff?style=flat-square)](https://pterodactyl.io)
+[![Platform](https://img.shields.io/badge/platform-Linux-1f1f23?style=flat-square&logo=linux&logoColor=white)](#requirements)
+[![C++](https://img.shields.io/badge/C%2B%2B-17-00599c?style=flat-square&logo=cplusplus&logoColor=white)](#development)
+[![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?style=flat-square&logo=nodedotjs&logoColor=white)](#development)
+[![License](https://img.shields.io/badge/license-MIT-f2f0ea?style=flat-square)](#credits)
+
+[Install](#install) · [Architecture](#architecture) · [Configuration](#configuration) · [Operations](#operations) · [Security](#security-notes)
+
+</div>
+
+---
+
+## Table of contents
+
+- [Overview](#overview)
+- [Protection layers](#protection-layers)
+- [Architecture](#architecture)
+- [Requirements](#requirements)
+- [Install](#install)
+- [Configuration](#configuration)
+- [Operations](#operations)
+- [Development](#development)
+- [Repository layout](#repository-layout)
+- [Security notes](#security-notes)
+- [Troubleshooting](#troubleshooting)
+- [Credits](#credits)
+
+## Overview
 
 The v2 release is a security and design upgrade: the panel and challenge pages
 use a restrained monochrome interface, the Freesir role replaces the old
 `name_last` entitlement, and the repository no longer ships lab, bypass, or
 test-login tooling.
 
-## What this does
+| | |
+| --- | --- |
+| **Target** | Pterodactyl 1.15.x panel and Wings |
+| **Host guard** | `hexgr` — disk, file, CPU, RAM, network, and Telegram alerts |
+| **Challenge service** | `challenge_guard` — proof-of-work, browser proof, clearance cookie |
+| **Edge** | nginx, ModSecurity/CRS, rate limits, real-IP policy, fail2ban |
+| **Panel** | Laravel middleware plus a React/Blade override bundle |
+
+## Protection layers
 
 Danex protects a Pterodactyl host at three layers.
 
-**Edge and HTTP**
+### Edge and HTTP
 
 - nginx WAF, rate limiting, real-IP handling, and ModSecurity/CRS rules.
 - A proof-of-work and browser challenge before suspicious clients reach the
@@ -22,7 +61,7 @@ Danex protects a Pterodactyl host at three layers.
   legitimate users.
 - IPv4 and IPv6 parity for firewall, fail2ban, and rate-limit rules.
 
-**Host and game servers**
+### Host and game servers
 
 - `hexgr` watches disk, file-flood, CPU, RAM, and network abuse against
   Pterodactyl volumes, maps UUIDs to panel users and servers, logs violations,
@@ -34,7 +73,7 @@ Danex protects a Pterodactyl host at three layers.
 - Quarantine and destructive actions require repeated evidence; a single noisy
   signal does not suspend or delete a tenant.
 
-**Panel**
+### Panel
 
 - Laravel middleware for session binding, restricted admin scope, client-server
   authorization, node file shielding, avatar upload limits, and security headers.
@@ -45,7 +84,7 @@ Danex protects a Pterodactyl host at three layers.
 - Application and client API transformers expose the role without exposing
   credentials or internal ownership data.
 
-## v2 changes
+### What changed in v2
 
 - Redesigned the anti-bot challenge page: warm graphite background, ivory text,
   hairline rules, ambient motion, a bottom-anchored human-verification control,
@@ -58,38 +97,34 @@ Danex protects a Pterodactyl host at three layers.
 - Removed test-login, bypass, lab harness, and local benchmark units from the
   shipped tree.
 - Purged committed secrets and reduced the Git history size.
-- Consolidated documentation under `docs/` and added a dependency-free panel
-  preview (`npm run dev`).
-- Added **Undo**: an append-only action ledger with safe quarantine restore and
-  automatic suspension reversal.
-- Added **Rule Test**: offline replay of recorded traffic against two WAF rule
-  sets before promotion.
-- Added **Action Guard**: reason, typed phrase, rate limit, and optional
-  break-glass before destructive admin actions.
-- Added **Node Check**: a Wings fingerprint, version, and identity verifier.
-- Added **Panel Bridge**: Pterodactyl 1.x/2.x detection, an extension manifest,
-  and a capability page.
+- Added **Undo** (append-only action ledger with safe quarantine restore and
+  automatic suspension reversal), **Rule Test** (offline replay of recorded
+  traffic against two WAF rule sets before promotion), **Action Guard** (reason,
+  typed phrase, rate limit, and optional break-glass before destructive actions),
+  **Node Check** (Wings fingerprint, version, and identity verifier), and
+  **Panel Bridge** (Pterodactyl 1.x/2.x detection and a capability page).
 - Added the **Feature Pack**: 64 plan-first operator commands, a shared
   `feature-pack.json` manifest, a panel catalogue, and Freeze support in the
   native guard loops.
+- Added a dependency-free panel preview (`npm run dev`).
 
 ## Architecture
 
-```
+```text
 client
-  |
-  v
-nginx  ---> ModSecurity / CRS, rate limits, real-IP policy
-  |  \
-  |   \--> challenge_guard (PoW, browser proof, clearance cookie)
-  |
-  v
-Pterodactyl panel (PHP-FPM)  <---->  MariaDB / MySQL
-  |                                      ^
-  |                                      |
-  +--> Wings / game servers              |
-                                         |
-hexgr  -----------------------------+
+  │
+  ▼
+nginx  ──►  ModSecurity / CRS, rate limits, real-IP policy
+  │  ╲
+  │   ╲──►  challenge_guard  (PoW, browser proof, clearance cookie)
+  │
+  ▼
+Pterodactyl panel (PHP-FPM)  ◄──►  MariaDB / MySQL
+  │                                   ▲
+  │                                   │
+  └──►  Wings / game servers          │
+                                      │
+hexgr  ───────────────────────────────┘
   disk, file, CPU, RAM, network, Telegram alerts
 ```
 
@@ -100,11 +135,13 @@ Supporting services: `pteroprotect-control-plane`, `pteroprotect-node-agent`,
 
 ## Requirements
 
-- A working Pterodactyl 1.15.x panel at `/var/www/pterodactyl`.
-- Wings and Docker already installed for game servers.
-- nginx, PHP-FPM, MariaDB/MySQL, systemd, and a C++ toolchain.
-- Node.js 22 or newer only when rebuilding panel assets or using the preview.
-- Root access for installation and service management.
+| Requirement | Notes |
+| --- | --- |
+| Pterodactyl 1.15.x | Panel at `/var/www/pterodactyl`. |
+| Wings and Docker | Already installed for game servers. |
+| Host stack | nginx, PHP-FPM, MariaDB/MySQL, systemd, and a C++ toolchain. |
+| Node.js ≥ 22 | Only when rebuilding panel assets or using the preview. |
+| Root access | Required for installation and service management. |
 
 The installer does not install Pterodactyl itself. Install the panel first, then
 run Danex against it.
@@ -133,10 +170,12 @@ to any non-empty value you can remember. The portal is public on port `18443`
 by default and applies a per-IP request limit plus a bad-token ban, so a short
 token is not treated as a startup-policy failure. It also replaces the template
 `network.node_id` value (`node-local`) with the short hostname so each node has
-a stable, unique identity. Do not reuse the panel database password or a panel
-API key. The challenge secret must not be a plain hex string shorter than the
-startup policy accepts; prefix it with mixed-case letters, digits, and a symbol,
-for example `Aa1!` plus a 32-byte random hex value.
+a stable, unique identity.
+
+> Do not reuse the panel database password or a panel API key. The challenge
+> secret must not be a plain hex string shorter than the startup policy accepts;
+> prefix it with mixed-case letters, digits, and a symbol, for example `Aa1!`
+> plus a 32-byte random hex value.
 
 Build and install:
 
@@ -147,10 +186,12 @@ sudo make install
 
 `make install` runs `setup.sh` with these defaults:
 
-- install prefix: `/pteroprotect`
-- panel: `/var/www/pterodactyl`
-- systemd units: `/etc/systemd/system`
-- nginx: `/etc/nginx`
+| Setting | Default |
+| --- | --- |
+| Install prefix | `/pteroprotect` |
+| Panel directory | `/var/www/pterodactyl` |
+| systemd units | `/etc/systemd/system` |
+| nginx config | `/etc/nginx` |
 
 Override them when needed:
 
@@ -166,8 +207,6 @@ migrations, and builds frontend assets when Node is available.
 
 `config.json` is read from `/pteroprotect/config.json` by default. Set
 `HEXGR_HOME` or `PTEROPROTECT_CONFIG_PATH` to use another location.
-
-Important sections:
 
 | Section | Purpose |
 | --- | --- |
@@ -212,34 +251,18 @@ sudo bash scripts/validate_all.sh --live
 bash scripts/validate_all.sh --build
 ```
 
-Useful docs:
+### Documentation
 
-- `docs/THREAT_MODEL.md` — assets, trust boundaries, and attacker model.
-- `docs/REVIEW_CHECKLIST.md` — security review gates for changes.
-- `docs/SECRET_POLICY.md` — secret handling and startup requirements.
-- `docs/SECRET_ROTATION.md` — rotation procedure.
-- `docs/incident-response.md` — containment and recovery.
-- `docs/resilience-operations.md` — overload and resilience controls.
-- `docs/waf-architecture.md` — WAF, challenge, and rate-limit wiring.
-- `docs/ROADMAP.md` — the five v2 features, what is built, and next steps.
-- `docs/FEATURES.md` — operator guide for Undo, Rule Test, Action Guard, Node Check, and Panel Bridge.
-- `docs/FEATURE-PACK.md` — 64 plan-first commands, the shared manifest, and design notes.
-- `docs/IDEAS.md` — full design notes for the five v2 features.
-- `SECURITY_REVIEW.md` — remediation log, including SEC-001 through SEC-037.
-
-## Roadmap
-
-Five v2 features, all implemented as a working first slice:
-
-1. **Undo** — reverse a quarantine or an automatic suspension through the Actions tab.
-2. **Rule Test** — replay recorded traffic against two WAF rule sets before going live.
-3. **Action Guard** — reason, typed phrase, rate limit, and optional break-glass before destructive actions.
-4. **Node Check** — verify a Wings node fingerprint, version, and identity from the CLI.
-5. **Panel Bridge** — detect 1.x overrides versus 2.x extensions and show a capability matrix.
-
-See `docs/FEATURES.md` for operator usage, safety rules, and commands. See
-`docs/ROADMAP.md` for built pieces and next steps, and `docs/IDEAS.md` for the
-full design notes.
+| Document | Use it for |
+| --- | --- |
+| [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md) | Assets, trust boundaries, and attacker model. |
+| [`docs/SECRET_POLICY.md`](docs/SECRET_POLICY.md) | Secret handling and startup requirements. |
+| [`docs/SECRET_ROTATION.md`](docs/SECRET_ROTATION.md) | Rotation procedure. |
+| [`docs/incident-response.md`](docs/incident-response.md) | Containment and recovery. |
+| [`docs/resilience-operations.md`](docs/resilience-operations.md) | Overload and resilience controls. |
+| [`docs/waf-architecture.md`](docs/waf-architecture.md) | WAF, challenge, and rate-limit wiring. |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Build, review, and contribution rules. |
+| [`SECURITY.md`](SECURITY.md) | Vulnerability reporting. |
 
 ## Development
 
@@ -281,7 +304,7 @@ before a full panel build.
 
 ## Repository layout
 
-```
+```text
 src/, include/          C++ guard and challenge daemons
 scripts/                installers, sidecars, validators, host tooling
 systemd/                service units
@@ -290,7 +313,7 @@ panel_overrides/        Laravel + React/Blade panel bundle
 panel_overrides/dev/    design preview (not deployed)
 tests/                  Python regression tests and fake fixtures
 patches/                upstream panel patches applied by setup
-docs/                   threat model, review, secrets, operations
+docs/                   threat model, secrets, and operations runbooks
 ```
 
 ## Security notes
@@ -305,19 +328,20 @@ docs/                   threat model, review, secrets, operations
   conservative. Tune thresholds with evidence, not guesses.
 - The challenge page is a bot filter, not a substitute for authentication,
   patching, or least privilege.
+- Report vulnerabilities privately as described in [`SECURITY.md`](SECURITY.md).
 
 ## Troubleshooting
 
-- **Challenge page loads but never clears**: check that nginx forwards
+- **Challenge page loads but never clears** — check that nginx forwards
   `/__pteroprotect/challenge/` to `challenge_guard`, that the challenge secret
   matches, and that the client clock is correct for the proof-of-work TTL.
-- **Telegram messages do not arrive**: verify the bot is a member of the target
+- **Telegram messages do not arrive** — verify the bot is a member of the target
   chat/channel, the chat ID is correct, and the bot has permission to post.
-- **Panel shows stale assets**: rebuild with `yarn build:production`, clear the
+- **Panel shows stale assets** — rebuild with `yarn build:production`, clear the
   panel cache, and confirm `public/assets/manifest.json` was regenerated.
-- **Node certificate errors**: issue a certificate for the node domain with
+- **Node certificate errors** — issue a certificate for the node domain with
   certbot and make sure Wings trusts it.
-- **Ports unreachable**: confirm the required panel and node ports are open in
+- **Ports unreachable** — confirm the required panel and node ports are open in
   both IPv4 and IPv6 firewall rules.
 
 ## Credits

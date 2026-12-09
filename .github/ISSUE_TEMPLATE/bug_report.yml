@@ -82,7 +82,7 @@ body:
       label: Relevant config keys
       description: The keys involved, with values redacted. Never paste the full live config.json.
       placeholder: |
-        network.waf_challenge_secret: <redacted>
+        network.waf_challenge_secret: redacted
         resource_monitor.cpu_threshold: 85
     validations:
       required: false

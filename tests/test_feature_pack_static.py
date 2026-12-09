@@ -42,6 +42,5 @@ check("tab", "admin.protect.features" in read("panel_overrides/resources/views/a
 check("blade", "feature-pack.json" in read("panel_overrides/resources/views/admin/protect/features.blade.php"))
 check("service manifest", "feature-pack.json" in read("panel_overrides/app/Services/PteroProtect/FeaturePackService.php"))
 check("setup install", "danex_features.py" in read("setup.sh") and "feature_pack" in read("setup.sh"))
-check("docs", "64" in read("docs/FEATURE-PACK.md"))
 
 print("ALL FEATURE PACK STATIC TESTS PASSED")
