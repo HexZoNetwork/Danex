@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Danex logo set - review</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 40px; background: #0a0908; color: #e8e2d6;
+         font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif; }
+  h1 { font-size: 30px; letter-spacing: -0.02em; margin: 0 0 8px; }
+  h2 { font-size: 17px; margin: 44px 0 14px; padding-bottom: 8px; border-bottom: 1px solid #26231f; }
+  p { max-width: 820px; color: #b8b1a5; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+  .lede { margin-top: 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 14px; align-items: stretch; }
+  figure { margin: 0; border: 1px solid #26231f; border-radius: 14px; overflow: hidden; }
+  figure.dark { background: #0a0908; }
+  figure.light { background: #f4f1ea; }
+  figure.light figcaption { color: #3a352e; }
+  figure.checker, .checker {
+      background-color: #12100e;
+      background-image: linear-gradient(45deg,#1d1a17 25%,transparent 25%),
+                        linear-gradient(-45deg,#1d1a17 25%,transparent 25%),
+                        linear-gradient(45deg,transparent 75%,#1d1a17 75%),
+                        linear-gradient(-45deg,transparent 75%,#1d1a17 75%);
+      background-size: 18px 18px; background-position: 0 0,0 9px,9px -9px,-9px 0;
+  }
+  .art { display: flex; align-items: center; justify-content: center; padding: 18px; min-width: 150px; }
+  figure.light .art { background: #f4f1ea; }
+  figcaption { padding: 8px 12px; font-size: 12px; color: #8f887c; border-top: 1px solid #26231f; }
+  figure.light figcaption { border-color: #ddd6c9; }
+  .grid { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-end; }
+  .cell { display: flex; flex-direction: column; align-items: center; gap: 8px;
+           padding: 14px; border: 1px solid #26231f; border-radius: 12px; min-width: 70px; }
+  .cell span { font-size: 11px; color: #8f887c; }
+  .cell .checker { padding: 10px; border-radius: 8px; display: flex; }
+  .cell img { display: block; }
+  .muted { color: #8f887c; font-size: 12.5px; }
+  table { border-collapse: collapse; width: 100%; max-width: 1000px; }
+  td { padding: 5px 12px 5px 0; border-bottom: 1px solid #1c1a17; vertical-align: top; }
+  td:last-child { text-align: right; color: #8f887c; white-space: nowrap; }
+  .callout { border-left: 2px solid #8a7f6c; padding: 10px 16px; background: #12100e; border-radius: 0 10px 10px 0; }
+</style>
+</head>
+<body>
+<h1>Danex logo set</h1>
+<p class="lede">Built from the supplied 1024 x 1024 artwork (white mark on solid black). The black plate is keyed out through the luminance channel, so edges keep their antialiasing and the mark has a genuinely transparent background. Vector trace matches the raster at 0.991 IoU.</p>
+
+<h2>Source and base</h2>
+<div class="row">
+  <figure class="checker"><div class="art"><img src="source/logo-source.png" width="240" style=""></div><figcaption>source artwork (as supplied)</figcaption></figure>
+  <figure class="checker"><div class="art"><img src="png/danex-logo-original-1024.png" width="240" style=""></div><figcaption>original composition, transparent</figcaption></figure>
+  <figure class="dark"><div class="art"><img src="svg/danex-logo.svg" width="240" style=""></div><figcaption>SVG trace (white, transparent)</figcaption></figure>
+  <figure class="light"><div class="art"><img src="svg/danex-logo-currentColor.svg" width="240" style=""></div><figcaption>SVG trace (currentColor, black by default)</figcaption></figure>
+</div>
+<p class="muted">The original canvas is optically centred by mass: its bounding box sits left of centre and the heavy right side gets more room. The trimmed icons below keep that optical balance (centred on the alpha centroid, not the bounding box).</p>
+
+<h2>Transparent mark (dark UI / anywhere with a dark surface)</h2>
+<div class="grid"><div class="cell"><div class="checker"><img src="png/danex-mark-1024.png" width="1024" height="1024"></div><span>1024px</span></div><div class="cell"><div class="checker"><img src="png/danex-mark-512.png" width="512" height="512"></div><span>512px</span></div><div class="cell"><div class="checker"><img src="png/danex-mark-256.png" width="256" height="256"></div><span>256px</span></div><div class="cell"><div class="checker"><img src="png/danex-mark-128.png" width="128" height="128"></div><span>128px</span></div><div class="cell"><div class="checker"><img src="png/danex-mark-96.png" width="96" height="96"></div><span>96px</span></div><div class="cell"><div class="checker"><img src="png/danex-mark-64.png" width="64" height="64"></div><span>64px</span></div><div class="cell"><div class="checker"><img src="png/danex-mark-48.png" width="48" height="48"></div><span>48px</span></div><div class="cell"><div class="checker"><img src="png/danex-mark-32.png" width="32" height="32"></div><span>32px</span></div><div class="cell"><div class="checker"><img src="png/danex-mark-24.png" width="24" height="24"></div><span>24px</span></div><div class="cell"><div class="checker"><img src="png/danex-mark-16.png" width="16" height="16"></div><span>16px</span></div></div>
+
+<h2>App icons - rounded tile #0a0908</h2>
+<div class="grid"><div class="cell"><img src="png/danex-badge-1024.png" width="200" height="200"><span>1024px</span></div><div class="cell"><img src="png/danex-badge-512.png" width="200" height="200"><span>512px</span></div><div class="cell"><img src="png/danex-badge-256.png" width="200" height="200"><span>256px</span></div><div class="cell"><img src="png/danex-badge-128.png" width="128" height="128"><span>128px</span></div><div class="cell"><img src="png/danex-badge-64.png" width="64" height="64"><span>64px</span></div><div class="cell"><img src="png/danex-badge-48.png" width="48" height="48"><span>48px</span></div><div class="cell"><img src="png/danex-badge-32.png" width="32" height="32"><span>32px</span></div></div>
+
+<h2>Circular badge</h2>
+<div class="grid"><div class="cell"><img src="png/danex-round-512.png" width="180" height="180"><span>512px</span></div><div class="cell"><img src="png/danex-round-256.png" width="180" height="180"><span>256px</span></div><div class="cell"><img src="png/danex-round-128.png" width="128" height="128"><span>128px</span></div></div>
+
+<h2>Favicons - transparent (no background, as requested)</h2>
+<div class="row"><div class="cell"><img src="favicons/favicon-16x16.png" width="16" height="16" style="image-rendering:pixelated"><img src="favicons/favicon-16x16.png" width="64" height="64" style="image-rendering:pixelated"><span>transparent 16px / 4x</span></div><div class="cell"><img src="favicons/favicon-32x32.png" width="32" height="32" style="image-rendering:pixelated"><img src="favicons/favicon-32x32.png" width="128" height="128" style="image-rendering:pixelated"><span>transparent 32px / 4x</span></div><div class="cell"><img src="favicons/favicon-48x48.png" width="48" height="48" style="image-rendering:pixelated"><img src="favicons/favicon-48x48.png" width="192" height="192" style="image-rendering:pixelated"><span>transparent 48px / 4x</span></div></div>
+<p class="muted">White on transparency disappears on light browser chrome. Keep these for the panel UI; use the badge variant where the tab bar can be light.</p>
+
+<h2>Favicons - dark tile variant</h2>
+<div class="row"><div class="cell"><img src="favicons/favicon-badge-16x16.png" width="16" height="16" style="image-rendering:pixelated"><img src="favicons/favicon-badge-16x16.png" width="64" height="64" style="image-rendering:pixelated"><span>badge 16px / 4x</span></div><div class="cell"><img src="favicons/favicon-badge-32x32.png" width="32" height="32" style="image-rendering:pixelated"><img src="favicons/favicon-badge-32x32.png" width="128" height="128" style="image-rendering:pixelated"><span>badge 32px / 4x</span></div><div class="cell"><img src="favicons/favicon-badge-48x48.png" width="48" height="48" style="image-rendering:pixelated"><img src="favicons/favicon-badge-48x48.png" width="192" height="192" style="image-rendering:pixelated"><span>badge 48px / 4x</span></div></div>
+
+<h2>Touch / platform icons</h2>
+<div class="row">
+  <figure class="dark"><div class="art"><img src="favicons/apple-touch-icon.png" width="180" style=""></div><figcaption>apple-touch-icon 180px (opaque)</figcaption></figure>
+  <figure class="dark"><div class="art"><img src="favicons/android-chrome-192x192.png" width="192" style=""></div><figcaption>android 192px</figcaption></figure>
+  <figure class="dark"><div class="art"><img src="favicons/android-chrome-512x512.png" width="220" style=""></div><figcaption>android 512px</figcaption></figure>
+  <figure class="dark"><div class="art"><img src="favicons/maskable-512x512.png" width="220" style=""></div><figcaption>maskable 512px (safe zone)</figcaption></figure>
+  <figure class="checker"><div class="art"><img src="favicons/android-chrome-monochrome-512.png" width="180" style=""></div><figcaption>monochrome 512px</figcaption></figure>
+  <figure class="dark"><div class="art"><img src="favicons/mstile-310x150.png" width="310" style=""></div><figcaption>mstile 310x150</figcaption></figure>
+</div>
+
+<div class="callout">
+  <p style="margin:0"><strong>Review build - not committed, not wired into the panel yet.</strong> Files live under <code>asset/</code>. Say which variant to promote and I will place the favicon set under <code>panel_overrides/public/favicons/</code>, point the login plate at the mark, and add the mark to the navbar brand and README.</p>
+</div>
+
+<h2>Files</h2>
+<table>
+<tr><td><strong>path</strong></td><td><strong>dimensions</strong></td><td><strong>size</strong></td></tr>
+<tr><td><code>README.md</code></td><td>-</td><td>3,691 B</td></tr>
+<tr><td><code>favicons/android-chrome-192x192.png</code></td><td>192x192</td><td>8,156 B</td></tr>
+<tr><td><code>favicons/android-chrome-512x512.png</code></td><td>512x512</td><td>25,539 B</td></tr>
+<tr><td><code>favicons/android-chrome-monochrome-512.png</code></td><td>512x512</td><td>23,178 B</td></tr>
+<tr><td><code>favicons/apple-touch-icon-precomposed.png</code></td><td>180x180</td><td>7,313 B</td></tr>
+<tr><td><code>favicons/apple-touch-icon.png</code></td><td>180x180</td><td>7,313 B</td></tr>
+<tr><td><code>favicons/browserconfig.xml</code></td><td>-</td><td>411 B</td></tr>
+<tr><td><code>favicons/favicon-16x16.png</code></td><td>16x16</td><td>376 B</td></tr>
+<tr><td><code>favicons/favicon-32x32.png</code></td><td>32x32</td><td>840 B</td></tr>
+<tr><td><code>favicons/favicon-48x48.png</code></td><td>48x48</td><td>1,380 B</td></tr>
+<tr><td><code>favicons/favicon-badge-16x16.png</code></td><td>16x16</td><td>528 B</td></tr>
+<tr><td><code>favicons/favicon-badge-32x32.png</code></td><td>32x32</td><td>1,230 B</td></tr>
+<tr><td><code>favicons/favicon-badge-48x48.png</code></td><td>48x48</td><td>1,957 B</td></tr>
+<tr><td><code>favicons/favicon-badge.ico</code></td><td>64x64</td><td>9,734 B</td></tr>
+<tr><td><code>favicons/favicon.ico</code></td><td>64x64</td><td>5,736 B</td></tr>
+<tr><td><code>favicons/manifest.json</code></td><td>-</td><td>818 B</td></tr>
+<tr><td><code>favicons/maskable-512x512.png</code></td><td>512x512</td><td>20,113 B</td></tr>
+<tr><td><code>favicons/mstile-150x150.png</code></td><td>150x150</td><td>6,147 B</td></tr>
+<tr><td><code>favicons/mstile-310x150.png</code></td><td>310x150</td><td>6,561 B</td></tr>
+<tr><td><code>favicons/mstile-310x310.png</code></td><td>310x310</td><td>13,562 B</td></tr>
+<tr><td><code>favicons/mstile-70x70.png</code></td><td>70x70</td><td>2,673 B</td></tr>
+<tr><td><code>favicons/safari-pinned-tab.svg</code></td><td>-</td><td>1,565 B</td></tr>
+<tr><td><code>favicons/site.webmanifest</code></td><td>-</td><td>818 B</td></tr>
+<tr><td><code>png/danex-badge-1024.png</code></td><td>1024x1024</td><td>68,291 B</td></tr>
+<tr><td><code>png/danex-badge-128.png</code></td><td>128x128</td><td>5,306 B</td></tr>
+<tr><td><code>png/danex-badge-256.png</code></td><td>256x256</td><td>11,410 B</td></tr>
+<tr><td><code>png/danex-badge-32.png</code></td><td>32x32</td><td>1,116 B</td></tr>
+<tr><td><code>png/danex-badge-48.png</code></td><td>48x48</td><td>1,803 B</td></tr>
+<tr><td><code>png/danex-badge-512.png</code></td><td>512x512</td><td>25,539 B</td></tr>
+<tr><td><code>png/danex-badge-64.png</code></td><td>64x64</td><td>2,548 B</td></tr>
+<tr><td><code>png/danex-logo-original-1024.png</code></td><td>1024x1024</td><td>38,346 B</td></tr>
+<tr><td><code>png/danex-mark-1024.png</code></td><td>1024x1024</td><td>64,998 B</td></tr>
+<tr><td><code>png/danex-mark-128.png</code></td><td>128x128</td><td>4,331 B</td></tr>
+<tr><td><code>png/danex-mark-16.png</code></td><td>16x16</td><td>376 B</td></tr>
+<tr><td><code>png/danex-mark-24.png</code></td><td>24x24</td><td>595 B</td></tr>
+<tr><td><code>png/danex-mark-256.png</code></td><td>256x256</td><td>9,825 B</td></tr>
+<tr><td><code>png/danex-mark-32.png</code></td><td>32x32</td><td>807 B</td></tr>
+<tr><td><code>png/danex-mark-48.png</code></td><td>48x48</td><td>1,329 B</td></tr>
+<tr><td><code>png/danex-mark-512.png</code></td><td>512x512</td><td>23,178 B</td></tr>
+<tr><td><code>png/danex-mark-64.png</code></td><td>64x64</td><td>1,897 B</td></tr>
+<tr><td><code>png/danex-mark-96.png</code></td><td>96x96</td><td>3,038 B</td></tr>
+<tr><td><code>png/danex-round-128.png</code></td><td>128x128</td><td>4,909 B</td></tr>
+<tr><td><code>png/danex-round-256.png</code></td><td>256x256</td><td>10,513 B</td></tr>
+<tr><td><code>png/danex-round-512.png</code></td><td>512x512</td><td>23,358 B</td></tr>
+<tr><td><code>source/logo-source.png</code></td><td>1024x1024</td><td>78,517 B</td></tr>
+<tr><td><code>svg/danex-logo-currentColor.svg</code></td><td>-</td><td>1,585 B</td></tr>
+<tr><td><code>svg/danex-logo.svg</code></td><td>-</td><td>1,580 B</td></tr>
+<tr><td><code>svg/safari-pinned-tab.svg</code></td><td>-</td><td>1,565 B</td></tr>
+<tr><td><code>tools/build_logos.py</code></td><td>-</td><td>19,743 B</td></tr>
+</table>
+</body>
+</html>

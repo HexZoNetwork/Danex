@@ -42,7 +42,7 @@ const LogoPlate = styled.div`
         width: 28px;
         height: 28px;
         object-fit: contain;
-        filter: grayscale(1) brightness(1.55) contrast(0.9);
+        filter: none;
     }
 `;
 
@@ -79,7 +79,7 @@ export default forwardRef<HTMLFormElement, Props>(({ title, compact, hideLogo, c
                 {!hideLogo && (
                     <Header>
                         <LogoPlate>
-                            <img src={'/assets/svgs/pterodactyl.svg'} alt={'Pterodactyl'} />
+                            <img src={'/assets/svgs/danex.svg'} alt={'Danex'} />
                         </LogoPlate>
                         <Product>Pterodactyl Panel</Product>
                         {title && <FormTitle>{title}</FormTitle>}

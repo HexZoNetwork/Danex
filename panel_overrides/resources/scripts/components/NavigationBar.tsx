@@ -81,6 +81,15 @@ const Brand = styled(Link)`
         color: #f2eee6;
     }
 
+    img {
+        display: inline-block;
+        width: 1.02em;
+        height: 1.02em;
+        margin-right: 0.42rem;
+        object-fit: contain;
+        vertical-align: -0.1em;
+    }
+
     span {
         margin-left: 0.55rem;
         color: #857f75;
@@ -174,6 +183,7 @@ export default () => {
                 </div>
                 <div id={'logo'} className={'min-w-0 text-center'}>
                     <Brand to={'/'}>
+                        <img src={'/assets/svgs/danex.svg'} alt={''} aria-hidden={'true'} />
                         DANEX <span>Fleet control</span>
                         <span className={'sr-only'}>{name}</span>
                     </Brand>

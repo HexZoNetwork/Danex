@@ -101,6 +101,13 @@
                 font-weight: 600;
                 letter-spacing: 0.04em;
             }
+            .main-header .logo img {
+                display: inline-block;
+                width: auto;
+                height: 26px;
+                margin-right: 10px;
+                vertical-align: middle;
+            }
             .main-sidebar, .content-wrapper, .main-footer {
                 background: var(--el7-bg-a) !important;
                 border-color: var(--el7-border-soft) !important;
@@ -813,6 +820,7 @@
         <div class="wrapper">
             <header class="main-header">
                 <a href="{{ route('index') }}" class="logo">
+                    <img src="/assets/svgs/danex.svg" alt="">
                     <span>{{ config('app.name', 'Pterodactyl') }}</span>
                 </a>
                 <nav class="navbar navbar-static-top">

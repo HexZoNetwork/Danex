@@ -2,6 +2,8 @@
 
 <div align="center">
 
+<img src="asset/png/danex-badge-256.png" width="104" alt="Danex logo">
+
 <h1>DANEX</h1>
 
 <p><strong>v2 — a hardened deployment layer for Pterodactyl 1.15.x</strong></p>

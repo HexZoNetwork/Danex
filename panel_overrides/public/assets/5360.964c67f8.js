@@ -1,1 +1,0 @@
-"use strict";(self.webpackChunkpterodactyl_panel=self.webpackChunkpterodactyl_panel||[]).push([[3829,5360,6210],{5360(e,r,t){t.d(r,{l:()=>a});var n=t(7810),c=t(3829);const a=(e,r)=>(0,n.useMemo)(e,(0,c.a)(r))},3829(e,r,t){t.d(r,{a:()=>s});var n=t(7810),c=t(2169),a=t.n(c);const s=e=>{const r=(0,n.useRef)();return a()(e,r.current)||(r.current=e),r.current}}}]);

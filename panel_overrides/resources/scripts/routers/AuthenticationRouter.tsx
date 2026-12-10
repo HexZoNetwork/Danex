@@ -20,7 +20,7 @@ export default () => {
         const preload = document.createElement('link');
         preload.rel = 'preload';
         preload.as = 'image';
-        preload.href = '/assets/svgs/pterodactyl.svg';
+        preload.href = '/assets/svgs/danex.svg';
         document.head.appendChild(preload);
 
         return () => {
