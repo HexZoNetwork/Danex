@@ -77,11 +77,13 @@ def _resolve(uuid: str) -> Dict[str, Any]:
     wanted = (uuid or "").strip().lower()
     if not wanted:
         raise ValueError("server uuid is required")
+    if not re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", wanted):
+        raise ValueError("invalid server uuid")
     for item in _containers():
         names = [str(name).lstrip("/").lower() for name in (item.get("Names") or [])]
         labels = item.get("Labels") or {}
         label_uuid = str(labels.get("PterodactylServerUUID", "")).lower()
-        if label_uuid == wanted or any(name == wanted or name.startswith(wanted) for name in names):
+        if label_uuid == wanted or any(name == wanted for name in names):
             return item
     raise ValueError(f"no Pterodactyl container found for {uuid}")
 

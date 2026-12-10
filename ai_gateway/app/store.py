@@ -521,9 +521,13 @@ def mark_pending_reviewed(call_id: str, review: str) -> None:
     _save_pending(rows)
 
 
-def resolve_pending_question(call_id: str) -> bool:
+def resolve_pending_question(call_id: str, user: Optional[str] = None) -> bool:
     rows = _load_pending()
-    kept = [row for row in rows if row.get("call_id") != call_id]
+    if user is None:
+        kept = [row for row in rows if row.get("call_id") != call_id]
+    else:
+        owner = safe_user(user)
+        kept = [row for row in rows if not (row.get("call_id") == call_id and row.get("user") == owner)]
     if len(kept) == len(rows):
         return False
     _save_pending(kept)

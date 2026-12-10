@@ -531,7 +531,7 @@ async def _panel_request(
 ) -> Dict[str, Any]:
     if not panel_token:
         return {"error": "panel session token missing; reload the panel and retry"}
-    if not path.startswith("/api/client/"):
+    if not (path == "/api/client" or path.startswith("/api/client/") or path.startswith("/api/client?")):
         return {"error": "panel_api only allows /api/client/ paths"}
 
     headers = {
@@ -566,6 +566,53 @@ async def _panel_request(
     except (TypeError, ValueError):
         parsed = _clip(text)
     return {"status": response.status_code, "ok": response.is_success, "body": parsed}
+
+
+async def _panel_scope(panel_token: str) -> Any:
+    if not panel_token:
+        return None
+    account = await _panel_request(panel_token, "GET", "/api/client/account")
+    if not account.get("ok"):
+        return None
+    body = account.get("body") or {}
+    attributes = body.get("attributes") if isinstance(body, dict) else None
+    if not isinstance(attributes, dict):
+        return None
+    if bool(attributes.get("admin") or attributes.get("root_admin")):
+        return True
+    allowed: set = set()
+    page = 1
+    while page <= 50:
+        listing = await _panel_request(panel_token, "GET", f"/api/client?per_page=100&page={page}")
+        if not listing.get("ok"):
+            return None
+        payload = listing.get("body") or {}
+        data = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(data, list):
+            return None
+        for item in data:
+            attrs = (item or {}).get("attributes") or {}
+            server_uuid = str(attrs.get("uuid") or "").strip().lower()
+            if server_uuid:
+                allowed.add(server_uuid)
+        pagination = ((payload.get("meta") or {}).get("pagination") or {}) if isinstance(payload, dict) else {}
+        try:
+            current = int(pagination.get("current_page") or page)
+            total = int(pagination.get("total_pages") or page)
+        except (TypeError, ValueError):
+            break
+        if current >= total:
+            break
+        page = current + 1
+    return allowed
+
+
+def _scope_allows(scope: Any, uuid: str) -> bool:
+    if scope is True:
+        return True
+    if isinstance(scope, set):
+        return uuid.strip().lower() in scope
+    return False
 
 
 async def execute_server_tool(
@@ -902,16 +949,39 @@ async def execute_server_tool(
             rows.append(("dir " if child.is_dir() else "file ") + child.name)
         return _clip("\n".join(rows) or "(empty)")
     if name == "server_list":
-        return _clip(json.dumps(security.list_servers(), ensure_ascii=False))
+        scope = await _panel_scope(panel_token)
+        if scope is None:
+            return json.dumps({"error": "server data is unavailable for this account"})
+        data = security.list_servers()
+        servers = [row for row in data.get("servers", []) if _scope_allows(scope, str(row.get("uuid", "")))]
+        return _clip(json.dumps({"count": len(servers), "servers": servers}, ensure_ascii=False))
     if name == "server_status":
-        return _clip(json.dumps(security.server_status(str(arguments.get("uuid") or "") or None), ensure_ascii=False))
+        scope = await _panel_scope(panel_token)
+        if scope is None:
+            return json.dumps({"error": "server data is unavailable for this account"})
+        wanted = str(arguments.get("uuid") or "").strip()
+        if wanted:
+            if not _scope_allows(scope, wanted):
+                return json.dumps({"error": "server not found or access denied"})
+            return _clip(json.dumps(security.server_status(wanted), ensure_ascii=False))
+        data = security.server_status(None)
+        servers = [row for row in data.get("servers", []) if _scope_allows(scope, str(row.get("uuid", "")))]
+        return _clip(json.dumps({"count": len(servers), "servers": servers}, ensure_ascii=False))
     if name == "server_logs":
-        return _clip(json.dumps(security.server_logs(str(arguments.get("uuid", "")), int(arguments.get("tail", 200))), ensure_ascii=False))
+        scope = await _panel_scope(panel_token)
+        wanted = str(arguments.get("uuid", ""))
+        if scope is None or not _scope_allows(scope, wanted):
+            return json.dumps({"error": "server not found or access denied"})
+        return _clip(json.dumps(security.server_logs(wanted, int(arguments.get("tail", 200))), ensure_ascii=False))
     if name == "server_scan_files":
+        scope = await _panel_scope(panel_token)
+        wanted = str(arguments.get("uuid", ""))
+        if scope is None or not _scope_allows(scope, wanted):
+            return json.dumps({"error": "server not found or access denied"})
         return _clip(
             json.dumps(
                 security.scan_files(
-                    str(arguments.get("uuid", "")),
+                    wanted,
                     str(arguments.get("path", "/")),
                     int(arguments.get("max_files", 3000)),
                     int(arguments.get("recent_hours", 24)),
@@ -920,7 +990,11 @@ async def execute_server_tool(
             )
         )
     if name == "server_security_audit":
-        return _clip(json.dumps(security.security_audit(str(arguments.get("uuid", "")), int(arguments.get("max_files", 5000))), ensure_ascii=False))
+        scope = await _panel_scope(panel_token)
+        wanted = str(arguments.get("uuid", ""))
+        if scope is None or not _scope_allows(scope, wanted):
+            return json.dumps({"error": "server not found or access denied"})
+        return _clip(json.dumps(security.security_audit(wanted, int(arguments.get("max_files", 5000))), ensure_ascii=False))
     if name == "remember":
         content = str(arguments.get("content", "")).strip()
         if not content:

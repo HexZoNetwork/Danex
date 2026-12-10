@@ -343,7 +343,7 @@ async def run_agent(
                     )
                     if name == "question":
                         if not (isinstance(result, dict) and result.get("error") == "client tool timed out; the panel tab may be closed or busy"):
-                            store.resolve_pending_question(call_id)
+                            store.resolve_pending_question(call_id, user)
                 else:
                     try:
                         result = await tools.execute_server_tool(user, session["id"], name, arguments, panel_token)

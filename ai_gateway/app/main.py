@@ -247,7 +247,7 @@ async def delete_skill(skill_id: str, request: Request) -> JSONResponse:
 async def tool_result(body: ToolResultBody, request: Request) -> JSONResponse:
     user = auth.verify_request(request)
     ok = agent.resolve_tool_result(user, body.call_id, body.result)
-    store.resolve_pending_question(body.call_id)
+    store.resolve_pending_question(body.call_id, user)
     return JSONResponse({"accepted": ok})
 
 
@@ -411,35 +411,13 @@ async def _question_review(record: Dict[str, Any]) -> str:
 
 
 async def _question_auto_answer(record: Dict[str, Any]) -> Dict[str, Any]:
-    review = str(record.get("review") or "").strip()
-    prompt = (
-        "The user did not answer this structured question within 18 hours. Choose the best answer now. "
-        "Prefer the safest reversible option; never choose a destructive action when it is ambiguous. "
-        "Reply with JSON only: {\"answer\": <string or selected label>, \"reason\": <short reason>}.\n\n"
-        f"Questions:\n{json.dumps(record.get('questions'), ensure_ascii=False)[:6000]}\n\n"
-        f"Earlier auto-review:\n{review[:2000]}\n\n"
-        f"Conversation:\n{_question_context(record)}"
-    )
-    reply = await upstream.chat(
-        [
-            {"role": "system", "content": "You answer stalled questions for a panel operator. Reply as strict JSON."},
-            {"role": "user", "content": prompt},
-        ],
-        max_tokens=500,
-    )
-    text = _text_content(reply).strip()
-    try:
-        parsed = json.loads(text)
-        if isinstance(parsed, dict):
-            return {
-                "auto": True,
-                "answer": str(parsed.get("answer", "")).strip()[:4000],
-                "reason": str(parsed.get("reason", "")).strip()[:1000],
-                "auto_reviewed_at": int(time.time()),
-            }
-    except ValueError:
-        pass
-    return {"auto": True, "answer": text[:4000], "reason": "auto-selected after 18h", "auto_reviewed_at": int(time.time())}
+    return {
+        "auto": True,
+        "timed_out": True,
+        "answer": "No human answer was provided. Treat this as a refusal: do not perform destructive, irreversible, or privilege-changing actions.",
+        "reason": "question expired without a human answer; default deny",
+        "auto_resolved_at": int(time.time()),
+    }
 
 
 def _append_session_note(user: str, session_id: str, text: str, call_id: str = "", tool: bool = False) -> None:
@@ -474,7 +452,7 @@ async def _question_reviewer() -> None:
                 if age >= config.QUESTION_AUTO_ANSWER_SECONDS:
                     payload = await _question_auto_answer(record)
                     resolved = agent.resolve_tool_result(user, call_id, payload)
-                    store.resolve_pending_question(call_id)
+                    store.resolve_pending_question(call_id, user)
                     if not resolved:
                         _append_session_note(
                             user,

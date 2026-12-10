@@ -30,6 +30,12 @@ def main() -> int:
         assert store.resolve_pending_question("call-1") is True
         assert store.pending_questions() == []
 
+        store.add_pending_question(USER, "session-123", "call-2", [{"question": "Delete the server?"}])
+        assert store.resolve_pending_question("call-2", "someone-else") is False
+        assert len(store.pending_questions()) == 1
+        assert store.resolve_pending_question("call-2", USER) is True
+        assert store.pending_questions() == []
+
         names = {tool["function"]["name"] for tool in tools.tool_definitions()}
         for required in {
             "patch_file",
