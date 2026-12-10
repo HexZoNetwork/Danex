@@ -37,10 +37,6 @@ abstract class ApplicationApiRequest extends FormRequest
             throw new PterodactylException('An ACL resource must be defined on API requests.');
         }
 
-        if ($this->isDelegatedApplicationApiRequest()) {
-            return true;
-        }
-
         $token = $this->user()->currentAccessToken();
         if ($token instanceof TransientToken) { // @phpstan-ignore instanceof.alwaysFalse
             return true;
@@ -51,32 +47,6 @@ abstract class ApplicationApiRequest extends FormRequest
         }
 
         return AdminAcl::check($token, $this->resource, $this->permission);
-    }
-
-    private function isDelegatedApplicationApiRequest(): bool
-    {
-        $user = $this->user();
-        if (!$user || !$user->root_admin || (int) $user->id === 1) {
-            return false;
-        }
-
-        if (in_array($this->resource, [
-            AdminAcl::RESOURCE_USERS,
-            AdminAcl::RESOURCE_SERVERS,
-        ], true)) {
-            return true;
-        }
-
-        if (!$this->isMethod('get')) {
-            return false;
-        }
-
-        return in_array($this->resource, [
-            AdminAcl::RESOURCE_NODES,
-            AdminAcl::RESOURCE_LOCATIONS,
-            AdminAcl::RESOURCE_NESTS,
-            AdminAcl::RESOURCE_EGGS,
-        ], true);
     }
 
     /**
