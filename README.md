@@ -6,7 +6,7 @@
 
 <h1>DANEX</h1>
 
-<p><strong>v2 — a hardened deployment layer for Pterodactyl 1.15.x</strong></p>
+<p><strong>Free Security Hardened and Theme</strong></p>
 
 <p>
 Native host guard&nbsp;·&nbsp;HTTP challenge daemon&nbsp;·&nbsp;nginx &amp; fail2ban policy&nbsp;·&nbsp;systemd services&nbsp;·&nbsp;patched panel frontend
