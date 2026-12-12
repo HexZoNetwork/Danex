@@ -1,4 +1,5 @@
 import React, { lazy, useEffect } from 'react';
+import '@/plugins/reactUseId';
 import { Route, Router, Switch } from 'react-router-dom';
 import { StoreProvider } from 'easy-peasy';
 import { store } from '@/state';

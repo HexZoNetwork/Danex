@@ -1,0 +1,15 @@
+{
+    "id": "security-headers",
+    "name": "Security Headers",
+    "version": "1.0.0",
+    "type": "security",
+    "description": "Adds baseline hardening headers to every web response.",
+    "author": "Danex",
+    "priority": 20,
+    "headers": {
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "SAMEORIGIN",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=()"
+    }
+}

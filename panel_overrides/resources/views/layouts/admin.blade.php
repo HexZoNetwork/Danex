@@ -815,8 +815,13 @@
                 }
             }
         </style>
+        @fragsStyles
+        @fragsHead
+        @fragsAdminHead
     </head>
     <body class="hold-transition skin-blue fixed sidebar-mini">
+        @fragsBodyStart
+        @fragsAdminBodyStart
         <div class="wrapper">
             <header class="main-header">
                 <a href="{{ route('index') }}" class="logo">
@@ -850,6 +855,12 @@
             </header>
             <aside class="main-sidebar">
                 <section class="sidebar">
+                    @php
+                        $adminUser = Auth::user();
+                        $adminCan = function (string ...$permissions) use ($adminUser): bool {
+                            return $adminUser->root_admin || \Pterodactyl\Roles\Staff::can($adminUser, ...$permissions);
+                        };
+                    @endphp
                     <ul class="sidebar-menu">
                         <li class="header">BASIC ADMINISTRATION</li>
                         <li class="{{ Route::currentRouteName() !== 'admin.index' ?: 'active' }}">
@@ -857,18 +868,20 @@
                                 <i class="fa fa-home"></i> <span>Overview</span>
                             </a>
                         </li>
-                        @if((int) Auth::id() === 1)
+                        @if($adminCan('settings.view'))
                             <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.settings') ?: 'active' }}">
                                 <a href="{{ route('admin.settings')}}">
                                     <i class="fa fa-wrench"></i> <span>Settings</span>
                                 </a>
                             </li>
                         @endif
-                        <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.api') ?: 'active' }}">
-                            <a href="{{ route('admin.api.index')}}">
-                                <i class="fa fa-gamepad"></i> <span>Application API</span>
-                            </a>
-                        </li>
+                        @if($adminCan('api.view'))
+                            <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.api') ?: 'active' }}">
+                                <a href="{{ route('admin.api.index')}}">
+                                    <i class="fa fa-gamepad"></i> <span>Application API</span>
+                                </a>
+                            </li>
+                        @endif
                         @if((int) Auth::id() === 1)
                             <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.protect') ?: 'active' }}">
                                 <a href="{{ route('admin.protect') }}">
@@ -876,51 +889,84 @@
                                 </a>
                             </li>
                         @endif
+                        @if($adminCan('roles.view'))
+                            <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.roles') ?: 'active' }}">
+                                <a href="{{ route('admin.roles') }}">
+                                    <i class="fa fa-user-secret"></i> <span>Roles</span>
+                                </a>
+                            </li>
+                        @endif
                         <li class="header">MANAGEMENT</li>
-                        @if((int) Auth::id() === 1)
+                        @if($adminCan('databases.view'))
                             <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.databases') ?: 'active' }}">
                                 <a href="{{ route('admin.databases') }}">
                                     <i class="fa fa-database"></i> <span>Databases</span>
                                 </a>
                             </li>
+                        @endif
+                        @if($adminCan('locations.view'))
                             <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.locations') ?: 'active' }}">
                                 <a href="{{ route('admin.locations') }}">
                                     <i class="fa fa-globe"></i> <span>Locations</span>
                                 </a>
                             </li>
+                        @endif
+                        @if($adminCan('nodes.view'))
                             <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.nodes') ?: 'active' }}">
                                 <a href="{{ route('admin.nodes') }}">
                                     <i class="fa fa-sitemap"></i> <span>Nodes</span>
                                 </a>
                             </li>
                         @endif
-                        <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.servers') ?: 'active' }}">
-                            <a href="{{ route('admin.servers') }}">
-                                <i class="fa fa-server"></i> <span>Servers</span>
-                            </a>
-                        </li>
-                        <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.users') ?: 'active' }}">
-                            <a href="{{ route('admin.users') }}">
-                                <i class="fa fa-users"></i> <span>Users</span>
-                            </a>
-                        </li>
+                        @if($adminCan('servers.view'))
+                            <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.servers') ?: 'active' }}">
+                                <a href="{{ route('admin.servers') }}">
+                                    <i class="fa fa-server"></i> <span>Servers</span>
+                                </a>
+                            </li>
+                        @endif
+                        @if($adminCan('users.view'))
+                            <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.users') ?: 'active' }}">
+                                <a href="{{ route('admin.users') }}">
+                                    <i class="fa fa-users"></i> <span>Users</span>
+                                </a>
+                            </li>
+                        @endif
                         <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.management.danexcoin') ?: 'active' }}">
                             <a href="{{ route('admin.management.danexcoin.index') }}">
                                 <i class="fa fa-money"></i> <span>DanexCoin</span>
                             </a>
                         </li>
-                        @if((int) Auth::id() === 1)
+                        @if($adminCan('mounts.view') || $adminCan('nests.view') || $adminCan('frags.view'))
                             <li class="header">SERVICE MANAGEMENT</li>
-                            <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.mounts') ?: 'active' }}">
-                                <a href="{{ route('admin.mounts') }}">
-                                    <i class="fa fa-magic"></i> <span>Mounts</span>
-                                </a>
-                            </li>
-                            <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.nests') ?: 'active' }}">
-                                <a href="{{ route('admin.nests') }}">
-                                    <i class="fa fa-th-large"></i> <span>Nests</span>
-                                </a>
-                            </li>
+                            @if($adminCan('mounts.view'))
+                                <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.mounts') ?: 'active' }}">
+                                    <a href="{{ route('admin.mounts') }}">
+                                        <i class="fa fa-magic"></i> <span>Mounts</span>
+                                    </a>
+                                </li>
+                            @endif
+                            @if($adminCan('nests.view'))
+                                <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.nests') ?: 'active' }}">
+                                    <a href="{{ route('admin.nests') }}">
+                                        <i class="fa fa-th-large"></i> <span>Nests</span>
+                                    </a>
+                                </li>
+                            @endif
+                            @if($adminCan('frags.view'))
+                                <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.frags') ?: 'active' }}">
+                                    <a href="{{ route('admin.frags.index') }}">
+                                        <i class="fa fa-puzzle-piece"></i> <span>Frags</span>
+                                    </a>
+                                </li>
+                                @foreach(app(\Pterodactyl\Frags\FragManager::class)->adminMenu($adminCan) as $fragMenuItem)
+                                    <li class="{{ request()->is($fragMenuItem['path'] . '*') ? 'active' : '' }}">
+                                        <a href="{{ route($fragMenuItem['route'], $fragMenuItem['params']) }}">
+                                            <i class="fa {{ $fragMenuItem['icon'] }}"></i> <span>{{ $fragMenuItem['label'] }}</span>
+                                        </a>
+                                    </li>
+                                @endforeach
+                            @endif
                         @endif
                     </ul>
                 </section>
@@ -1010,5 +1056,8 @@
                 })
             </script>
         @show
+        @fragsScripts
+        @fragsAdminBodyEnd
+        @fragsBodyEnd
     </body>
 </html>

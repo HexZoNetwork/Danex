@@ -6,6 +6,8 @@ use Closure;
 use Illuminate\Http\Request;
 use Pterodactyl\Models\Server;
 use Pterodactyl\Models\User;
+use Pterodactyl\Roles\Permissions;
+use Pterodactyl\Roles\Staff;
 use Pterodactyl\Services\PteroProtect\AdminOwnershipService;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
@@ -18,7 +20,7 @@ class PteroProtectRestrictedAdmin
     public function handle(Request $request, Closure $next): mixed
     {
         $user = $request->user();
-        if (!$user || !$user->root_admin) {
+        if (!$user || !Staff::isStaff($user)) {
             if (!$request->expectsJson()) {
                 return redirect()->route('auth.login');
             }
@@ -29,13 +31,19 @@ class PteroProtectRestrictedAdmin
         }
 
         $path = ltrim($request->path(), '/');
-        $allowed = $path === 'admin'
-            || str_starts_with($path, 'admin/api')
-            || str_starts_with($path, 'admin/users')
-            || str_starts_with($path, 'admin/servers');
+        if (!$user->root_admin) {
+            if (!$this->staffMayAccess($request)) {
+                throw new AccessDeniedHttpException('Your role does not allow this admin area.');
+            }
+        } else {
+            $allowed = $path === 'admin'
+                || str_starts_with($path, 'admin/api')
+                || str_starts_with($path, 'admin/users')
+                || str_starts_with($path, 'admin/servers');
 
-        if (!$allowed) {
-            throw new AccessDeniedHttpException('This admin area is disabled for delegated admin accounts.');
+            if (!$allowed) {
+                throw new AccessDeniedHttpException('This admin area is disabled for delegated admin accounts.');
+            }
         }
 
         if (preg_match('#^admin/users(?:/|$)#i', $path) === 1) {
@@ -91,6 +99,16 @@ class PteroProtectRestrictedAdmin
         }
 
         return $next($request);
+    }
+
+    private function staffMayAccess(Request $request): bool
+    {
+        $needed = Permissions::forRequest($request);
+        if ($needed === null) {
+            return false;
+        }
+
+        return Staff::can($request->user(), ...$needed);
     }
 
     private function assertOwnerInScope(int $ownerId, int $adminUserId): void

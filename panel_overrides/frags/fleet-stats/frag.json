@@ -1,0 +1,20 @@
+{
+    "id": "fleet-stats",
+    "name": "Fleet Stats",
+    "version": "1.0.0",
+    "type": "tool",
+    "description": "A small admin tool showing fleet totals.",
+    "author": "Danex",
+    "priority": 20,
+    "settings": {
+        "refreshSeconds": 30
+    },
+    "admin": {
+        "view": "admin/view.php",
+        "permission": "frags.view",
+        "menu": {
+            "label": "Fleet Stats",
+            "icon": "fa-signal"
+        }
+    }
+}

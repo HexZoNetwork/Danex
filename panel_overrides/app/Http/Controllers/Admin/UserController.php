@@ -16,6 +16,8 @@ use Pterodactyl\Http\Requests\Admin\NewUserFormRequest;
 use Pterodactyl\Http\Requests\Admin\UserFormRequest;
 use Pterodactyl\Models\Model;
 use Pterodactyl\Models\User;
+use Pterodactyl\Roles\Role;
+use Pterodactyl\Roles\Staff;
 use Pterodactyl\Services\PteroProtect\AdminOwnershipService;
 use Pterodactyl\Services\Users\UserCreationService;
 use Pterodactyl\Services\Users\UserDeletionService;
@@ -55,6 +57,7 @@ class UserController extends Controller
                 ->defaultSort('-root_admin')
                 ->allowedSorts(['id', 'uuid'])
                 ->paginate(50);
+            $users->load('staffRole');
 
             return view('admin.users.index', ['users' => $users]);
         }
@@ -83,14 +86,19 @@ class UserController extends Controller
             ->defaultSort('-id')
             ->allowedSorts(['id', 'uuid'])
             ->paginate(50);
+        $users->load('staffRole');
 
         return view('admin.users.index', ['users' => $users]);
     }
 
     public function create(): View
     {
+        $actor = request()->user();
+
         return view('admin.users.new', [
             'languages' => $this->getAvailableLanguages(true),
+            'roles' => Staff::assignableRoles($actor),
+            'canAssignRole' => Staff::can($actor, 'roles.assign'),
         ]);
     }
 
@@ -98,15 +106,20 @@ class UserController extends Controller
     {
         $this->denyIfNotOwned(request(), $user);
 
+        $actor = request()->user();
+
         return view('admin.users.view', [
             'user' => $user,
             'languages' => $this->getAvailableLanguages(true),
+            'roles' => Staff::assignableRoles($actor),
+            'canAssignRole' => Staff::can($actor, 'roles.assign'),
         ]);
     }
 
     public function delete(Request $request, User $user): RedirectResponse
     {
         $this->denyIfNotOwned($request, $user);
+        $this->denyIfNotRanked($request, $user);
 
         if ($request->user()->is($user)) {
             throw new DisplayException(__('admin/user.exceptions.delete_self'));
@@ -120,9 +133,21 @@ class UserController extends Controller
 
     public function store(NewUserFormRequest $request): RedirectResponse
     {
+        if (!$request->user()->root_admin) {
+            $request->merge(['root_admin' => false]);
+        }
+
+        $role = $this->resolveRole($request);
+        if ($role) {
+            $this->assertCanAssignRole($request->user(), $role);
+        }
+
         $data = $request->normalize();
 
         $user = $this->creationService->handle($data);
+        if ($role) {
+            $user->forceFill(['staff_role_id' => $role->id])->save();
+        }
         $this->ownership->remember('users', (int) $user->id, (int) $request->user()->id);
 
         $this->alert->success($this->translator->get('admin/user.notices.account_created'))->flash();
@@ -133,15 +158,29 @@ class UserController extends Controller
     public function update(UserFormRequest $request, User $user): RedirectResponse
     {
         $this->denyIfNotOwned($request, $user);
+        $this->denyIfNotRanked($request, $user);
+
+        $roleProvided = $request->has('staff_role_id');
+        $role = $roleProvided ? $this->resolveRole($request) : null;
+        if ($roleProvided) {
+            if (!Staff::canAssignRoleToUser($request->user(), $user)) {
+                throw new AccessDeniedHttpException('You cannot change that user\'s role.');
+            }
+            $this->assertCanAssignRole($request->user(), $role);
+        }
 
         $data = $request->normalize();
-        if ((int) $user->id === 1) {
-            $data['root_admin'] = true;
+        if ((int) $user->id === 1 || !$request->user()->root_admin) {
+            $data['root_admin'] = $user->root_admin;
         }
 
         $this->updateService
             ->setUserLevel(User::USER_LEVEL_ADMIN)
             ->handle($user, $data);
+
+        if ($roleProvided) {
+            $user->forceFill(['staff_role_id' => $role?->id])->save();
+        }
 
         $this->alert->success(trans('admin/user.notices.account_updated'))->flash();
 
@@ -201,6 +240,22 @@ class UserController extends Controller
         })->values();
     }
 
+    private function resolveRole(Request $request): ?Role
+    {
+        $data = $request->validate([
+            'staff_role_id' => ['nullable', 'integer', 'exists:staff_roles,id'],
+        ]);
+
+        return empty($data['staff_role_id']) ? null : Role::query()->findOrFail($data['staff_role_id']);
+    }
+
+    private function assertCanAssignRole(User $actor, ?Role $role): void
+    {
+        if (!Staff::can($actor, 'roles.assign') || ($role && !Staff::canAssignRole($actor, $role))) {
+            throw new AccessDeniedHttpException('You cannot assign that role.');
+        }
+    }
+
     private function denyIfNotOwned(Request $request, User $user): void
     {
         if ((int) $request->user()->id === 1) {
@@ -214,6 +269,13 @@ class UserController extends Controller
         }
         if (!$this->ownership->isOwnedBy('users', (int) $user->id, (int) $request->user()->id)) {
             throw new AccessDeniedHttpException('You do not own this user resource.');
+        }
+    }
+
+    private function denyIfNotRanked(Request $request, User $user): void
+    {
+        if (!Staff::canManage($request->user(), $user)) {
+            throw new AccessDeniedHttpException('Only staff ranked above this account can change it.');
         }
     }
 

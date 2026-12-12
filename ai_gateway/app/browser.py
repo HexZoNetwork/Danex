@@ -9,7 +9,7 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from . import config
+from . import config, egress
 
 
 class BrowserError(Exception):
@@ -116,9 +116,22 @@ class ChromePage:
             raise BrowserError(str(result["exceptionDetails"].get("text", "javascript error")))
         return result.get("result", {}).get("value")
 
+    def _guard_url(self, url: str) -> None:
+        if not url:
+            return
+        try:
+            egress.check_url(url)
+        except egress.EgressError as exc:
+            try:
+                self.call("Page.navigate", {"url": "about:blank"})
+            except BrowserError:
+                pass
+            raise BrowserError(str(exc)) from exc
+
     def navigate(self, url: str, wait_ms: int = 1200) -> Dict[str, Any]:
         if not url.startswith(("http://", "https://")):
             raise BrowserError("only http(s) URLs are allowed")
+        self._guard_url(url)
         self.call("Page.navigate", {"url": url})
         deadline = time.time() + config.CHROME_TIMEOUT
         while time.time() < deadline:
@@ -175,6 +188,7 @@ class ChromePage:
                 time.sleep(0.2)
                 continue
             url = str(current.get("url") or "")
+            self._guard_url(url)
             if current.get("ready") == "complete" and url and (
                 url != before_url or int(current.get("text_len") or 0) > 0
             ):

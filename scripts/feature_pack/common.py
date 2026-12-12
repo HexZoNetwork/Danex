@@ -7,6 +7,7 @@ go through ``Context.guard_apply`` so the default is a plan, not an action.
 from __future__ import annotations
 
 import base64
+import fcntl
 import hashlib
 import hmac
 import json
@@ -23,6 +24,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -117,6 +119,19 @@ def read_json(path: str | Path) -> Any:
 
 def write_json(path: str | Path, data: Any) -> None:
     atomic_write(Path(path), json.dumps(data, indent=2, sort_keys=True) + "\n")
+
+
+@contextmanager
+def state_lock(state_dir: str | Path):
+    directory = Path(state_dir)
+    directory.mkdir(parents=True, exist_ok=True)
+    lock_path = directory / ".state.lock"
+    with lock_path.open("a+") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
 def read_jsonl(path: str | Path) -> list[dict[str, Any]]:
@@ -320,14 +335,29 @@ class Context:
 
     def save_state(self, name: str, data: Any) -> Path:
         path = self.state_path(name)
-        write_json(path, data)
+        with state_lock(self.state_dir):
+            write_json(path, data)
         return path
 
+    def update_state(self, name: str, default: Any, mutator: Any) -> Any:
+        path = self.state_path(name)
+        with state_lock(self.state_dir):
+            current = default
+            if path.exists():
+                try:
+                    current = read_json(path)
+                except (OSError, json.JSONDecodeError) as exc:
+                    raise FeatureError(f"state is unreadable: {path}: {exc}") from exc
+            data = mutator(current)
+            write_json(path, data)
+            return data
+
     def audit(self, event: str, **data: Any) -> None:
-        append_jsonl(
-            self.state_path("audit.jsonl"),
-            {"ts": now_iso(), "feature": self.feature, "event": event, **data},
-        )
+        with state_lock(self.state_dir):
+            append_jsonl(
+                self.state_path("audit.jsonl"),
+                {"ts": now_iso(), "feature": self.feature, "event": event, **data},
+            )
 
     def result(self, message: str, **data: Any) -> dict[str, Any]:
         return {"ok": True, "feature": self.feature, "message": message, **data}

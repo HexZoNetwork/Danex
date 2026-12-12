@@ -21,11 +21,13 @@ import { ServerContext } from '@/state/server';
 import ErrorBoundary from '@/components/elements/ErrorBoundary';
 import { encodePathSegments, hashToPath } from '@/helpers';
 import { basename, dirname, join } from 'pathe';
-import CodemirrorEditor from '@/components/elements/CodemirrorEditor';
+import CodemirrorEditor, { EditorApi, EditorPosition } from '@/components/elements/CodemirrorEditor';
+import DiffReviewModal, { DiffHunk } from '@/components/server/files/DiffReviewModal';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
     faChevronDown,
     faChevronRight,
+    faComments,
     faEllipsisH,
     faFileAlt,
     faExclamationTriangle,
@@ -51,7 +53,6 @@ type FileCacheEntry = {
 type BubblePanel = 'files' | 'console';
 type BottomDockPanel = 'problems' | BubblePanel;
 type ResizeTarget = 'files' | 'console' | null;
-type EditorApi = { get: () => string; set: (content: string) => void; focus: () => void };
 type BubblePosition = { x: number; y: number };
 type BubbleDrag = { panel: BubblePanel; offsetX: number; offsetY: number; startX: number; startY: number; moved: boolean };
 type DirectoryFiles = Record<string, QuickFile[]>;
@@ -61,6 +62,109 @@ type ProblemSeverity = 'error' | 'warning' | 'info';
 type Problem = { file: string; line: number; severity: ProblemSeverity; message: string };
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 const isMarkdownMode = (file: string, mode: string) => /(?:^|\.)(md|markdown|mdown|mkdn)$/i.test(file) || mode === 'text/markdown';
+
+type Draft = { content: string; savedAt: number };
+type AiEditPreview = { path: string | null; content?: string; hunks?: DiffHunk[]; summary?: string };
+
+const DRAFT_PREFIX = 'danex:file-draft:';
+const draftStorageKey = (uuid: string, path: string) => `${DRAFT_PREFIX}${uuid}:${path}`;
+
+const readDraft = (uuid: string, path: string): Draft | null => {
+    try {
+        const raw = localStorage.getItem(draftStorageKey(uuid, path));
+        if (!raw) return null;
+        const parsed = JSON.parse(raw) as Partial<Draft>;
+        if (typeof parsed.content !== 'string') return null;
+        return { content: parsed.content, savedAt: typeof parsed.savedAt === 'number' ? parsed.savedAt : Date.now() };
+    } catch {
+        return null;
+    }
+};
+
+const writeDraft = (uuid: string, path: string, content: string) => {
+    try {
+        localStorage.setItem(draftStorageKey(uuid, path), JSON.stringify({ content, savedAt: Date.now() }));
+    } catch {
+        return;
+    }
+};
+
+const clearDraft = (uuid: string, path: string) => {
+    try {
+        localStorage.removeItem(draftStorageKey(uuid, path));
+    } catch {
+        return;
+    }
+};
+
+const clampPosition = (position: EditorPosition, content: string): EditorPosition => {
+    const lines = content.split('\n');
+    const line = clamp(position.line, 0, Math.max(0, lines.length - 1));
+    const ch = clamp(position.ch, 0, lines[line]?.length ?? 0);
+    return { line, ch };
+};
+
+const positionOffset = (content: string, position: EditorPosition) => {
+    const lines = content.split('\n');
+    let offset = 0;
+    for (let index = 0; index < position.line && index < lines.length; index++) {
+        offset += lines[index].length + 1;
+    }
+    return Math.min(offset + position.ch, content.length);
+};
+
+const applyHunks = (content: string, hunks: DiffHunk[]): string => {
+    let next = content;
+    const ordered = [...hunks].sort((left, right) => right.from.line - left.from.line || right.from.ch - left.from.ch);
+    ordered.forEach((hunk) => {
+        const from = clampPosition(hunk.from, next);
+        const to = clampPosition(hunk.to, next);
+        const start = positionOffset(next, from);
+        const end = positionOffset(next, to);
+        next = next.slice(0, start) + hunk.text + next.slice(Math.max(start, end));
+    });
+
+    return next;
+};
+
+const isEditorPosition = (value: unknown): value is EditorPosition => {
+    if (!value || typeof value !== 'object') return false;
+    const position = value as Record<string, unknown>;
+    return typeof position.line === 'number' && typeof position.ch === 'number';
+};
+
+const isDiffHunk = (value: unknown): value is DiffHunk => {
+    if (!value || typeof value !== 'object') return false;
+    const hunk = value as Record<string, unknown>;
+    return isEditorPosition(hunk.from) && isEditorPosition(hunk.to) && typeof hunk.text === 'string';
+};
+
+const parseAiEdit = (value: unknown): AiEditPreview | null => {
+    let payload = value;
+    if (typeof payload === 'string') {
+        try {
+            payload = JSON.parse(payload);
+        } catch {
+            return null;
+        }
+    }
+    if (!payload || typeof payload !== 'object') return null;
+
+    const record = payload as Record<string, unknown>;
+    const hunks = Array.isArray(record.hunks) ? record.hunks.filter(isDiffHunk) : undefined;
+    const content = typeof record.content === 'string' ? record.content : undefined;
+    if (content === undefined && !hunks?.length) return null;
+
+    return {
+        path: typeof record.path === 'string' ? record.path : null,
+        content,
+        hunks,
+        summary: typeof record.summary === 'string' ? record.summary : undefined,
+    };
+};
+
+const applyAiEdit = (current: string, edit: AiEditPreview) =>
+    edit.hunks?.length ? applyHunks(current, edit.hunks) : edit.content ?? current;
 
 const MAX_FILE_CACHE_ENTRIES = 24;
 const MAX_FILE_CACHE_BYTES = 4 * 1024 * 1024;
@@ -608,6 +712,10 @@ export default () => {
     const { action } = useParams<{ action: 'new' | string }>();
     const [loading, setLoading] = useState(action === 'edit');
     const [content, setContent] = useState('');
+    const [dirty, setDirty] = useState(false);
+    const [draftOffer, setDraftOffer] = useState<Draft | null>(null);
+    const [aiPreview, setAiPreview] = useState<AiEditPreview | null>(null);
+    const [cursor, setCursor] = useState({ line: 1, ch: 1, selectionLength: 0 });
     const [modalVisible, setModalVisible] = useState(false);
     const [mode, setMode] = useState('text/plain');
     const [splitPath, setSplitPath] = useState('');
@@ -648,6 +756,9 @@ export default () => {
     const suppressBubbleClick = useRef(false);
     const editorApiRef = useRef<EditorApi | null>(null);
     const saveRef = useRef<() => void>(() => undefined);
+    const savedContentRef = useRef('');
+    const dirtyRef = useRef(false);
+    const cursorRef = useRef({ line: 1, ch: 1, selectionLength: 0 });
     const currentPath = hashToPath(hash);
     const problems = parseSyntaxProblems(currentPath || 'New file', content, mode);
     const bindFileContent = useCallback((value: () => Promise<string>) => {
@@ -697,10 +808,23 @@ export default () => {
 
     useEffect(() => {
         setError('');
+        setDraftOffer(null);
+        setAiPreview(null);
+        setDirty(false);
+        dirtyRef.current = false;
         const path = hashToPath(hash);
+        const applyLoaded = (value: string) => {
+            savedContentRef.current = value;
+            setContent(value);
+            if (path) {
+                const draft = readDraft(uuid, path);
+                setDraftOffer(draft && draft.content !== value ? draft : null);
+            }
+        };
 
         if (action === 'new') {
             setDirectory(path || '/');
+            savedContentRef.current = '';
             setContent('');
             setMode('text/plain');
             setLoading(false);
@@ -711,20 +835,49 @@ export default () => {
         const cached = getCachedFileContent(uuid, path);
 
         if (cached !== undefined) {
-            setContent(cached);
+            applyLoaded(cached);
             setLoading(false);
             return;
         }
 
         setLoading(true);
         preloadFileContent(uuid, path)
-            .then(setContent)
+            .then(applyLoaded)
             .catch((error) => {
                 console.error(error);
                 setError(httpErrorToHuman(error));
             })
             .then(() => setLoading(false));
     }, [action, uuid, hash]);
+
+    useEffect(() => {
+        dirtyRef.current = dirty;
+    }, [dirty]);
+
+    useEffect(() => {
+        if (!dirty || loading || !currentPath) return;
+        const path = currentPath;
+        const timer = window.setTimeout(() => writeDraft(uuid, path, content), 600);
+        return () => window.clearTimeout(timer);
+    }, [content, dirty, currentPath, uuid, loading]);
+
+    useEffect(() => {
+        if (!dirty) return;
+
+        const onBeforeUnload = (event: BeforeUnloadEvent) => {
+            event.preventDefault();
+            event.returnValue = '';
+        };
+        const unblock = history.block(() =>
+            window.confirm('You have unsaved changes. Leave this file without saving?') ? undefined : false
+        );
+
+        window.addEventListener('beforeunload', onBeforeUnload);
+        return () => {
+            window.removeEventListener('beforeunload', onBeforeUnload);
+            unblock();
+        };
+    }, [dirty, history]);
 
     const openSplitEditor = (path: string) => {
         if (!path || path === currentPath) return;
@@ -759,9 +912,14 @@ export default () => {
             })
             .then(({ content, path }) => {
                 setCachedFileContent(uuid, path, content);
+                savedContentRef.current = content;
                 setContent(content);
+                setDirty(false);
+                dirtyRef.current = false;
+                clearDraft(uuid, path);
+                setDraftOffer(null);
                 if (name) {
-                    history.push(`/server/${id}/files/edit#/${encodePathSegments(name)}`);
+                    window.setTimeout(() => history.push(`/server/${id}/files/edit#/${encodePathSegments(name)}`), 0);
                     return;
                 }
 
@@ -775,14 +933,63 @@ export default () => {
     };
     saveRef.current = save;
 
+    const handleContentChanged = (next: string) => {
+        setContent(next);
+        const changed = next !== savedContentRef.current;
+        setDirty(changed);
+        dirtyRef.current = changed;
+    };
+
+    const discardDraft = () => {
+        clearDraft(uuid, currentPath);
+        setDraftOffer(null);
+    };
+
+    const restoreDraft = () => {
+        if (!draftOffer) return;
+        editorApiRef.current?.set(draftOffer.content);
+        handleContentChanged(draftOffer.content);
+        setDraftOffer(null);
+    };
+
+    const previewAiEdit = (value: unknown) => {
+        const parsed = parseAiEdit(value);
+        if (!parsed) return false;
+        setAiPreview(parsed);
+        return true;
+    };
+
+    const applyAiPreview = () => {
+        if (!aiPreview) return;
+        const current = editorApiRef.current?.get() ?? content;
+        const next = applyAiEdit(current, aiPreview);
+        editorApiRef.current?.set(next);
+        handleContentChanged(next);
+        setAiPreview(null);
+    };
+
+    const handleCursorChanged = (next: { line: number; ch: number; selectionLength: number }) => {
+        cursorRef.current = next;
+        setCursor(next);
+    };
+
     useEffect(() => {
         window.__HEX_AI_EDITOR__ = {
             filename: currentPath,
             get: () => editorApiRef.current?.get() ?? null,
             set: (next: string) => {
                 editorApiRef.current?.set(next);
+                handleContentChanged(next);
             },
             save: () => saveRef.current(),
+            isDirty: () => dirtyRef.current,
+            selection: () => editorApiRef.current?.getSelection() ?? null,
+            cursor: () => cursorRef.current,
+            replaceRange: (text: string, from?: EditorPosition, to?: EditorPosition) => {
+                editorApiRef.current?.replaceRange(text, from, to);
+                handleContentChanged(editorApiRef.current?.get() ?? '');
+            },
+            preview: (payload: unknown) => previewAiEdit(payload),
         };
 
         return () => {
@@ -919,6 +1126,31 @@ export default () => {
     return (
         <PageContentBlock>
             <FlashMessageRender byKey={'files:view'} css={tw`mb-4`} />
+            {draftOffer && (
+                <div
+                    css={tw`mb-4 flex flex-col gap-3 rounded-lg border px-4 py-3 sm:flex-row sm:items-center`}
+                    style={{ background: '#141210', borderColor: 'rgba(200, 170, 110, 0.42)' }}
+                >
+                    <div css={tw`min-w-0 flex-1`}>
+                        <p css={tw`text-sm text-neutral-200`}>An unsaved draft of this file was found on this device.</p>
+                        <p css={tw`mt-0.5 text-2xs text-neutral-500`}>
+                            Saved {new Date(draftOffer.savedAt).toLocaleString()}
+                        </p>
+                    </div>
+                    <div css={tw`flex items-center gap-2`}>
+                        <Button css={tw`rounded-full px-3 py-1.5 text-xs`} onClick={restoreDraft}>
+                            Restore draft
+                        </Button>
+                        <button
+                            type={'button'}
+                            css={tw`rounded-full px-3 py-1.5 text-xs text-neutral-400 hover:text-neutral-100`}
+                            onClick={discardDraft}
+                        >
+                            Discard
+                        </button>
+                    </div>
+                </div>
+            )}
             <ErrorBoundary>
                 <div css={tw`mb-4 lg:hidden`}>
                     <FileManagerBreadcrumbs withinFileEditor isNewFile={action !== 'edit'} />
@@ -943,6 +1175,16 @@ export default () => {
                     save(name);
                 }}
             />
+            {aiPreview && (
+                <DiffReviewModal
+                    filename={aiPreview.path || currentPath || 'New file'}
+                    summary={aiPreview.summary}
+                    original={editorApiRef.current?.get() ?? content}
+                    proposed={applyAiEdit(editorApiRef.current?.get() ?? content, aiPreview)}
+                    onCancel={() => setAiPreview(null)}
+                    onApply={applyAiPreview}
+                />
+            )}
             {!isDesktop ? (
                 <>
                     <div css={tw`relative`}>
@@ -952,7 +1194,12 @@ export default () => {
                             filename={hash.replace(/^#/, '')}
                             onModeChanged={setMode}
                             initialContent={content}
+                            onContentChanged={handleContentChanged}
+                            onCursorChanged={handleCursorChanged}
                             fetchContent={bindFileContent}
+                            onReady={(api: EditorApi | null) => {
+                                editorApiRef.current = api;
+                            }}
                             onContentSaved={() => {
                                 if (action !== 'edit') {
                                     setModalVisible(true);
@@ -975,7 +1222,7 @@ export default () => {
                         {action === 'edit' ? (
                             <Can action={'file.update'}>
                                 <Button css={tw`flex-1 sm:flex-none`} onClick={() => save()}>
-                                    Save Content
+                                    Save Content{dirty ? ' •' : ''}
                                 </Button>
                             </Can>
                         ) : (
@@ -1080,6 +1327,11 @@ export default () => {
                                 title={'Text'}
                                 actions={(
                                     <div css={tw`flex items-center gap-2`}>
+                                        <span css={tw`hidden text-2xs tabular-nums text-neutral-500 lg:block`}>
+                                            Ln {cursor.line}, Col {cursor.ch}
+                                            {cursor.selectionLength > 0 ? ` · ${cursor.selectionLength} selected` : ''}
+                                            {dirty ? ' · unsaved' : ''}
+                                        </span>
                                         <div css={tw`w-40 overflow-hidden rounded-md`}>
                                             <Select value={mode} onChange={(e) => setMode(e.currentTarget.value)}>
                                                 {modes.map((mode) => (
@@ -1097,7 +1349,7 @@ export default () => {
                                         {action === 'edit' ? (
                                             <Can action={'file.update'}>
                                                 <Button css={tw`rounded-full px-3 py-1 text-xs`} onClick={() => save()}>
-                                                    Save Content
+                                                    Save Content{dirty ? ' •' : ''}
                                                 </Button>
                                             </Can>
                                         ) : (
@@ -1120,7 +1372,8 @@ export default () => {
                                         jumpToLine={mainJumpLine}
                                         onModeChanged={setMode}
                                         initialContent={content}
-                                        onContentChanged={setContent}
+                                        onContentChanged={handleContentChanged}
+                                        onCursorChanged={handleCursorChanged}
                                         fetchContent={bindFileContent}
                                         onReady={(api: EditorApi | null) => {
                                             editorApiRef.current = api;

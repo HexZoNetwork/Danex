@@ -21,6 +21,9 @@ CLIENT_TOOLS = {
     "panel_navigate",
     "question",
     "editor_read",
+    "editor_selection",
+    "editor_preview_edit",
+    "editor_replace_selection",
     "editor_write",
     "editor_patch",
     "editor_save",
@@ -222,8 +225,58 @@ def tool_definitions() -> List[Dict[str, Any]]:
         ),
         _schema(
             "editor_read",
-            "Read the code editor buffer currently open in the panel file editor.",
+            "Read the code editor buffer currently open in the panel file editor, including cursor and selected text.",
             {},
+        ),
+        _schema(
+            "editor_selection",
+            "Read the current code editor selection (start/end line and selected text). from/to are 0-based editor positions; startLine/endLine are 1-based.",
+            {},
+        ),
+        _schema(
+            "editor_preview_edit",
+            "Preview a proposed edit to the open code editor as a diff and let the user apply or cancel it. Provide replacement content or structured hunks. Nothing is written to disk until the user confirms and the file is saved.",
+            {
+                "content": {"type": "string", "description": "Full replacement buffer content."},
+                "hunks": {
+                    "type": "array",
+                    "description": "Structured replacements: from/to line/ch positions (0-based, as returned by editor_selection) and replacement text.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "from": {
+                                "type": "object",
+                                "properties": {
+                                    "line": {"type": "integer"},
+                                    "ch": {"type": "integer"},
+                                },
+                                "required": ["line", "ch"],
+                            },
+                            "to": {
+                                "type": "object",
+                                "properties": {
+                                    "line": {"type": "integer"},
+                                    "ch": {"type": "integer"},
+                                },
+                                "required": ["line", "ch"],
+                            },
+                            "text": {"type": "string"},
+                        },
+                        "required": ["from", "to", "text"],
+                    },
+                },
+                "summary": {"type": "string", "description": "Short description shown in the diff review."},
+            },
+            [],
+        ),
+        _schema(
+            "editor_replace_selection",
+            "Preview replacing the current editor selection with new text, then let the user confirm the diff. Nothing is written to disk until the user confirms and the file is saved.",
+            {
+                "text": {"type": "string", "description": "Replacement text for the current selection."},
+                "summary": {"type": "string", "description": "Short description shown in the diff review."},
+            },
+            ["text"],
         ),
         _schema(
             "editor_write",

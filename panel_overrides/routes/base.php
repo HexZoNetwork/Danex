@@ -102,7 +102,7 @@ Route::match(['GET', 'POST'], '/__pteroprotect/session/reset-clearance', functio
 })->withoutMiddleware(RequireTwoFactorAuthentication::class);
 
 Route::get('/{react}', [Base\IndexController::class, 'index'])
-    ->where('react', '^(?!(\/)?(api|auth|admin|daemon)).+');
+    ->where('react', '^(?!(\/)?(api|auth|admin|daemon|frags)).+');
 
 if (!function_exists('safePteroProtectRedirect')) {
     function safePteroProtectRedirect(mixed $rd): string

@@ -1,0 +1,16 @@
+{
+    "id": "plugin-announce",
+    "name": "Plugin Announce",
+    "version": "1.0.0",
+    "type": "plugin",
+    "description": "Example plugin that boots PHP and injects a small UI marker through the asset registry.",
+    "author": "Danex",
+    "priority": 30,
+    "settings": {
+        "label": "FRAGS"
+    },
+    "inject": {
+        "bodyEnd": ["inject/body-end.php"]
+    },
+    "boot": "boot.php"
+}

@@ -1,0 +1,362 @@
+{
+  "count": 51,
+  "tools": [
+    {
+      "name": "delete_file",
+      "scope": "none",
+      "kind": "write",
+      "approval": true,
+      "egress": false
+    },
+    {
+      "name": "editor_patch",
+      "scope": "tenant",
+      "kind": "write",
+      "approval": true,
+      "egress": false
+    },
+    {
+      "name": "editor_preview_edit",
+      "scope": "tenant",
+      "kind": "write",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "editor_read",
+      "scope": "tenant",
+      "kind": "read",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "editor_replace_selection",
+      "scope": "tenant",
+      "kind": "write",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "editor_save",
+      "scope": "tenant",
+      "kind": "write",
+      "approval": true,
+      "egress": false
+    },
+    {
+      "name": "editor_selection",
+      "scope": "tenant",
+      "kind": "read",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "editor_write",
+      "scope": "tenant",
+      "kind": "write",
+      "approval": true,
+      "egress": false
+    },
+    {
+      "name": "file_info",
+      "scope": "none",
+      "kind": "read",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "list_files",
+      "scope": "none",
+      "kind": "read",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "make_dir",
+      "scope": "none",
+      "kind": "write",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "move_file",
+      "scope": "none",
+      "kind": "write",
+      "approval": true,
+      "egress": false
+    },
+    {
+      "name": "panel_api",
+      "scope": "tenant",
+      "kind": "api",
+      "approval": true,
+      "egress": false
+    },
+    {
+      "name": "panel_click",
+      "scope": "tenant",
+      "kind": "ui",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "panel_file_delete",
+      "scope": "tenant",
+      "kind": "write",
+      "approval": true,
+      "egress": false
+    },
+    {
+      "name": "panel_file_list",
+      "scope": "tenant",
+      "kind": "read",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "panel_file_mkdir",
+      "scope": "tenant",
+      "kind": "write",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "panel_file_patch",
+      "scope": "tenant",
+      "kind": "write",
+      "approval": true,
+      "egress": false
+    },
+    {
+      "name": "panel_file_read",
+      "scope": "tenant",
+      "kind": "read",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "panel_file_rename",
+      "scope": "tenant",
+      "kind": "write",
+      "approval": true,
+      "egress": false
+    },
+    {
+      "name": "panel_file_write",
+      "scope": "tenant",
+      "kind": "write",
+      "approval": true,
+      "egress": false
+    },
+    {
+      "name": "panel_navigate",
+      "scope": "tenant",
+      "kind": "ui",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "panel_read",
+      "scope": "tenant",
+      "kind": "ui",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "panel_select",
+      "scope": "tenant",
+      "kind": "ui",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "panel_type",
+      "scope": "tenant",
+      "kind": "ui",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "panel_wait_for",
+      "scope": "tenant",
+      "kind": "ui",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "patch_file",
+      "scope": "none",
+      "kind": "write",
+      "approval": true,
+      "egress": false
+    },
+    {
+      "name": "python",
+      "scope": "none",
+      "kind": "exec",
+      "approval": true,
+      "egress": false
+    },
+    {
+      "name": "question",
+      "scope": "none",
+      "kind": "ui",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "read_file",
+      "scope": "none",
+      "kind": "read",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "recall",
+      "scope": "none",
+      "kind": "read",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "remember",
+      "scope": "none",
+      "kind": "write",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "search_files",
+      "scope": "none",
+      "kind": "read",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "server_list",
+      "scope": "tenant",
+      "kind": "read",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "server_logs",
+      "scope": "tenant",
+      "kind": "read",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "server_scan_files",
+      "scope": "tenant",
+      "kind": "read",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "server_security_audit",
+      "scope": "tenant",
+      "kind": "read",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "server_status",
+      "scope": "tenant",
+      "kind": "read",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "shell",
+      "scope": "none",
+      "kind": "exec",
+      "approval": true,
+      "egress": false
+    },
+    {
+      "name": "skill_read",
+      "scope": "none",
+      "kind": "read",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "terminal_run",
+      "scope": "tenant",
+      "kind": "exec",
+      "approval": true,
+      "egress": false
+    },
+    {
+      "name": "ui_wait",
+      "scope": "none",
+      "kind": "ui",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "web_click",
+      "scope": "none",
+      "kind": "egress",
+      "approval": false,
+      "egress": true
+    },
+    {
+      "name": "web_open",
+      "scope": "none",
+      "kind": "egress",
+      "approval": false,
+      "egress": true
+    },
+    {
+      "name": "web_read",
+      "scope": "none",
+      "kind": "egress",
+      "approval": false,
+      "egress": true
+    },
+    {
+      "name": "web_screenshot",
+      "scope": "none",
+      "kind": "egress",
+      "approval": false,
+      "egress": true
+    },
+    {
+      "name": "web_search",
+      "scope": "none",
+      "kind": "egress",
+      "approval": false,
+      "egress": true
+    },
+    {
+      "name": "web_type",
+      "scope": "none",
+      "kind": "egress",
+      "approval": false,
+      "egress": true
+    },
+    {
+      "name": "write_file",
+      "scope": "none",
+      "kind": "write",
+      "approval": true,
+      "egress": false
+    },
+    {
+      "name": "zip_create",
+      "scope": "none",
+      "kind": "write",
+      "approval": false,
+      "egress": false
+    },
+    {
+      "name": "zip_extract",
+      "scope": "none",
+      "kind": "write",
+      "approval": true,
+      "egress": false
+    }
+  ]
+}

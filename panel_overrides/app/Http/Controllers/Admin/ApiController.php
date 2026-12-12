@@ -6,6 +6,8 @@ use Illuminate\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Pterodactyl\Models\ApiKey;
+use Pterodactyl\Roles\Permissions;
+use Pterodactyl\Roles\Staff;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Http\RedirectResponse;
@@ -33,7 +35,7 @@ class ApiController extends Controller
     public function index(Request $request): View
     {
         $query = ApiKey::query()->where('key_type', ApiKey::TYPE_APPLICATION);
-        if ((int) $request->user()->id !== 1) {
+        if (!$request->user()->root_admin && !Staff::can($request->user(), 'api.view')) {
             $query->where('user_id', (int) $request->user()->id);
         }
 
@@ -47,13 +49,22 @@ class ApiController extends Controller
      *
      * @throws \ReflectionException
      */
-    public function create(): View
+    public function create(Request $request): View
     {
-        $resources = AdminAcl::getResourceList();
-        sort($resources);
+        $user = $request->user();
+        $administrator = Staff::isAdministrator($user);
+        $allowed = $administrator ? Permissions::apiAllResources() : Permissions::apiResources($user);
+
+        $resources = [];
+        foreach (AdminAcl::getResourceList() as $resource) {
+            $resources[$resource] = $allowed[$resource] ?? AdminAcl::NONE;
+        }
+        ksort($resources);
 
         return view('admin.api.new', [
             'resources' => $resources,
+            'administrator' => $administrator,
+            'role' => Staff::role($user),
             'permissions' => [
                 'r' => AdminAcl::READ,
                 'rw' => AdminAcl::READ | AdminAcl::WRITE,
@@ -69,10 +80,37 @@ class ApiController extends Controller
      */
     public function store(StoreApplicationApiKeyRequest $request): RedirectResponse
     {
+        $user = $request->user();
+        $administrator = $request->boolean('administrator');
+        if ($administrator && !Staff::isAdministrator($user)) {
+            throw ValidationException::withMessages([
+                'administrator' => 'Your staff role cannot create administrator API keys.',
+            ]);
+        }
+
+        $allowed = $administrator ? Permissions::apiAllResources() : Permissions::apiResources($user);
+        foreach ($request->getKeyPermissions() as $column => $value) {
+            $resource = substr((string) $column, strlen(AdminAcl::COLUMN_IDENTIFIER));
+            $max = $allowed[$resource] ?? AdminAcl::NONE;
+            if (((int) $value & ~$max) !== 0) {
+                throw ValidationException::withMessages([
+                    $column => 'Your staff role cannot grant that application API permission.',
+                ]);
+            }
+        }
+
+        $permissions = $request->getKeyPermissions();
+        if ($administrator) {
+            $permissions = [];
+            foreach (Permissions::apiAllResources() as $resource => $flags) {
+                $permissions[AdminAcl::COLUMN_IDENTIFIER . $resource] = $flags;
+            }
+        }
+
         $this->keyCreationService->setKeyType(ApiKey::TYPE_APPLICATION)->handle([
             'memo' => $request->input('memo'),
-            'user_id' => $request->user()->id,
-        ], $request->getKeyPermissions());
+            'user_id' => $user->id,
+        ], $permissions);
 
         $this->alert->success('A new application API key has been generated for your account.')->flash();
 
@@ -122,7 +160,7 @@ class ApiController extends Controller
             ->where('key_type', ApiKey::TYPE_APPLICATION)
             ->where('identifier', $identifier);
 
-        if ((int) $request->user()->id !== 1) {
+        if (!$request->user()->root_admin && !Staff::can($request->user(), 'api.delete')) {
             $query->where('user_id', (int) $request->user()->id);
         }
 

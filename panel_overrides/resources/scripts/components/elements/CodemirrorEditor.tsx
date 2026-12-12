@@ -126,6 +126,26 @@ const loadEditorMode = (mime: string) => {
     return (modeLoaders[modeName] || (() => Promise.resolve()))().catch(() => undefined);
 };
 
+export type EditorPosition = { line: number; ch: number };
+
+export type EditorSelection = {
+    from: EditorPosition;
+    to: EditorPosition;
+    text: string;
+    startLine: number;
+    endLine: number;
+};
+
+export type EditorApi = {
+    get: () => string;
+    set: (content: string) => void;
+    focus: () => void;
+    getSelection: () => EditorSelection;
+    replaceRange: (text: string, from?: EditorPosition, to?: EditorPosition) => void;
+    setCursor: (position: EditorPosition) => void;
+    getCursor: () => EditorPosition;
+};
+
 const EditorContainer = styled.div`
     min-height: 16rem;
     height: calc(100vh - 20rem);
@@ -202,7 +222,8 @@ export interface Props {
     fetchContent: (callback: () => Promise<string>) => void;
     onContentSaved: () => void;
     onContentChanged?: (content: string) => void;
-    onReady?: (api: { get: () => string; set: (content: string) => void; focus: () => void } | null) => void;
+    onCursorChanged?: (cursor: { line: number; ch: number; selectionLength: number }) => void;
+    onReady?: (api: EditorApi | null) => void;
 }
 
 const findModeByFilename = (filename: string) => {
@@ -233,17 +254,19 @@ const findModeByFilename = (filename: string) => {
     return undefined;
 };
 
-export default ({ style, initialContent, filename, mode, jumpToLine, fetchContent, onContentSaved, onContentChanged, onModeChanged, onReady }: Props) => {
+export default ({ style, initialContent, filename, mode, jumpToLine, fetchContent, onContentSaved, onContentChanged, onCursorChanged, onModeChanged, onReady }: Props) => {
     const [editor, setEditor] = useState<CodeMirror.Editor>();
     const onContentSavedRef = useRef(onContentSaved);
     const onContentChangedRef = useRef(onContentChanged);
+    const onCursorChangedRef = useRef(onCursorChanged);
     const onReadyRef = useRef(onReady);
 
     useEffect(() => {
         onContentSavedRef.current = onContentSaved;
         onContentChangedRef.current = onContentChanged;
+        onCursorChangedRef.current = onCursorChanged;
         onReadyRef.current = onReady;
-    }, [onContentSaved, onContentChanged, onReady]);
+    }, [onContentSaved, onContentChanged, onCursorChanged, onReady]);
 
     const ref = useCallback((node) => {
         if (!node) return;
@@ -350,6 +373,23 @@ export default ({ style, initialContent, filename, mode, jumpToLine, fetchConten
 
     useEffect(() => {
         if (!editor) return;
+
+        const cursorHandler = () => {
+            const cursor = editor.getCursor();
+            onCursorChangedRef.current?.({
+                line: cursor.line + 1,
+                ch: cursor.ch + 1,
+                selectionLength: editor.getSelection().length,
+            });
+        };
+
+        editor.on('cursorActivity', cursorHandler);
+        cursorHandler();
+        return () => editor.off('cursorActivity', cursorHandler);
+    }, [editor]);
+
+    useEffect(() => {
+        if (!editor) return;
         onReadyRef.current?.({
             get: () => editor.getValue(),
             set: (content: string) => {
@@ -357,6 +397,32 @@ export default ({ style, initialContent, filename, mode, jumpToLine, fetchConten
                 editor.setHistory({ done: [], undone: [] });
             },
             focus: () => editor.focus(),
+            getSelection: () => {
+                const selection = editor.listSelections()[0];
+                const anchor = selection?.anchor || editor.getCursor();
+                const head = selection?.head || editor.getCursor();
+                const from =
+                    anchor.line < head.line || (anchor.line === head.line && anchor.ch <= head.ch) ? anchor : head;
+                const to = from === anchor ? head : anchor;
+
+                return {
+                    from,
+                    to,
+                    text: editor.getRange(from, to),
+                    startLine: from.line + 1,
+                    endLine: to.line + 1,
+                };
+            },
+            replaceRange: (text: string, from?: { line: number; ch: number }, to?: { line: number; ch: number }) => {
+                const start = from || editor.getCursor();
+                const end = to || start;
+                editor.replaceRange(text, start, end);
+            },
+            setCursor: (position: { line: number; ch: number }) => {
+                editor.setCursor(position);
+                editor.focus();
+            },
+            getCursor: () => editor.getCursor(),
         });
 
         return () => {

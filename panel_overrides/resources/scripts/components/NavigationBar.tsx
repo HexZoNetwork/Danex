@@ -83,22 +83,12 @@ const Brand = styled(Link)`
 
     img {
         display: inline-block;
-        width: 1.02em;
-        height: 1.02em;
-        margin-right: 0.42rem;
+        width: 1.18em;
+        height: 1.18em;
+        margin-left: -0.1em;
+        margin-right: -0.12em;
         object-fit: contain;
-        vertical-align: -0.1em;
-    }
-
-    span {
-        margin-left: 0.55rem;
-        color: #857f75;
-        font-family: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', monospace;
-        font-size: 0.58em;
-        font-weight: 400;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        vertical-align: 0.12em;
+        vertical-align: -0.2em;
     }
 
     @media (max-width: 420px) {
@@ -106,10 +96,6 @@ const Brand = styled(Link)`
         padding-left: 0.28rem;
         padding-right: 0.2rem;
         letter-spacing: 0.04em;
-
-        span {
-            display: none;
-        }
     }
 
     @media (max-width: 360px) {
@@ -131,7 +117,6 @@ const NotificationBadge = styled.span`
 `;
 
 export default () => {
-    const name = useStoreState((state: ApplicationStore) => state.settings.data!.name);
     const rootAdmin = useStoreState((state: ApplicationStore) => state.user.data!.rootAdmin);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
     const [unreadNotifications, setUnreadNotifications] = useState(0);
@@ -182,10 +167,9 @@ export default () => {
                     </React.Suspense>
                 </div>
                 <div id={'logo'} className={'min-w-0 text-center'}>
-                    <Brand to={'/'}>
+                    <Brand to={'/'} aria-label={'Danex'}>
                         <img src={'/assets/svgs/danex.svg'} alt={''} aria-hidden={'true'} />
-                        DANEX <span>Fleet control</span>
-                        <span className={'sr-only'}>{name}</span>
+                        {'anex'}
                     </Brand>
                 </div>
                 <RightNavigation className={'flex h-full items-center justify-end'}>

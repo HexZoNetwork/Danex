@@ -25,6 +25,14 @@ def _bool(name: str, default: bool = False) -> bool:
     return raw.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _csv(name: str) -> set[str]:
+    return {
+        part.strip().lower()
+        for part in os.environ.get(name, "").split(",")
+        if part.strip()
+    }
+
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.environ.get("AI_DATA_DIR", "/data"))
 SOUL_PATH = Path(os.environ.get("AI_SOUL_PATH", str(BASE_DIR / "SOUL.md")))
@@ -83,6 +91,11 @@ DOCKER_SOCKET = os.environ.get("AI_DOCKER_SOCKET", "/var/run/docker.sock")
 
 PANEL_URL = os.environ.get("AI_PANEL_URL", "https://127.0.0.1").rstrip("/")
 PANEL_HOST = os.environ.get("AI_PANEL_HOST", "saria.my.id").strip()
+
+BROWSER_ALLOW_PRIVATE = _bool("AI_BROWSER_ALLOW_PRIVATE", False)
+BROWSER_ALLOWED_HOSTS = _csv("AI_BROWSER_ALLOWED_HOSTS")
+if PANEL_HOST:
+    BROWSER_ALLOWED_HOSTS.add(PANEL_HOST.lower())
 
 SYSTEM_EXTRA = os.environ.get("AI_SYSTEM_EXTRA", "").strip()
 REASONING_EFFORT = os.environ.get("AI_REASONING_EFFORT", "high").strip()

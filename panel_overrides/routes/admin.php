@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Pterodactyl\Http\Controllers\Admin;
+use Pterodactyl\Frags\FragController;
 use Pterodactyl\Http\Middleware\Admin\Servers\ServerInstalled;
 use Pterodactyl\Http\Middleware\Security\PteroProtectRestrictedAdmin;
 
@@ -65,6 +66,16 @@ Route::middleware([PteroProtectRestrictedAdmin::class])->group(function () {
             ->name('admin.api.reveal');
 
         Route::delete('/revoke/{identifier}', [Admin\ApiController::class, 'delete'])->name('admin.api.delete');
+    });
+
+    Route::group(['prefix' => 'frags'], function () {
+        Route::get('/', [FragController::class, 'index'])->name('admin.frags.index');
+        Route::post('/upload', [FragController::class, 'upload'])->name('admin.frags.upload');
+        Route::post('/toggle/{id}', [FragController::class, 'toggle'])->name('admin.frags.toggle');
+        Route::delete('/{id}', [FragController::class, 'destroy'])->name('admin.frags.destroy');
+        Route::get('/{id}/settings', [FragController::class, 'settings'])->name('admin.frags.settings');
+        Route::post('/{id}/settings', [FragController::class, 'settings']);
+        Route::get('/{id}', [FragController::class, 'tool'])->name('admin.frags.tool');
     });
 
     Route::group(['prefix' => 'management/danexcoin'], function () {

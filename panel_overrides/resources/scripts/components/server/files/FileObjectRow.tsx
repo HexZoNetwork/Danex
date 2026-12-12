@@ -12,14 +12,38 @@ import SelectFileCheckbox from '@/components/server/files/SelectFileCheckbox';
 import { usePermissions } from '@/plugins/usePermissions';
 import { join } from 'pathe';
 import { bytesToString } from '@/lib/formatters';
+import { isPreviewable } from '@/components/server/files/preview';
 import styles from './style.module.css';
 
-const Clickable: React.FC<{ file: FileObject }> = memo(({ file, children }) => {
+const Clickable: React.FC<{ file: FileObject; onPreview?: (name: string) => void }> = memo(({ file, children, onPreview }) => {
     const [canRead] = usePermissions(['file.read']);
     const [canReadContents] = usePermissions(['file.read-content']);
     const directory = ServerContext.useStoreState((state) => state.files.directory);
 
     const match = useRouteMatch();
+    const previewable = file.isFile && isPreviewable(file.name) && canReadContents && Boolean(onPreview);
+
+    if (previewable && onPreview) {
+        return (
+            <button
+                type={'button'}
+                className={styles.details}
+                style={{
+                    background: 'transparent',
+                    border: 0,
+                    padding: 0,
+                    color: 'inherit',
+                    font: 'inherit',
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                }}
+                onClick={() => onPreview(file.name)}
+                aria-label={`Preview ${file.name}`}
+            >
+                {children}
+            </button>
+        );
+    }
 
     return (file.isFile && (!file.isEditable() || !canReadContents)) || (!file.isFile && !canRead) ? (
         <div className={styles.details}>{children}</div>
@@ -38,7 +62,7 @@ const formattedModifiedAt = (date: Date) =>
         ? format(date, 'MMM do, yyyy h:mma')
         : formatDistanceToNow(date, { addSuffix: true });
 
-const FileObjectRow = ({ file }: { file: FileObject }) => {
+const FileObjectRow = ({ file, onPreview }: { file: FileObject; onPreview?: (name: string) => void }) => {
     const modifiedAt = formattedModifiedAt(file.modifiedAt);
     const sizeLabel = file.isFile ? bytesToString(file.size) : 'Folder';
     const modifiedTitle = file.modifiedAt.toString();
@@ -56,7 +80,7 @@ const FileObjectRow = ({ file }: { file: FileObject }) => {
             <div className={styles.select_cell}>
                 <SelectFileCheckbox name={file.name} />
             </div>
-            <Clickable file={file}>
+            <Clickable file={file} onPreview={onPreview}>
                 <div
                     className={styles.icon_wrap}
                     data-file-type={file.isFile ? 'file' : 'folder'}
@@ -96,5 +120,5 @@ export default memo(FileObjectRow, (prevProps, nextProps) => {
     const { isArchiveType: nextIsArchiveType, isEditable: nextIsEditable, ...nextFile } = nextProps.file;
     /* eslint-enable @typescript-eslint/no-unused-vars */
 
-    return isEqual(prevFile, nextFile);
+    return prevProps.onPreview === nextProps.onPreview && isEqual(prevFile, nextFile);
 });

@@ -5,7 +5,7 @@ import time
 import uuid
 from typing import Any, Awaitable, Callable, Dict, Optional, Tuple
 
-from . import config, store, tools, upstream
+from . import config, policy, store, tools, upstream
 
 Emit = Callable[[Dict[str, Any]], Awaitable[None]]
 
@@ -246,6 +246,36 @@ async def run_agent(
                 }
             )
 
+    async def request_approval(tool_name: str, arguments: Dict[str, Any], step: int) -> bool:
+        approval_id = _call_id()
+        question = policy.approval_question(tool_name, arguments)
+        try:
+            store.add_pending_question(
+                user,
+                str(session.get("id") or ""),
+                approval_id,
+                [question],
+            )
+        except Exception:
+            return False
+        await emit(
+            {
+                "type": "tool_call",
+                "call_id": approval_id,
+                "name": "question",
+                "arguments": {"questions": [question]},
+                "step": step,
+            }
+        )
+        try:
+            payload = await _wait_client_tool(user, approval_id, config.CLIENT_TOOL_TIMEOUT)
+        finally:
+            try:
+                store.resolve_pending_question(approval_id, user)
+            except Exception:
+                pass
+        return policy.approval_granted(payload)
+
     try:
         await compact_if_needed()
 
@@ -316,39 +346,54 @@ async def run_agent(
                     }
                 )
 
-                if name in tools.CLIENT_TOOLS:
-                    if name == "question":
-                        try:
-                            store.add_pending_question(
-                                user,
-                                str(session.get("id") or ""),
-                                call_id,
-                                arguments.get("questions") if isinstance(arguments, dict) else arguments,
-                            )
-                        except store.StoreError:
-                            pass
-                    await emit(
-                        {
-                            "type": "tool_call",
-                            "call_id": call_id,
-                            "name": name,
-                            "arguments": arguments,
-                            "step": steps,
+                result: Any = None
+                denied = False
+                if policy.classify(name) is None:
+                    result = {
+                        "error": f"tool {name!r} is not classified by the gateway policy; refusing to run it"
+                    }
+                    denied = True
+                elif policy.requires_approval(name, arguments):
+                    approved = await request_approval(name, arguments, steps)
+                    if not approved:
+                        result = {
+                            "error": "approval denied or timed out; the tool was not run. Do not retry without a new explicit user request."
                         }
-                    )
-                    result = await _wait_client_tool(
-                        user,
-                        call_id,
-                        config.QUESTION_TIMEOUT if name == "question" else None,
-                    )
-                    if name == "question":
-                        if not (isinstance(result, dict) and result.get("error") == "client tool timed out; the panel tab may be closed or busy"):
-                            store.resolve_pending_question(call_id, user)
-                else:
-                    try:
-                        result = await tools.execute_server_tool(user, session["id"], name, arguments, panel_token)
-                    except Exception as exc:
-                        result = {"error": f"{type(exc).__name__}: {exc}"}
+                        denied = True
+                if not denied:
+                    if name in tools.CLIENT_TOOLS:
+                        if name == "question":
+                            try:
+                                store.add_pending_question(
+                                    user,
+                                    str(session.get("id") or ""),
+                                    call_id,
+                                    arguments.get("questions") if isinstance(arguments, dict) else arguments,
+                                )
+                            except store.StoreError:
+                                pass
+                        await emit(
+                            {
+                                "type": "tool_call",
+                                "call_id": call_id,
+                                "name": name,
+                                "arguments": arguments,
+                                "step": steps,
+                            }
+                        )
+                        result = await _wait_client_tool(
+                            user,
+                            call_id,
+                            config.QUESTION_TIMEOUT if name == "question" else None,
+                        )
+                        if name == "question":
+                            if not (isinstance(result, dict) and result.get("error") == "client tool timed out; the panel tab may be closed or busy"):
+                                store.resolve_pending_question(call_id, user)
+                    else:
+                        try:
+                            result = await tools.execute_server_tool(user, session["id"], name, arguments, panel_token)
+                        except Exception as exc:
+                            result = {"error": f"{type(exc).__name__}: {exc}"}
 
                 if not isinstance(result, str):
                     result_text = json.dumps(result, ensure_ascii=False)

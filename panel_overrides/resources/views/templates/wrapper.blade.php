@@ -34,8 +34,17 @@
 
         @yield('assets')
         @include('layouts.scripts')
+        @fragsStyles
+        @fragsHead
+        @if(request()->routeIs('auth.*'))
+            @fragsLoginHead
+        @endif
     </head>
     <body class="{{ $css['body'] ?? 'bg-neutral-900' }} el7-document-shell" style="background:#0a0908;color:#f2eee6;">
+        @fragsBodyStart
+        @if(request()->routeIs('auth.*'))
+            @fragsLoginBodyStart
+        @endif
         @section('content')
             @yield('above-container')
             @yield('container')
@@ -45,5 +54,10 @@
         @section('scripts')
             {!! $asset->js('main.js') !!}
         @show
+        @fragsScripts
+        @if(request()->routeIs('auth.*'))
+            @fragsLoginBodyEnd
+        @endif
+        @fragsBodyEnd
     </body>
 </html>

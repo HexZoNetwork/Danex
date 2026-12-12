@@ -1,8 +1,23 @@
+export type EditorPosition = { line: number; ch: number };
+
+export type EditorSelection = {
+    from: EditorPosition;
+    to: EditorPosition;
+    text: string;
+    startLine: number;
+    endLine: number;
+};
+
 export type AiEditorBridge = {
     get: () => string | null;
     set: (content: string) => void;
     save: () => void;
     filename?: string;
+    isDirty?: () => boolean;
+    selection?: () => EditorSelection | null;
+    cursor?: () => { line: number; ch: number; selectionLength: number };
+    replaceRange?: (text: string, from?: EditorPosition, to?: EditorPosition) => void;
+    preview?: (payload: unknown) => boolean;
 };
 
 export type AiTerminalBridge = {
@@ -431,8 +446,82 @@ export const executeClientTool = async (name: string, args: Record<string, any>)
             const editor = window.__HEX_AI_EDITOR__;
             if (!editor) return { available: false, reason: 'no code editor is open' };
             const content = editor.get() ?? '';
+            const selection = editor.selection?.() ?? null;
 
-            return { available: true, filename: editor.filename, content: clip(content) };
+            return {
+                available: true,
+                filename: editor.filename,
+                dirty: editor.isDirty?.() ?? false,
+                cursor: editor.cursor?.() ?? null,
+                selection: selection
+                    ? {
+                          text: clip(selection.text),
+                          startLine: selection.startLine,
+                          endLine: selection.endLine,
+                          from: selection.from,
+                          to: selection.to,
+                      }
+                    : null,
+                content: clip(content),
+            };
+        }
+        case 'editor_selection': {
+            const editor = window.__HEX_AI_EDITOR__;
+            if (!editor) return { available: false, reason: 'no code editor is open' };
+            const selection = editor.selection?.() ?? null;
+            if (!selection?.text) return { available: true, filename: editor.filename, selected: false };
+
+            return {
+                available: true,
+                filename: editor.filename,
+                selected: true,
+                text: clip(selection.text),
+                startLine: selection.startLine,
+                endLine: selection.endLine,
+                from: selection.from,
+                to: selection.to,
+            };
+        }
+        case 'editor_preview_edit': {
+            const editor = window.__HEX_AI_EDITOR__;
+            if (!editor) return { available: false, reason: 'no code editor is open' };
+            if (!editor.preview) return { available: false, reason: 'this editor does not support diff previews' };
+
+            const hunks = Array.isArray(args.hunks) ? args.hunks : undefined;
+            const content = typeof args.content === 'string' ? args.content : undefined;
+            if (!hunks?.length && content === undefined) {
+                return { available: true, previewed: false, reason: 'content or hunks are required' };
+            }
+
+            const previewed = editor.preview({
+                path: editor.filename,
+                content,
+                hunks,
+                summary: typeof args.summary === 'string' ? args.summary : undefined,
+            });
+
+            return { available: true, previewed, awaitingConfirmation: previewed };
+        }
+        case 'editor_replace_selection': {
+            const editor = window.__HEX_AI_EDITOR__;
+            if (!editor) return { available: false, reason: 'no code editor is open' };
+            const selection = editor.selection?.() ?? null;
+            if (!selection?.text) return { available: true, previewed: false, reason: 'no text is selected' };
+            if (!editor.preview) return { available: false, reason: 'this editor does not support diff previews' };
+
+            const previewed = editor.preview({
+                path: editor.filename,
+                summary: typeof args.summary === 'string' ? args.summary : undefined,
+                hunks: [
+                    {
+                        from: selection.from,
+                        to: selection.to,
+                        text: String(args.text ?? ''),
+                    },
+                ],
+            });
+
+            return { available: true, previewed, awaitingConfirmation: previewed };
         }
         case 'editor_write': {
             const editor = window.__HEX_AI_EDITOR__;
