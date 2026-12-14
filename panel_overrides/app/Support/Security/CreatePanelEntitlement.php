@@ -4,6 +4,8 @@ namespace Pterodactyl\Support\Security;
 
 use Illuminate\Support\Facades\File;
 use Pterodactyl\Models\User;
+use Pterodactyl\Roles\Permissions;
+use Pterodactyl\Roles\Staff;
 use Throwable;
 
 final class CreatePanelEntitlement
@@ -19,6 +21,10 @@ final class CreatePanelEntitlement
         // Freesir is the server-managed role for accounts that may create one
         // free panel. It is not derived from a user-editable profile field.
         if (strtolower(trim((string) ($user->role ?? ''))) === User::ROLE_FREESIR) {
+            return true;
+        }
+
+        if ($user->staff_role_id !== null && Staff::can($user, Permissions::FREE_PANEL_RECEIVE)) {
             return true;
         }
 

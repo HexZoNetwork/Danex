@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Prologue\Alerts\AlertsMessageBag;
 use Pterodactyl\Exceptions\Http\TwoFactorAuthRequiredException;
 use Pterodactyl\Http\Middleware\RequireTwoFactorAuthentication as Stock;
+use Pterodactyl\Roles\Staff;
 
 /*
  * When the panel requires 2FA for admins, staff count as admins too. Everything else is stock.
@@ -22,7 +23,7 @@ class RequireTwoFactorAuthentication extends Stock
     {
         $user = $request->user();
         $uri = rtrim($request->getRequestUri(), '/') . '/';
-        $staffWithout2fa = $user && !$user->root_admin && $user->staff_role_id !== null && !$user->use_totp
+        $staffWithout2fa = $user && Staff::isStaff($user) && !$user->root_admin && !$user->use_totp
             && (int) config('pterodactyl.auth.2fa_required') === self::LEVEL_ADMIN
             && !Str::startsWith($uri, ['/auth/'])
             && !Str::startsWith((string) $request->route()?->getName(), ['auth.', 'account.']);

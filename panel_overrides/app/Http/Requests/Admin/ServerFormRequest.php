@@ -6,6 +6,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 use Pterodactyl\Models\Server;
 use Pterodactyl\Services\PteroProtect\AdminOwnershipService;
+use Pterodactyl\Roles\Staff;
 
 class ServerFormRequest extends AdminFormRequest
 {
@@ -50,7 +51,7 @@ class ServerFormRequest extends AdminFormRequest
             });
 
             $user = $this->user();
-            if (!$user || !$user->root_admin || (int) $user->id < 2) {
+            if (!$user || Staff::isUnrestrictedAdmin($user)) {
                 return;
             }
 

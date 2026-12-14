@@ -19,8 +19,9 @@ use Prologue\Alerts\AlertsMessageBag;
 
 /*
  * Roles are a hierarchy: a role can only create, edit, delete and hand out roles ranked below
- * itself, and only with permissions it already holds. Owner and Administrator are built in,
- * immutable, and carry every permission.
+ * itself, and only with permissions it already holds. Owner, Co-Owner and Administrator are built
+ * in and immutable. Owner and Co-Owner carry every permission; Administrator is delegated through
+ * ownership-scoped server and user management.
  */
 class RolesController extends Controller
 {
@@ -77,7 +78,7 @@ class RolesController extends Controller
         abort_unless(Staff::can($actor, 'roles.create'), 403);
 
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:64', 'not_in:Owner,Administrator', Rule::unique('staff_roles', 'name')],
+            'name' => ['required', 'string', 'max:64', 'not_in:Owner,Co-Owner,Administrator', Rule::unique('staff_roles', 'name')],
             'alias' => ['required', 'string', 'max:64', 'regex:/^[a-z0-9][a-z0-9._-]{1,63}$/', Rule::unique('staff_roles', 'alias')],
             'rank' => ['nullable', 'integer', 'between:1,254'],
             'parent_id' => ['nullable', 'integer', Rule::exists('staff_roles', 'id')],
@@ -85,7 +86,7 @@ class RolesController extends Controller
             'permissions.*' => ['string', Rule::in(Permissions::all())],
         ]);
 
-        if (in_array($data['alias'], [Role::OWNER_ALIAS, Role::ADMINISTRATOR_ALIAS], true)) {
+        if (in_array($data['alias'], [Role::OWNER_ALIAS, Role::CO_OWNER_ALIAS, Role::ADMINISTRATOR_ALIAS], true)) {
             throw ValidationException::withMessages(['alias' => 'That alias is reserved.']);
         }
 

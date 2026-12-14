@@ -22,6 +22,8 @@ use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
 use Illuminate\Contracts\Auth\Access\Authorizable as AuthorizableContract;
 use Illuminate\Contracts\Auth\CanResetPassword as CanResetPasswordContract;
 use Pterodactyl\Notifications\SendPasswordReset as ResetPasswordNotification;
+use Pterodactyl\Roles\Permissions;
+use Pterodactyl\Roles\Staff;
 use Pterodactyl\Support\Security\CreatePanelEntitlement;
 
 /**
@@ -41,6 +43,7 @@ use Pterodactyl\Support\Security\CreatePanelEntitlement;
  * @property string $role
  * @property string $language
  * @property bool $root_admin
+ * @property int|null $staff_role_id
  * @property bool $use_totp
  * @property string|null $totp_secret
  * @property \Illuminate\Support\Carbon|null $totp_authenticated_at
@@ -214,6 +217,7 @@ class User extends Model implements
             ->merge([
                 'identifier' => $this->identifier,
                 'can_create_panel' => CreatePanelEntitlement::isEntitled($this),
+                'can_access_admin' => Staff::can($this, ...Permissions::admin()),
             ])
             ->toArray();
     }

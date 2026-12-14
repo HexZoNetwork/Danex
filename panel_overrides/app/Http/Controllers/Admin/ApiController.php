@@ -57,7 +57,9 @@ class ApiController extends Controller
 
         $resources = [];
         foreach (AdminAcl::getResourceList() as $resource) {
-            $resources[$resource] = $allowed[$resource] ?? AdminAcl::NONE;
+            if (($allowed[$resource] ?? AdminAcl::NONE) !== AdminAcl::NONE) {
+                $resources[$resource] = $allowed[$resource];
+            }
         }
         ksort($resources);
 

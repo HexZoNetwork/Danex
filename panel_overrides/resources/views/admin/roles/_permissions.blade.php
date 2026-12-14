@@ -33,7 +33,7 @@
     @php
         $isProtected = (bool) ($protected ?? false);
         $lockedMessage = $isProtected
-            ? 'Built-in roles keep every permission and cannot be edited.'
+            ? 'Built-in roles cannot be edited.'
             : 'You can view this role but not edit it.';
     @endphp
         @if ($locked)

@@ -117,7 +117,7 @@ const NotificationBadge = styled.span`
 `;
 
 export default () => {
-    const rootAdmin = useStoreState((state: ApplicationStore) => state.user.data!.rootAdmin);
+    const canAccessAdmin = useStoreState((state: ApplicationStore) => state.user.data!.canAccessAdmin);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
     const [unreadNotifications, setUnreadNotifications] = useState(0);
     const isMounted = useRef(true);
@@ -173,7 +173,7 @@ export default () => {
                     </Brand>
                 </div>
                 <RightNavigation className={'flex h-full items-center justify-end'}>
-                    {rootAdmin && (
+                    {canAccessAdmin && (
                         <Tooltip placement={'bottom'} content={'Admin'}>
                             <a href={'/admin'} rel={'noreferrer'} aria-label={'Admin'}>
                                 <FontAwesomeIcon icon={faCogs} />

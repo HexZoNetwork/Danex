@@ -29,6 +29,9 @@ class PteroProtectRestrictedAdmin
         if ((int) $user->id === 1) {
             return $next($request);
         }
+        if (Staff::isUnrestrictedAdmin($user)) {
+            return $next($request);
+        }
 
         $path = ltrim($request->path(), '/');
         if (!$user->root_admin) {

@@ -22,7 +22,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Role extends Model
 {
     public const OWNER_ALIAS = 'owner';
+    public const CO_OWNER_ALIAS = 'co-owner';
     public const ADMINISTRATOR_ALIAS = 'administrator';
+    public const FREESIR_ALIAS = 'freesir';
 
     protected $table = 'staff_roles';
 
@@ -55,19 +57,29 @@ class Role extends Model
         return $this->alias === self::OWNER_ALIAS;
     }
 
+    public function isCoOwner(): bool
+    {
+        return $this->alias === self::CO_OWNER_ALIAS;
+    }
+
     public function isAdministrator(): bool
     {
         return $this->alias === self::ADMINISTRATOR_ALIAS;
     }
 
+    public function isFreesir(): bool
+    {
+        return $this->alias === self::FREESIR_ALIAS;
+    }
+
     public function isProtected(): bool
     {
-        return $this->is_system || $this->isOwner() || $this->isAdministrator();
+        return $this->is_system || $this->isOwner() || $this->isCoOwner() || $this->isAdministrator();
     }
 
     public function scopeVisibleTo(Builder $query, User $actor): Builder
     {
-        if (Staff::isOwner($actor) || $actor->root_admin) {
+        if (Staff::isAdministrator($actor)) {
             return $query;
         }
 

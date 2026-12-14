@@ -11,20 +11,30 @@ use Pterodactyl\Services\Acl\Api\AdminAcl;
 
 /*
  * The permission catalogue and the map from admin routes to permissions. A route missing from
- * ROUTES is reachable by root admins only, so a new admin page stays closed to staff until
- * someone decides which permission guards it.
+ * ROUTES is reachable by the Owner and Co-Owner only, so a new admin page stays closed to custom
+ * roles and the delegated Administrator role until someone decides which permission guards it.
  */
 final class Permissions
 {
+    public const ADMIN_OVERVIEW = 'overview.view';
+    public const DANEXCOIN_ACCESS = 'danexcoin.access';
+    public const FREE_PANEL_RECEIVE = 'free_panel.receive';
+
     public const GROUPS = [
         'Overview' => [
-            'overview.view' => 'Open the admin dashboard',
+            self::ADMIN_OVERVIEW => 'Open the admin dashboard',
+        ],
+        'DanexCoin' => [
+            self::DANEXCOIN_ACCESS => 'Open DanexCoin management; view stats and adjust balances/settings',
         ],
         'Users' => [
             'users.view' => 'View users and search them',
             'users.create' => 'Create users',
             'users.update' => 'Edit users (email, name, password); can take over any customer account',
             'users.delete' => 'Delete users',
+        ],
+        'Free panels' => [
+            self::FREE_PANEL_RECEIVE => 'Receive one free server panel (one-time)',
         ],
         'Application API' => [
             'api.view' => 'View application API keys',
@@ -164,6 +174,10 @@ final class Permissions
         Admin\ApiController::class . '@reveal' => 'api.view',
         Admin\ApiController::class . '@delete' => 'api.delete',
 
+        Admin\DanexCoinController::class . '@index' => self::DANEXCOIN_ACCESS,
+        Admin\DanexCoinController::class . '@adjust' => self::DANEXCOIN_ACCESS,
+        Admin\DanexCoinController::class . '@settings' => self::DANEXCOIN_ACCESS,
+
         FragController::class . '@index' => 'frags.view',
         FragController::class . '@tool' => 'frags.view',
         FragController::class . '@asset' => 'frags.view',
@@ -285,6 +299,40 @@ final class Permissions
         return array_merge(...array_map('array_keys', array_values(self::GROUPS)));
     }
 
+    /** @return string[] permissions that open some part of the admin area */
+    public static function admin(): array
+    {
+        return array_values(array_diff(self::all(), [self::FREE_PANEL_RECEIVE]));
+    }
+
+    /**
+     * The built-in Administrator role is a delegated admin: it may create and manage only its own
+     * servers and the users it created (plus itself), never nodes, settings, roles or other admins.
+     *
+     * @return string[]
+     */
+    public static function delegatedAdministrator(): array
+    {
+        return self::withImplied([
+            'users.view',
+            'users.create',
+            'users.update',
+            'users.delete',
+            'servers.view',
+            'servers.create',
+            'servers.details',
+            'servers.build',
+            'servers.startup',
+            'servers.databases',
+            'servers.mounts',
+            'servers.suspend',
+            'servers.unsuspend',
+            'servers.reinstall',
+            'servers.transfer',
+            'servers.delete',
+        ]);
+    }
+
     /**
      * The permissions a request needs (any one is enough), or null when only root admins may use
      * the route. Location and mount deletes go through their update action with action=delete.
@@ -294,6 +342,9 @@ final class Permissions
     public static function forRequest(Request $request): ?array
     {
         $action = (string) $request->route()?->getActionName();
+        if (self::isApplicationApiAction($action)) {
+            return self::admin();
+        }
         if (str_ends_with($action, 'ServersController@manageSuspension') && $request->input('action') === 'unsuspend') {
             return ['servers.unsuspend'];
         }
@@ -335,6 +386,11 @@ final class Permissions
         }
 
         return array_values(array_unique($permissions));
+    }
+
+    public static function isApplicationApiAction(string $action): bool
+    {
+        return str_starts_with(ltrim($action, '\\'), Admin\ApiController::class . '@');
     }
 
     /**

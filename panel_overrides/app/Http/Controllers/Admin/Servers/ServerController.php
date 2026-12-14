@@ -7,6 +7,7 @@ use Illuminate\View\View;
 use Pterodactyl\Http\Controllers\Controller;
 use Pterodactyl\Models\Filters\AdminServerFilter;
 use Pterodactyl\Models\Server;
+use Pterodactyl\Roles\Staff;
 use Pterodactyl\Services\PteroProtect\AdminOwnershipService;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -19,7 +20,7 @@ class ServerController extends Controller
 
     public function index(Request $request): View
     {
-        if ((int) $request->user()->id === 1) {
+        if (Staff::isUnrestrictedAdmin($request->user())) {
             $servers = QueryBuilder::for(Server::query()->with('node', 'user', 'allocation'))
                 ->allowedFilters([
                     AllowedFilter::exact('owner_id'),

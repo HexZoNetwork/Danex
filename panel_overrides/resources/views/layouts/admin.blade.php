@@ -875,7 +875,7 @@
                                 </a>
                             </li>
                         @endif
-                        @if($adminCan('api.view'))
+                        @if($adminCan(...\Pterodactyl\Roles\Permissions::admin()))
                             <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.api') ?: 'active' }}">
                                 <a href="{{ route('admin.api.index')}}">
                                     <i class="fa fa-gamepad"></i> <span>Application API</span>
@@ -932,11 +932,13 @@
                                 </a>
                             </li>
                         @endif
-                        <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.management.danexcoin') ?: 'active' }}">
-                            <a href="{{ route('admin.management.danexcoin.index') }}">
-                                <i class="fa fa-money"></i> <span>DanexCoin</span>
-                            </a>
-                        </li>
+                        @if($adminCan('danexcoin.access'))
+                            <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.management.danexcoin') ?: 'active' }}">
+                                <a href="{{ route('admin.management.danexcoin.index') }}">
+                                    <i class="fa fa-money"></i> <span>DanexCoin</span>
+                                </a>
+                            </li>
+                        @endif
                         @if($adminCan('mounts.view') || $adminCan('nests.view') || $adminCan('frags.view'))
                             <li class="header">SERVICE MANAGEMENT</li>
                             @if($adminCan('mounts.view'))

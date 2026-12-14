@@ -17,6 +17,7 @@ export interface UserData {
     birthday?: string;
     madeinwebPanelCreatedAt?: string;
     canCreatePanel?: boolean;
+    canAccessAdmin?: boolean;
 }
 
 export interface UserStore {

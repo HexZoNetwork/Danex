@@ -44,7 +44,7 @@ class UserController extends Controller
 
     public function index(Request $request): View
     {
-        if ((int) $request->user()->id === 1) {
+        if (Staff::isUnrestrictedAdmin($request->user())) {
             $users = QueryBuilder::for(
                 User::query()->select('users.*')
                     ->selectRaw('COUNT(DISTINCT(subusers.id)) as subuser_of_count')
@@ -190,8 +190,8 @@ class UserController extends Controller
     public function json(Request $request): Model|Collection
     {
         $query = User::query();
-        if ((int) $request->user()->id === 1) {
-            // primary admin keeps full access.
+        if (Staff::isUnrestrictedAdmin($request->user())) {
+            // primary admin and co-owners keep full access.
         } else {
             $owned = $request->attributes->get('pteroprotect_owned_user_ids');
             if (!is_array($owned)) {
@@ -258,11 +258,14 @@ class UserController extends Controller
 
     private function denyIfNotOwned(Request $request, User $user): void
     {
-        if ((int) $request->user()->id === 1) {
+        if (Staff::isOwner($request->user())) {
             return;
         }
         if ((int) $user->id === 1) {
             throw new AccessDeniedHttpException('Primary admin account cannot be modified.');
+        }
+        if (Staff::isUnrestrictedAdmin($request->user())) {
+            return;
         }
         if ((int) $request->user()->id === (int) $user->id) {
             return;

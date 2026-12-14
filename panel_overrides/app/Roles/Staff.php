@@ -6,9 +6,10 @@ use Pterodactyl\Models\User;
 use Illuminate\Support\Collection;
 
 /*
- * What a user may do as staff. Root admins rank above every role and have every permission.
- * The primary account (id 1) is the owner: only it may touch the built-in Owner and
- * Administrator roles.
+ * What a user may do as staff. The Owner account (id 1), the Owner role and the Co-Owner role
+ * have every permission. The Administrator role is delegated: it only acts through the explicit
+ * permissions stored on the role and the ownership scoping in the admin middleware. The Freesir
+ * role is a customer entitlement role, not staff access.
  */
 final class Staff
 {
@@ -22,7 +23,23 @@ final class Staff
         return (int) $user->id === 1;
     }
 
+    public static function isUnrestrictedAdmin(User $user): bool
+    {
+        if (self::isOwner($user)) {
+            return true;
+        }
+
+        $role = self::role($user);
+
+        return $role !== null && ($role->isOwner() || $role->isCoOwner());
+    }
+
     public static function isAdministrator(User $user): bool
+    {
+        return $user->root_admin || self::isUnrestrictedAdmin($user);
+    }
+
+    public static function isStaff(User $user): bool
     {
         if ($user->root_admin) {
             return true;
@@ -30,18 +47,13 @@ final class Staff
 
         $role = self::role($user);
 
-        return $role && ($role->isOwner() || $role->isAdministrator());
+        return $role !== null && !$role->isFreesir();
     }
 
-    public static function isStaff(User $user): bool
-    {
-        return $user->root_admin || $user->staff_role_id !== null;
-    }
-
-    /** Root admins rank above every role; users without a role rank 0. */
+    /** Root admins, the Owner role and the Co-Owner role rank above every role; users without a role rank 0. */
     public static function rank(User $user): int
     {
-        if ($user->root_admin || self::isOwner($user)) {
+        if ($user->root_admin || self::isUnrestrictedAdmin($user)) {
             return PHP_INT_MAX;
         }
 
@@ -77,7 +89,7 @@ final class Staff
     /** Whether the actor may view the role page: own role and every role below it. */
     public static function canViewRole(User $actor, Role $target): bool
     {
-        if (self::isOwner($actor) || $actor->root_admin) {
+        if (self::isAdministrator($actor)) {
             return true;
         }
 

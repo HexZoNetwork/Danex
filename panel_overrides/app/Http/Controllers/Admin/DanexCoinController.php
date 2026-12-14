@@ -10,6 +10,8 @@ use Illuminate\View\View;
 use Prologue\Alerts\AlertsMessageBag;
 use Pterodactyl\Http\Controllers\Controller;
 use Pterodactyl\Models\User;
+use Pterodactyl\Roles\Permissions;
+use Pterodactyl\Roles\Staff;
 use Pterodactyl\Services\PteroProtect\DanexCoinSettingsService;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
@@ -21,7 +23,7 @@ class DanexCoinController extends Controller
 
     public function index(Request $request): View
     {
-        $this->assertAdmin($request);
+        $this->assertAccess($request);
 
         $recent = collect();
         $stats = [
@@ -74,7 +76,7 @@ class DanexCoinController extends Controller
 
     public function settings(Request $request): RedirectResponse
     {
-        $this->assertAdmin($request);
+        $this->assertAccess($request);
 
         $validated = $request->validate([
             'enabled' => ['sometimes', 'boolean'],
@@ -100,7 +102,7 @@ class DanexCoinController extends Controller
 
     public function adjust(Request $request): RedirectResponse
     {
-        $this->assertAdmin($request);
+        $this->assertAccess($request);
         if (!Schema::hasColumn('users', 'danex_coin')) {
             $this->alert->danger('Kolom DanexCoin belum ada. Jalankan migration terlebih dahulu.')->flash();
             return redirect()->route('admin.management.danexcoin.index');
@@ -179,10 +181,10 @@ class DanexCoinController extends Controller
             ->first();
     }
 
-    private function assertAdmin(Request $request): void
+    private function assertAccess(Request $request): void
     {
-        if (!$request->user() || !$request->user()->root_admin) {
-            throw new AccessDeniedHttpException('Hanya admin yang bisa mengakses DanexCoin management.');
+        if (!$request->user() || !Staff::can($request->user(), Permissions::DANEXCOIN_ACCESS)) {
+            throw new AccessDeniedHttpException('Your role does not allow DanexCoin management.');
         }
     }
 }

@@ -34,6 +34,7 @@ interface ExtendedWindow extends Window {
         madeinweb_panel_created_at?: string | null;
         role?: string;
         can_create_panel?: boolean;
+        can_access_admin?: boolean;
         root_admin: boolean;
         use_totp: boolean;
         language: string;
@@ -64,6 +65,7 @@ const App = () => {
             birthday: PterodactylUser.birthday || '',
             madeinwebPanelCreatedAt: PterodactylUser.madeinweb_panel_created_at || undefined,
             canCreatePanel: PterodactylUser.can_create_panel === true,
+            canAccessAdmin: PterodactylUser.can_access_admin === true,
         });
     }
 

@@ -119,9 +119,16 @@ no longer ships lab, bypass, or test-login tooling.
 - Laravel middleware for session binding, restricted admin scope, client-server
   authorization, node file shielding, avatar upload limits, and security headers.
 - A bundled React/Blade override set with the Danex monochrome design system.
-- The `Freesir` role: a server-managed account role that grants the one-time
-  create-panel entitlement. It is not a surname and cannot be self-assigned
-  through the profile API.
+- The `Freesir` role: a built-in role carrying the `free_panel.receive`
+  permission, which grants the one-time create-panel entitlement. The same
+  permission can be added to custom roles from Admin → Roles. It is not a
+  surname and cannot be self-assigned through the profile API.
+- The `Administrator` role is delegated: it manages only the servers it creates
+  and the users it created, plus its own account. It can open Application API
+  and mint keys, but the key resources stay capped by the role. The built-in
+  `Co-Owner` role carries full admin access across the panel; host Protect and
+  the root-admin flag stay primary-owner-only. Co-Owner is assignable by the
+  Owner only.
 - Application and client API transformers expose the role without exposing
   credentials or internal ownership data.
 
