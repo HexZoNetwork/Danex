@@ -4,11 +4,12 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RUN_LIVE=0
 RUN_BUILD=0
+RUN_FRONTEND=0
 INCLUDE_LIVE_CONFIG=0
 
 usage() {
     cat <<'EOF'
-Usage: scripts/validate_all.sh [--live] [--build] [--include-live-config]
+Usage: scripts/validate_all.sh [--live] [--build] [--frontend] [--include-live-config]
 
 Default validation is static and non-destructive. It does not reload services,
 install packages, mutate firewall state, or contact external services.
@@ -16,6 +17,7 @@ install packages, mutate firewall state, or contact external services.
 Options:
   --live                 Also run host-local nginx/fail2ban config checks.
   --build                Also run make -j2.
+  --frontend             Also run panel UI tests (Jest, Node, PHP) via scripts/run_panel_ui_tests.sh.
   --include-live-config  Include config.json/config.runtime.json in secret scan.
 EOF
 }
@@ -29,6 +31,7 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --live) RUN_LIVE=1 ;;
         --build) RUN_BUILD=1 ;;
+        --frontend) RUN_FRONTEND=1 ;;
         --include-live-config) INCLUDE_LIVE_CONFIG=1 ;;
         -h|--help) usage; exit 0 ;;
         *) fail "unknown argument: $1" ;;
@@ -173,6 +176,12 @@ run_live_checks() {
     fi
 }
 
+run_frontend_tests() {
+    (( RUN_FRONTEND == 1 )) || return 0
+    log "running panel UI tests"
+    bash scripts/run_panel_ui_tests.sh
+}
+
 run_build() {
     (( RUN_BUILD == 1 )) || return 0
     log "running C++ build"
@@ -185,6 +194,7 @@ run_php_lint
 run_systemd_verify
 run_secret_scan
 run_python_tests
+run_frontend_tests
 run_live_checks
 run_build
 

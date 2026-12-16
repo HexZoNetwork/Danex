@@ -1,3 +1,4 @@
+import { UploadControl } from './chunkUpload';
 import React from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faTimes, faCloudUploadAlt } from '@fortawesome/free-solid-svg-icons';
@@ -18,14 +19,14 @@ const formatBytes = (bytes: number): string => {
 export default () => {
     const uploads = ServerContext.useStoreState((state) => state.files.uploads);
     const cancelFileUpload = ServerContext.useStoreActions((actions) => actions.files.cancelFileUpload);
-    const entries = Object.entries(uploads);
+    const entries = Object.entries<{ abort: AbortController; loaded: number; total: number }>(uploads);
 
     if (!entries.length) return null;
 
     return (
         <div
             aria-live={'polite'}
-            className={'mb-4 overflow-hidden rounded-lg border'}
+            className={'mb-4 max-h-96 overflow-auto rounded-lg border'}
             style={{ background: '#12110f', borderColor: 'rgba(242, 238, 230, 0.22)' }}
         >
             <div className={'flex items-center gap-2 border-b px-3 py-2 text-xs font-semibold uppercase tracking-wide text-neutral-200'}
@@ -38,7 +39,8 @@ export default () => {
                     const total = Math.max(0, Number(upload.total) || 0);
                     const loaded = Math.max(0, Math.min(Number(upload.loaded) || 0, total || Number(upload.loaded) || 0));
                     const percent = total > 0 ? Math.min(100, Math.round((loaded / total) * 100)) : 0;
-                    const done = total > 0 && loaded >= total;
+                    const job = upload.abort instanceof UploadControl ? upload.abort.job : undefined;
+                    const done = job ? job.state === 'Complete' : total > 0 && loaded >= total;
 
                     return (
                         <div key={name} className={'px-3 py-2.5'}>
@@ -47,15 +49,22 @@ export default () => {
                                 <span className={'shrink-0 text-xs tabular-nums text-neutral-400'}>
                                     {done ? 'Complete' : total > 0 ? `${percent}%` : 'Starting…'}
                                 </span>
-                                <button
+                                {job?.state === 'Uploading' && <button type='button' onClick={() => job.pause()}>Pause</button>}
+                                {job?.state === 'Paused' && <button type='button' onClick={() => void job.start()}>Resume</button>}
+                                {job?.state === 'Failed' && <button type='button' onClick={() => void job.start()}>Retry</button>}
+                                {job?.state === 'Duplicate' && <>
+                                    <button type='button' onClick={() => void job.start(true)}>Replace</button>
+                                    <button type='button' onClick={() => job.cancel()}>Skip</button>
+                                </>}
+                                {!done && job?.state !== 'Finalizing' && <button
                                     type={'button'}
                                     title={'Cancel upload'}
                                     aria-label={`Cancel upload of ${name}`}
                                     className={'shrink-0 rounded p-1 text-neutral-400 transition hover:bg-neutral-700/40 hover:text-red-300'}
-                                    onClick={() => cancelFileUpload(name)}
+                                    onClick={() => job ? job.cancel() : cancelFileUpload(name)}
                                 >
                                     <FontAwesomeIcon icon={faTimes} className={'h-3 w-3'} />
-                                </button>
+                                </button>}
                             </div>
                             <div className={'h-1.5 overflow-hidden rounded-full bg-neutral-700/60'}>
                                 {total > 0 ? (
@@ -68,8 +77,8 @@ export default () => {
                                 )}
                             </div>
                             <div className={'mt-1 flex justify-between text-[11px] tabular-nums text-neutral-500'}>
-                                <span>{formatBytes(loaded)} of {total > 0 ? formatBytes(total) : 'unknown size'}</span>
-                                <span>{done ? 'Finalizing…' : 'Uploading'}</span>
+                                <span>{formatBytes(loaded)} of {formatBytes(total)}</span>
+                                <span>{job?.message || job?.state || 'Uploading'}</span>
                             </div>
                         </div>
                     );

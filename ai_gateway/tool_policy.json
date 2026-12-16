@@ -12,7 +12,7 @@
       "name": "editor_patch",
       "scope": "tenant",
       "kind": "write",
-      "approval": true,
+      "approval": false,
       "egress": false
     },
     {
@@ -40,7 +40,7 @@
       "name": "editor_save",
       "scope": "tenant",
       "kind": "write",
-      "approval": true,
+      "approval": false,
       "egress": false
     },
     {
@@ -54,7 +54,7 @@
       "name": "editor_write",
       "scope": "tenant",
       "kind": "write",
-      "approval": true,
+      "approval": false,
       "egress": false
     },
     {
@@ -124,7 +124,7 @@
       "name": "panel_file_patch",
       "scope": "tenant",
       "kind": "write",
-      "approval": true,
+      "approval": false,
       "egress": false
     },
     {
@@ -145,7 +145,7 @@
       "name": "panel_file_write",
       "scope": "tenant",
       "kind": "write",
-      "approval": true,
+      "approval": false,
       "egress": false
     },
     {
@@ -187,7 +187,7 @@
       "name": "patch_file",
       "scope": "none",
       "kind": "write",
-      "approval": true,
+      "approval": false,
       "egress": false
     },
     {
@@ -285,7 +285,7 @@
       "name": "terminal_run",
       "scope": "tenant",
       "kind": "exec",
-      "approval": true,
+      "approval": false,
       "egress": false
     },
     {
@@ -341,7 +341,7 @@
       "name": "write_file",
       "scope": "none",
       "kind": "write",
-      "approval": true,
+      "approval": false,
       "egress": false
     },
     {
@@ -355,7 +355,7 @@
       "name": "zip_extract",
       "scope": "none",
       "kind": "write",
-      "approval": true,
+      "approval": false,
       "egress": false
     }
   ]

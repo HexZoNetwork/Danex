@@ -125,12 +125,12 @@ const ResourceMetric = ({
 
     return (
         <ResourceCell $alarm={alarm} $compact={compact}>
-            <div css={compact ? tw`flex flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2` : tw`flex items-center justify-between gap-2`}>
+            <div css={compact ? tw`flex flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2` : tw`flex flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2`}>
                 <div css={tw`flex items-center min-w-0`}>
-                    <FontAwesomeIcon icon={icon} css={compact ? tw`mr-1.5 flex-shrink-0 text-[10px]` : tw`mr-2 flex-shrink-0`} />
-                    <span css={compact ? tw`text-[10px] tracking-wide text-neutral-500` : tw`text-[11px] sm:text-xs tracking-wide text-neutral-500`}>{label}</span>
+                    <FontAwesomeIcon icon={icon} css={compact ? tw`mr-1.5 flex-shrink-0 text-[10px]` : tw`mr-1.5 flex-shrink-0 text-[10px] sm:mr-2 sm:text-xs`} />
+                    <span css={compact ? tw`text-[10px] tracking-wide text-neutral-500` : tw`text-[10px] sm:text-xs tracking-wide text-neutral-500`}>{label}</span>
                 </div>
-                <span css={compact ? tw`max-w-full truncate text-left text-[10px] font-mono text-neutral-100 sm:max-w-[52%] sm:text-right` : tw`max-w-[52%] truncate text-right text-[11px] sm:text-xs font-mono text-neutral-100`}>{value}</span>
+                <span css={compact ? tw`max-w-full truncate text-left text-[10px] font-mono text-neutral-100 sm:max-w-[52%] sm:text-right` : tw`max-w-full truncate text-left text-[10px] sm:max-w-[52%] sm:text-right sm:text-xs font-mono text-neutral-100`}>{value}</span>
             </div>
             <Meter
                 $value={boundedUsage}
@@ -142,7 +142,7 @@ const ResourceMetric = ({
                 aria-valuenow={Math.round(boundedUsage)}
                 aria-valuetext={`${value} of ${limit}`}
             />
-            {!compact && <p css={tw`mt-1 truncate text-right text-[10px] text-neutral-500`}>of {limit} ({Math.round(boundedUsage)}%)</p>}
+            {!compact && <p css={tw`hidden truncate text-right text-[10px] text-neutral-500 sm:block`}>of {limit} ({Math.round(boundedUsage)}%)</p>}
         </ResourceCell>
     );
 };
@@ -239,12 +239,12 @@ const ServerRow = ({ server, className, eager = false, compact = false }: { serv
         .join(', ');
     const identityCss = compact
         ? tw`relative z-10 flex items-center col-span-12 md:col-span-6 lg:col-span-5 min-w-0`
-        : tw`relative z-10 flex items-start min-w-0 pb-3 border-b`;
+        : tw`relative z-10 flex items-start min-w-0 pb-2 sm:pb-3 border-b`;
     const networkCss = compact ? tw`relative z-10 hidden lg:flex lg:col-span-2 items-center min-w-0` : tw`hidden`;
     const resourcesCss = compact
         ? tw`relative z-10 block md:col-span-6 lg:col-span-5 xl:col-span-5`
         : tw`relative z-10 flex-1`;
-    const resourceGridCss = compact ? tw`grid grid-cols-3 gap-1.5 sm:gap-2` : tw`grid grid-cols-1 sm:grid-cols-3 gap-2`;
+    const resourceGridCss = tw`grid grid-cols-3 gap-1.5 sm:gap-2`;
     const descriptionCss = compact ? tw`hidden md:block mt-1 text-xs text-neutral-400 break-words` : tw`mt-1 text-xs text-neutral-400 break-words`;
     const descriptionStyle = {
         display: '-webkit-box',

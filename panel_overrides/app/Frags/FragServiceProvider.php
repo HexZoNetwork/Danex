@@ -13,11 +13,32 @@ class FragServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(config_path('frags.php'), 'frags');
 
         $this->app->singleton(FragManager::class, function () {
+            $settingsPath = storage_path('app/frags/settings');
+            $options = [
+                'require_signature' => (bool) config('frags.require_signature', false),
+                'trusted_keys' => (array) config('frags.trusted_keys', []),
+                'backup_limit' => (int) config('frags.backup_limit', 5),
+                'extract_max_mb' => (int) config('frags.extract_max_mb', 100),
+                'max_files' => (int) config('frags.max_files', 5000),
+                'php_lint' => (bool) config('frags.php_lint', true),
+            ];
+            $registryUrl = config('frags.registry_url');
+            $registry = new FragRegistry(
+                (string) config('frags.registry_path', storage_path('app/frags/registry.json')),
+                is_string($registryUrl) && trim($registryUrl) !== '' ? trim($registryUrl) : null,
+            );
+
             return new FragManager(
                 base_path((string) config('frags.path', 'frags')),
                 storage_path('app/frags/state.json'),
-                storage_path('app/frags/settings'),
+                $settingsPath,
                 (bool) config('frags.allow_uploads', true),
+                null,
+                new FragValidator((bool) ($options['php_lint'] ?? true)),
+                new FragSettings($settingsPath),
+                new FragSignature(),
+                $registry,
+                $options,
             );
         });
         $this->app->singleton(Hooks::class);

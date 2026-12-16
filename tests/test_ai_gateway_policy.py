@@ -33,11 +33,56 @@ def main() -> int:
             assert row["kind"] in policy.VALID_KINDS, row
 
         assert policy.requires_approval("panel_api", {"method": "GET"}) is False
-        assert policy.requires_approval("panel_api", {"method": "post"}) is True
-        assert policy.requires_approval("panel_api", {"method": "DELETE"}) is True
-        assert policy.requires_approval("shell") is True
-        assert policy.requires_approval("terminal_run") is True
+        assert policy.requires_approval(
+            "panel_api",
+            {"method": "POST", "path": "/api/client/servers/abc/files/write"},
+        ) is False
+        assert policy.requires_approval(
+            "panel_api",
+            {"method": "POST", "path": "/api/client/servers/abc/files/delete"},
+        ) is True
+        assert policy.requires_approval(
+            "panel_api",
+            {"method": "PUT", "path": "/api/client/servers/abc/files/rename"},
+        ) is True
+        assert policy.requires_approval(
+            "panel_api",
+            {"method": "DELETE", "path": "/api/client/servers/abc"},
+        ) is True
+        assert policy.requires_approval("shell") is False
+        assert policy.requires_approval(
+            "shell",
+            {
+                "command": (
+                    "which java javac mvn gradle; java -version 2>&1 | head -3; "
+                    "echo ---; ls /workspace; "
+                    "timeout 5 curl -sI https://repo.papermc.io 2>&1 | head -3 || echo no-net"
+                )
+            },
+        ) is False
+        assert policy.requires_approval("shell", {"command": "echo rm -rf /workspace"}) is False
+        assert policy.requires_approval("shell", {"command": "rm -rf /workspace/build"}) is True
+        assert policy.requires_approval("shell", {"command": "sudo rm -f /workspace/a"}) is True
+        assert policy.requires_approval("shell", {"command": "mv /workspace/a /workspace/b"}) is True
+        assert policy.requires_approval(
+            "shell", {"command": "find /workspace -name '*.tmp' -delete"}
+        ) is True
+        assert policy.requires_approval("shell", {"command": "printf 'x' | xargs rm"}) is True
+        assert policy.requires_approval("python", {"code": "print('hi')"}) is False
+        assert policy.requires_approval(
+            "python", {"code": "import shutil; shutil.rmtree('/workspace/x')"}
+        ) is True
+        assert policy.requires_approval(
+            "python", {"code": "import os; os.rename('a', 'b')"}
+        ) is True
+        assert policy.requires_approval("terminal_run") is False
+        assert policy.requires_approval("editor_save") is False
+        assert policy.requires_approval("write_file") is False
+        assert policy.requires_approval("zip_extract") is False
+        assert policy.requires_approval("delete_file") is True
+        assert policy.requires_approval("move_file") is True
         assert policy.requires_approval("panel_file_delete") is True
+        assert policy.requires_approval("panel_file_rename") is True
         assert policy.requires_approval("read_file") is False
         assert policy.requires_approval("not_a_tool") is True
 

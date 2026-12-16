@@ -65,7 +65,7 @@ export default () => {
             </Modal>
             <Button type={'button'} title={'Create directory'} aria-label={'Create directory'} onClick={() => setVisible(true)}>
                 <FontAwesomeIcon icon={faFolderPlus} className={style.action_icon} />
-                <span className={style.action_label}>Create Directory</span>
+                <span className={style.action_label}>New Folder</span>
             </Button>
         </>
     );

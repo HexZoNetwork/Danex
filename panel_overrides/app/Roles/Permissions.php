@@ -183,6 +183,13 @@ final class Permissions
         FragController::class . '@asset' => 'frags.view',
         FragController::class . '@toggle' => 'frags.manage',
         FragController::class . '@upload' => 'frags.manage',
+        FragController::class . '@update' => 'frags.manage',
+        FragController::class . '@rollback' => 'frags.manage',
+        FragController::class . '@export' => 'frags.view',
+        FragController::class . '@refreshRegistry' => 'frags.manage',
+        FragController::class . '@installRegistry' => 'frags.manage',
+        FragController::class . '@verify' => 'frags.view',
+        FragController::class . '@safeMode' => 'frags.manage',
         FragController::class . '@destroy' => 'frags.manage',
         FragController::class . '@settings' => 'frags.manage',
 

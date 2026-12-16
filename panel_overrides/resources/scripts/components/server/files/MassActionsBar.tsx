@@ -11,6 +11,7 @@ import Portal from '@/components/elements/Portal';
 import { Dialog } from '@/components/elements/dialog';
 import Can from '@/components/elements/Can';
 import http from '@/api/http';
+import { folder, recycleFiles } from './recycleFiles';
 import { join } from 'pathe';
 
 const BusySpinner = () => (
@@ -78,6 +79,21 @@ const MassActionsBar = () => {
             .then(() => setSelectedFiles([]))
             .catch((error) => clearAndAddHttpError({ key: 'files', error }))
             .then(() => setLoading(false));
+    };
+
+    const recycle = async () => {
+        setLoading(true);
+        setLoadingMessage('Moving to Recycle Bin...');
+        clearFlashes('files');
+        try {
+            await recycleFiles(uuid, directory, selectedFiles);
+        } catch (error) {
+            clearAndAddHttpError({ key: 'files', error });
+        } finally {
+            setSelectedFiles([]);
+            setLoading(false);
+            mutate();
+        }
     };
 
     const onClickConfirmDeletion = () => {
@@ -150,7 +166,7 @@ const MassActionsBar = () => {
             <Dialog.Confirm
                 title={'Delete Files'}
                 open={showConfirm}
-                confirm={'Delete'}
+                confirm={'Delete permanently'}
                 onClose={() => setShowConfirm(false)}
                 onConfirmed={onClickConfirmDeletion}
             >
@@ -212,7 +228,7 @@ const MassActionsBar = () => {
                 <div className={'pointer-events-none fixed bottom-0 mb-6 flex justify-center w-full z-50'}>
                     <Fade timeout={75} in={selectedFiles.length > 0} unmountOnExit>
                         <div
-                            css={tw`pointer-events-auto flex items-center space-x-3 rounded-xl border p-3 shadow-2xl`}
+                            css={tw`pointer-events-auto flex flex-wrap justify-center items-center gap-2 rounded-xl border p-3 shadow-2xl`}
                             style={{ background: 'rgba(24, 22, 19, 0.94)', borderColor: 'rgba(242, 238, 230, 0.28)', backdropFilter: 'blur(10px)' }}
                         >
                             <Can action={'file.update'}>
@@ -222,8 +238,13 @@ const MassActionsBar = () => {
                                 <Button disabled={loading} onClick={onClickCompress}>Archive</Button>
                             </Can>
                             <Can action={'file.delete'}>
+                                {!directory.split('/').includes(folder) && !selectedFiles.includes(folder) && (
+                                    <Can action={['file.update', 'file.create']}>
+                                        <Button disabled={loading} onClick={recycle}>Move to Recycle Bin</Button>
+                                    </Can>
+                                )}
                                 <Button.Danger disabled={loading} variant={Button.Variants.Secondary} onClick={() => setShowConfirm(true)}>
-                                    Delete
+                                    Delete permanently
                                 </Button.Danger>
                             </Can>
                         </div>

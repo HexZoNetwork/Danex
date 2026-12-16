@@ -72,6 +72,13 @@ Route::middleware([PteroProtectRestrictedAdmin::class])->group(function () {
         Route::get('/', [FragController::class, 'index'])->name('admin.frags.index');
         Route::post('/upload', [FragController::class, 'upload'])->name('admin.frags.upload');
         Route::post('/toggle/{id}', [FragController::class, 'toggle'])->name('admin.frags.toggle');
+        Route::post('/safe-mode', [FragController::class, 'safeMode'])->name('admin.frags.safe_mode');
+        Route::get('/verify', [FragController::class, 'verify'])->name('admin.frags.verify');
+        Route::post('/registry/refresh', [FragController::class, 'refreshRegistry'])->name('admin.frags.registry.refresh');
+        Route::post('/registry/install/{id}', [FragController::class, 'installRegistry'])->name('admin.frags.registry.install');
+        Route::post('/{id}/update', [FragController::class, 'update'])->name('admin.frags.update');
+        Route::post('/{id}/rollback', [FragController::class, 'rollback'])->name('admin.frags.rollback');
+        Route::get('/{id}/export', [FragController::class, 'export'])->name('admin.frags.export');
         Route::delete('/{id}', [FragController::class, 'destroy'])->name('admin.frags.destroy');
         Route::get('/{id}/settings', [FragController::class, 'settings'])->name('admin.frags.settings');
         Route::post('/{id}/settings', [FragController::class, 'settings']);

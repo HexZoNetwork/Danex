@@ -772,6 +772,83 @@
             @media (max-width: 767px) {
                 .main-header {
                     z-index: 1060;
+                    height: 50px;
+                }
+                .main-header .logo {
+                    position: absolute !important;
+                    top: 0;
+                    left: 0;
+                    display: flex !important;
+                    align-items: center;
+                    width: 138px !important;
+                    min-width: 0;
+                    height: 50px;
+                    padding: 0 8px !important;
+                    white-space: nowrap;
+                    font-size: 13px;
+                    line-height: 50px;
+                    float: none !important;
+                    z-index: 2;
+                }
+                .main-header .logo img {
+                    height: 20px;
+                    margin-right: 5px;
+                }
+                .main-header .navbar {
+                    margin-left: 138px !important;
+                    width: calc(100% - 138px) !important;
+                    float: none !important;
+                }
+                .content-wrapper {
+                    border-left: 0;
+                    padding-top: 50px !important;
+                    min-height: calc(100vh - 50px);
+                }
+                .content {
+                    padding: 12px 15px 24px !important;
+                }
+                .content-header {
+                    padding: 10px 15px 2px !important;
+                }
+                .content-header > h1 {
+                    margin: 0;
+                    font-size: 20px;
+                    line-height: 1.2;
+                }
+                .content-header > h1 small {
+                    display: block;
+                    margin-top: 4px;
+                    font-size: 12px;
+                }
+                .content-header > .breadcrumb {
+                    position: static;
+                    float: none;
+                    margin: 8px 0 0;
+                    padding: 0;
+                }
+                .content .box {
+                    margin-bottom: 12px;
+                }
+                .content .btn {
+                    min-height: 38px;
+                }
+                .content input:not([type=checkbox]):not([type=radio]),
+                .content select,
+                .content textarea {
+                    min-height: 42px;
+                }
+                .content input:not([type=checkbox]):not([type=radio]):not([type=file]),
+                .content select,
+                .content textarea {
+                    font-size: 16px;
+                }
+                .table-responsive {
+                    overflow-x: auto;
+                    -webkit-overflow-scrolling: touch;
+                }
+                .main-footer {
+                    padding: 10px 12px;
+                    font-size: 11px;
                 }
                 .main-header .navbar,
                 .main-header .sidebar-toggle {

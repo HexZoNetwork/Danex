@@ -384,13 +384,13 @@ def tool_definitions() -> List[Dict[str, Any]]:
         ),
         _schema(
             "read_file",
-            "Read a file from the agent workspace.",
+            "Read a file from the gateway workspace. This is not the Pterodactyl server; use panel_file_read for server files.",
             {"path": {"type": "string", "description": "Relative path inside the workspace."}},
             ["path"],
         ),
         _schema(
             "write_file",
-            "Write a file into the agent workspace.",
+            "Write a file into the gateway workspace. This is not the Pterodactyl server; use panel_file_write for server files.",
             {
                 "path": {"type": "string", "description": "Relative path inside the workspace."},
                 "content": {"type": "string", "description": "File content."},
@@ -399,7 +399,7 @@ def tool_definitions() -> List[Dict[str, Any]]:
         ),
         _schema(
             "patch_file",
-            "Patch a workspace file by replacing exact text. Fails if old_string is missing or matches more than once unless replace_all is true. Returns a diff summary.",
+            "Patch a gateway workspace file by replacing exact text. This is not the Pterodactyl server; use panel_file_patch for server files. Fails if old_string is missing or matches more than once unless replace_all is true. Returns a diff summary.",
             {
                 "path": {"type": "string", "description": "Relative path inside the workspace."},
                 "old_string": {"type": "string", "description": "Exact existing text to replace."},
@@ -410,7 +410,7 @@ def tool_definitions() -> List[Dict[str, Any]]:
         ),
         _schema(
             "search_files",
-            "Search file contents inside the agent workspace with a regular expression, optionally filtered by a glob such as *.py.",
+            "Search file contents inside the gateway workspace. This is not the Pterodactyl server. Optionally filter by a glob such as *.py.",
             {
                 "pattern": {"type": "string", "description": "Python regular expression."},
                 "path": {"type": "string", "description": "Relative directory, default ."},
@@ -422,37 +422,37 @@ def tool_definitions() -> List[Dict[str, Any]]:
         ),
         _schema(
             "delete_file",
-            "Delete a workspace file or directory. Directories require recursive=true.",
+            "Delete a gateway workspace file or directory. This is not the Pterodactyl server. Directories require recursive=true.",
             {
                 "path": {"type": "string", "description": "Relative path inside the workspace."},
-                "recursive": {"type": "boolean", "description": "Allow deleting a non-empty directory."},
+                "recursive": {"type": "boolean", "description": "Delete directories recursively."},
             },
             ["path"],
         ),
         _schema(
             "move_file",
-            "Move or rename a workspace file or directory.",
+            "Move or rename a gateway workspace file or directory. This is not the Pterodactyl server.",
             {
-                "from": {"type": "string", "description": "Current relative path."},
-                "to": {"type": "string", "description": "New relative path."},
+                "from": {"type": "string", "description": "Current relative path inside the workspace."},
+                "to": {"type": "string", "description": "New relative path inside the workspace."},
             },
             ["from", "to"],
         ),
         _schema(
             "make_dir",
-            "Create a directory inside the agent workspace.",
+            "Create a directory inside the gateway workspace. This is not the Pterodactyl server.",
             {"path": {"type": "string", "description": "Relative directory path."}},
             ["path"],
         ),
         _schema(
             "file_info",
-            "Inspect a workspace file or directory: type, size, mode, modified time, line count and SHA-256 for files.",
+            "Inspect a gateway workspace file or directory. This is not the Pterodactyl server: type, size, mode, modified time, line count and SHA-256 for files.",
             {"path": {"type": "string", "description": "Relative path inside the workspace."}},
             ["path"],
         ),
         _schema(
             "zip_create",
-            "Create a ZIP archive inside the agent workspace from one or more relative paths.",
+            "Create a ZIP archive inside the gateway workspace. This is not the Pterodactyl server. Provide one or more relative paths.",
             {
                 "archive": {"type": "string", "description": "Destination .zip path."},
                 "sources": {"type": "array", "items": {"type": "string"}, "description": "Relative files or directories to include."},
@@ -461,7 +461,7 @@ def tool_definitions() -> List[Dict[str, Any]]:
         ),
         _schema(
             "zip_extract",
-            "Safely extract a ZIP archive into a workspace directory, rejecting path traversal, symlinks, oversized files and zip bombs.",
+            "Safely extract a ZIP archive into a gateway workspace directory. This is not the Pterodactyl server. Rejects path traversal, symlinks, oversized files and zip bombs.",
             {
                 "archive": {"type": "string", "description": "Relative .zip path."},
                 "destination": {"type": "string", "description": "Destination directory, default ."},
@@ -471,7 +471,7 @@ def tool_definitions() -> List[Dict[str, Any]]:
         ),
         _schema(
             "list_files",
-            "List files in the agent workspace.",
+            "List files in the gateway workspace. This is not the Pterodactyl server; use panel_file_list for server files.",
             {"path": {"type": "string", "description": "Relative directory, default ."}},
         ),
         _schema(

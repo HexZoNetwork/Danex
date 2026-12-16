@@ -1,5 +1,5 @@
-import axios, { AxiosProgressEvent } from 'axios';
-import getFileUploadUrl from '@/api/server/files/getFileUploadUrl';
+import { v4 } from 'uuid';
+import { ChunkUpload, UploadControl } from './chunkUpload';
 import http from '@/api/http';
 import tw from 'twin.macro';
 import { Button } from '@/components/elements/button/index';
@@ -153,7 +153,7 @@ export default ({ className }: WithClassname) => {
 
     const uuid = ServerContext.useStoreState((state) => state.server.data!.uuid);
     const directory = ServerContext.useStoreState((state) => state.files.directory);
-    const { clearFileUploads, removeFileUpload, pushFileUpload, setUploadProgress } = ServerContext.useStoreActions(
+    const { removeFileUpload, pushFileUpload } = ServerContext.useStoreActions(
         (actions) => actions.files
     );
 
@@ -216,9 +216,7 @@ export default ({ className }: WithClassname) => {
         return () => timeouts.current.forEach(clearTimeout);
     }, []);
 
-    const onUploadProgress = (data: AxiosProgressEvent, name: string) => {
-        setUploadProgress({ name, loaded: data.loaded });
-    };
+    const active = useRef(new Set<string>());
 
     const createDirectories = async (directories: Set<string>) => {
         const ordered = Array.from(directories)
@@ -246,30 +244,41 @@ export default ({ className }: WithClassname) => {
     };
 
     const uploadOne = async ({ file, path }: PreparedUpload) => {
-        const segments = path.split('/');
-        const name = segments.pop();
-        if (!name) throw new Error('Upload path is invalid.');
-
-        const parent = segments.join('/');
-        const target = parent ? join(directory, parent) : directory;
-        const controller = new AbortController();
-
-        pushFileUpload({
-            name: path,
-            data: { abort: controller, loaded: 0, total: file.size },
+        const target = join('/', directory, path);
+        if (active.current.has(target)) return;
+        const id = v4();
+        active.current.add(target);
+        const job: ChunkUpload = new ChunkUpload(file, async (action, offset, chunk, replace) => {
+            const form = new FormData();
+            form.append('upload_id', id);
+            form.append('path', target);
+            form.append('size', String(file.size));
+            form.append('action', action);
+            form.append('offset', String(offset));
+            form.append('replace', replace ? '1' : '0');
+            if (chunk) form.append('chunk', chunk, 'chunk.bin');
+            const { data } = await http.post(`/api/client/servers/${uuid}/files/upload-chunk`, form, {
+                headers: { 'Content-Type': 'multipart/form-data' },
+                timeout: action === 'finish' ? 320000 : 120000,
+            });
+            return data.offset;
+        }, () => {
+            if (job.state === 'Cancelled') {
+                active.current.delete(target);
+                removeFileUpload(target);
+                return;
+            }
+            pushFileUpload({ name: target, data: { abort: control, loaded: job.loaded, total: file.size } });
+            if (job.state === 'Complete') {
+                timeouts.current.push(setTimeout(() => {
+                    active.current.delete(target);
+                    removeFileUpload(target);
+                    void mutate();
+                }, 500));
+            }
         });
-
-        const form = new FormData();
-        form.append('files', file, name);
-
-        const url = await getFileUploadUrl(uuid);
-        await axios.post(url, form, {
-            signal: controller.signal,
-            headers: { 'Content-Type': 'multipart/form-data' },
-            params: { directory: target },
-            onUploadProgress: (data: AxiosProgressEvent) => onUploadProgress(data, path),
-        });
-        timeouts.current.push(setTimeout(() => removeFileUpload(path), 500));
+        const control: UploadControl = new UploadControl(job);
+        await job.start();
     };
 
     const uploadEntries = async (prepared: PreparedUpload[], directories: Set<string>) => {
@@ -287,7 +296,6 @@ export default ({ className }: WithClassname) => {
         try {
             await createDirectories(directories);
         } catch (error) {
-            clearFileUploads();
             clearAndAddHttpError(error);
             return;
         }
@@ -302,7 +310,7 @@ export default ({ className }: WithClassname) => {
                     await uploadOne(item);
                 } catch (error) {
                     failed.push({ path: item.path, error });
-                    removeFileUpload(item.path);
+                    active.current.delete(join('/', directory, item.path));
                 }
             }
         };
@@ -408,6 +416,7 @@ export default ({ className }: WithClassname) => {
                 className={className}
                 title={'Upload files'}
                 aria-label={'Upload files'}
+                variant={'secondary'}
                 onClick={() => fileUploadInput.current && fileUploadInput.current.click()}
             >
                 <FontAwesomeIcon icon={faUpload} className={style.action_icon} />
@@ -417,10 +426,11 @@ export default ({ className }: WithClassname) => {
                 className={className}
                 title={'Upload folder'}
                 aria-label={'Upload folder'}
+                variant={'secondary'}
                 onClick={() => folderUploadInput.current && folderUploadInput.current.click()}
             >
                 <FontAwesomeIcon icon={faFolderOpen} className={style.action_icon} />
-                <span className={style.action_label}>Folder</span>
+                <span className={style.action_label}>Upload folder</span>
             </Button>
         </>
     );

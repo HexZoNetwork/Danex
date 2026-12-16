@@ -181,6 +181,9 @@ Route::group([
     Route::group(['prefix' => '/files', 'middleware' => ['pteroprotect.nodefs']], function () {
         Route::get('/list', [Client\Servers\FileController::class, 'directory']);
         Route::get('/contents', [Client\Servers\FileController::class, 'contents']);
+        Route::get('/history', [Client\Servers\FileController::class, 'history']);
+        Route::get('/edits', [Client\Servers\FileController::class, 'edits']);
+        Route::post('/edits/{revision}/restore', [Client\Servers\FileController::class, 'restoreEdit'])->whereNumber('revision');
         Route::get('/download', [Client\Servers\FileController::class, 'download']);
         Route::put('/rename', [Client\Servers\FileController::class, 'rename']);
         Route::post('/copy', [Client\Servers\FileController::class, 'copy']);
@@ -194,6 +197,7 @@ Route::group([
             ->post('/pull', [Client\Servers\FileController::class, 'pull']);
         Route::get('/upload', Client\Servers\FileUploadController::class);
         Route::post('/upload', [Client\Servers\FileUploadController::class, 'store']);
+        Route::post('/upload-chunk', Client\Servers\ChunkUploadController::class);
     });
 
     Route::group(['prefix' => '/schedules'], function () {

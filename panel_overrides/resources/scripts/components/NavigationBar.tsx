@@ -39,20 +39,20 @@ const RightNavigation = styled.div`
         & > a,
         & > button,
         & > .navigation-link {
-            min-width: 2.45rem;
-            min-height: 2.45rem;
-            padding-left: 0.58rem;
-            padding-right: 0.58rem;
+            min-width: 2.65rem;
+            min-height: 2.65rem;
+            padding-left: 0.55rem;
+            padding-right: 0.55rem;
         }
     }
 
-    @media (max-width: 360px) {
+    @media (max-width: 340px) {
         & > a,
         & > button,
         & > .navigation-link {
-            min-width: 2.25rem;
-            padding-left: 0.48rem;
-            padding-right: 0.48rem;
+            min-width: 2.3rem;
+            padding-left: 0.4rem;
+            padding-right: 0.4rem;
         }
     }
 `;
@@ -92,13 +92,13 @@ const Brand = styled(Link)`
     }
 
     @media (max-width: 420px) {
-        font-size: 0.92rem;
-        padding-left: 0.28rem;
+        font-size: 0.95rem;
+        padding-left: 0.2rem;
         padding-right: 0.2rem;
         letter-spacing: 0.04em;
     }
 
-    @media (max-width: 360px) {
+    @media (max-width: 340px) {
         font-size: 0.86rem;
     }
 `;
@@ -160,7 +160,7 @@ export default () => {
     return (
         <Shell>
             <SpinnerOverlay visible={isLoggingOut} />
-            <div className={'mx-auto w-full grid grid-cols-[2.3rem_minmax(6rem,auto)_minmax(8rem,1fr)] sm:grid-cols-[1fr_auto_1fr] items-center min-h-[3.35rem] sm:h-[3.75rem] max-w-[1220px] min-w-0 px-1 sm:px-0'}>
+            <div className={'mx-auto w-full grid grid-cols-[2.6rem_minmax(5rem,auto)_minmax(8.5rem,1fr)] sm:grid-cols-[1fr_auto_1fr] items-center min-h-[3.5rem] sm:h-[3.75rem] max-w-[1220px] min-w-0 px-1 sm:px-0'}>
                 <div className={'min-w-0 flex items-center'}>
                     <React.Suspense fallback={null}>
                         <SearchContainer />

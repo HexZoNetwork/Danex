@@ -70,7 +70,7 @@ export default () => {
         : `${readyCount} of ${totalCount} servers responding.`;
 
     return (
-        <PageContentBlock title={'Dashboard'} showFlashKey={'dashboard'}>
+        <PageContentBlock title={'Dashboard'} showFlashKey={'dashboard'} className={'danex-page-home'}>
             <section className={'danex-hero'}>
                 <div>
                     <p className={'danex-eyebrow'}>Fleet / Overview</p>
@@ -96,12 +96,12 @@ export default () => {
                     </div>
                 </div>
             </section>
-            <div css={tw`my-4 flex items-center justify-between gap-2 rounded-lg border px-2 py-2 sm:flex-wrap sm:px-3`} style={{ background: 'var(--el7-surface)', borderColor: 'var(--el7-border-soft)' }}>
+            <div css={tw`my-3 flex items-center justify-between gap-2 rounded-lg border px-2 py-2 sm:my-4 sm:flex-wrap sm:px-3`} style={{ background: 'var(--el7-surface)', borderColor: 'var(--el7-border-soft)' }}>
                 <div>
                     {rootAdmin && (
                         <button
                             type={'button'}
-                            css={tw`h-8 max-w-[10.5rem] rounded-md border px-2 text-[10px] tracking-wide transition sm:h-9 sm:max-w-none sm:px-3 sm:text-xs`}
+                            css={tw`min-h-[2.4rem] max-w-[10.5rem] rounded-md border px-2.5 text-[10px] tracking-wide transition sm:h-9 sm:max-w-none sm:px-3 sm:text-xs`}
                             style={{
                                 background: showOnlyAdmin ? 'var(--el7-accent)' : 'transparent',
                                 color: showOnlyAdmin ? 'var(--el7-bg-1)' : 'var(--el7-text-muted)',
@@ -124,7 +124,7 @@ export default () => {
                             aria-label={'Comfort box view'}
                             aria-pressed={!denseMode}
                             data-active={!denseMode}
-                            className={'danex-view-toggle w-8 h-8 sm:w-9 rounded flex items-center justify-center transition'}
+                            className={'danex-view-toggle h-10 w-10 sm:h-9 sm:w-9 rounded flex items-center justify-center transition'}
                             onClick={() => setDenseMode(false)}
                         >
                             <FontAwesomeIcon icon={faBorderAll} />
@@ -134,7 +134,7 @@ export default () => {
                             aria-label={'Dense row view'}
                             aria-pressed={denseMode}
                             data-active={denseMode}
-                            className={'danex-view-toggle w-8 h-8 sm:w-9 rounded flex items-center justify-center transition'}
+                            className={'danex-view-toggle h-10 w-10 sm:h-9 sm:w-9 rounded flex items-center justify-center transition'}
                             onClick={() => setDenseMode(true)}
                         >
                             <FontAwesomeIcon icon={faList} />

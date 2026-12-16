@@ -2,10 +2,12 @@
     "id": "danex-aurora",
     "name": "Danex Aurora",
     "version": "1.0.0",
+    "schemaVersion": 2,
     "type": "theme",
     "description": "A cool aurora accent layer for the Danex panel and admin area.",
     "author": "Danex",
     "priority": 10,
+    "capabilities": ["assets", "inject", "settings"],
     "settings": {
         "accent": "#7cd8ff"
     },

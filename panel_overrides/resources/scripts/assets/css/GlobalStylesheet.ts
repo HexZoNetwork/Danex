@@ -369,15 +369,254 @@ const css = `
     @media (max-width: 760px) {
         .danex-hero {
             flex-direction: column;
-            align-items: flex-start;
-            gap: 1.5rem;
+            align-items: stretch;
+            gap: 0.85rem;
+            padding: 0.55rem 0 0.95rem;
+        }
+
+        .danex-hero h1 {
+            margin-top: 0.45rem;
+            font-size: 1.95rem;
+            line-height: 1.02;
+        }
+
+        .danex-hero .danex-hero-lede {
+            margin-top: 0.45rem;
+            font-size: 0.78rem;
+            line-height: 1.45;
         }
 
         .danex-hero-meta {
             width: 100%;
-            grid-template-columns: 1fr;
+            min-width: 0;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 0;
+            padding: 0.55rem 0.65rem;
+            border-radius: 0.75rem;
+        }
+
+        .danex-hero-meta div {
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: flex-start;
+            gap: 0.2rem;
+            padding: 0 0.5rem;
+            border-bottom: 0;
+            border-right: 1px solid var(--el7-border-soft);
+        }
+
+        .danex-hero-meta div:first-child {
             padding-left: 0;
-            border-left: 0;
+        }
+
+        .danex-hero-meta div:last-child {
+            padding-right: 0;
+            border-right: 0;
+        }
+
+        .danex-hero-meta span {
+            font-size: 0.52rem;
+        }
+
+        .danex-hero-meta strong {
+            font-size: 0.78rem;
+        }
+
+        .danex-page-home,
+        .danex-page-files,
+        .danex-page-editor {
+            margin: 0.65rem 0.7rem !important;
+        }
+
+        .danex-toolbar-btn {
+            min-height: 2.4rem;
+        }
+
+        .danex-search-trigger {
+            display: inline-flex !important;
+            width: 2.4rem;
+            height: 2.4rem;
+            padding: 0 !important;
+            align-items: center;
+            justify-content: center;
+            gap: 0 !important;
+            flex: 0 0 auto;
+        }
+
+        .danex-search-trigger .danex-search-label {
+            display: none;
+        }
+
+        .file-toolbar-row {
+            gap: 0.45rem;
+        }
+
+        .file-toolbar-row .file-toolbar-sort {
+            gap: 0.35rem;
+        }
+
+        .file-toolbar-row input,
+        .file-toolbar-row select {
+            min-height: 2.5rem;
+            font-size: 16px;
+        }
+
+        .file-toolbar-filters {
+            flex-wrap: wrap;
+            gap: 0.45rem;
+        }
+
+        .file-toolbar-filters .danex-search-trigger {
+            flex: 1 1 7rem;
+            width: auto;
+            height: auto;
+            min-height: 2.5rem;
+            padding: 0 0.5rem !important;
+            gap: 0.35rem !important;
+        }
+
+        .file-toolbar-filters .danex-search-trigger .danex-search-label {
+            display: inline;
+            font-size: 11px;
+            white-space: nowrap;
+        }
+
+        .file-toolbar-filters > .danex-toolbar-btn {
+            flex: 1 1 5.5rem;
+            min-height: 2.5rem;
+            margin-left: 0 !important;
+            padding: 0 0.5rem;
+            font-size: 11px;
+        }
+
+        .file-toolbar-filters > :not(.danex-toolbar-btn):not(.danex-search-trigger) {
+            min-height: 2.5rem;
+        }
+
+        .danex-page-editor button,
+        .danex-page-files button {
+            touch-action: manipulation;
+        }
+
+        .editor-toolbar {
+            padding: 0.5rem !important;
+            gap: 0.45rem !important;
+        }
+
+        .editor-tabs {
+            width: 100%;
+            flex: 0 0 100% !important;
+        }
+
+        .editor-tabs > div {
+            min-height: 2.25rem;
+            padding: 0.35rem 0.5rem;
+        }
+
+        .editor-tabs button {
+            min-height: 2rem;
+        }
+
+        .editor-controls {
+            width: 100%;
+            justify-content: space-between;
+            gap: 0.45rem !important;
+        }
+
+        .editor-controls .editor-mode {
+            flex: 1 1 5rem;
+            width: auto !important;
+            min-width: 0;
+            min-height: 2.5rem;
+        }
+
+        .editor-controls select {
+            min-height: 2.5rem;
+        }
+
+        .danex-page-editor .cm-editor {
+            font-size: 12px !important;
+        }
+
+        .danex-page-editor .cm-scroller {
+            line-height: 1.35rem !important;
+        }
+
+        .danex-page-editor .cm-gutters {
+            font-size: 11px !important;
+        }
+
+        .danex-page-editor .cm-lineNumbers .cm-gutterElement {
+            padding: 0 7px !important;
+            min-width: 0 !important;
+        }
+
+        .editor-dock-pill {
+            min-height: 2.25rem;
+            padding: 0.4rem 0.75rem;
+            font-size: 11px;
+        }
+    }
+
+    .hexai-editor-trigger {
+        display: none;
+    }
+
+    @media (max-width: 700px) {
+        .hexai-editor-trigger {
+            display: inline-flex !important;
+            align-items: center;
+            justify-content: center;
+            min-height: 2.5rem;
+            flex: 0 0 auto;
+        }
+
+        .danex-page-home,
+        .danex-page-files {
+            padding-bottom: 4rem;
+        }
+
+        .hexai-launcher {
+            width: 46px !important;
+            height: 46px !important;
+            font-size: 15px !important;
+        }
+
+        .hexai-panel {
+            height: 100dvh !important;
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+            box-sizing: border-box;
+        }
+
+        .hexai-head {
+            gap: 6px !important;
+            padding: 8px 8px 8px 10px !important;
+        }
+
+        .hexai-head button {
+            width: 2.5rem !important;
+            height: 2.5rem !important;
+        }
+
+        .hexai-tabs {
+            padding: 6px !important;
+            gap: 4px !important;
+        }
+
+        .hexai-tabs button {
+            min-height: 2.5rem;
+            font-size: 11px !important;
+        }
+
+        .hexai-panel textarea,
+        .hexai-panel input {
+            font-size: 16px !important;
+        }
+
+        .hexai-panel button[title='Send'],
+        .hexai-panel button[title='Stop'] {
+            width: 2.75rem !important;
+            height: 2.75rem !important;
         }
     }
 

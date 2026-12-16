@@ -13,6 +13,7 @@ import classNames from 'classnames';
 import { ChevronDoubleRightIcon } from '@heroicons/react/solid';
 
 import styles from './style.module.css';
+import { openInEditor, stackFrame } from '@/components/server/files/workspaceLinks';
 
 const theme = {
     background: 'transparent',
@@ -201,6 +202,23 @@ export default () => {
             terminal.loadAddon(new ScrollDownHelperAddon());
             terminal.open(ref.current);
             terminal.unicode.activeVersion = '11';
+            terminal.registerLinkProvider({
+                provideLinks: (lineNumber, callback) => {
+                    const raw = terminal.buffer.active.getLine(lineNumber - 1)?.translateToString(true) || '';
+                    const frame = raw ? stackFrame(raw) : null;
+                    if (!frame) return callback(undefined);
+                    callback([
+                        {
+                            range: {
+                                start: { x: frame.start + 1, y: lineNumber },
+                                end: { x: frame.end + 1, y: lineNumber },
+                            },
+                            text: raw.slice(frame.start, frame.end),
+                            activate: () => openInEditor(frame),
+                        },
+                    ]);
+                },
+            });
             fitAddon.fit();
             searchBar.addNewStyle(zIndex);
             terminal.attachCustomKeyEventHandler((e: KeyboardEvent) => {

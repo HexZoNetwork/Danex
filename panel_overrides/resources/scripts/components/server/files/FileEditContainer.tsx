@@ -1,16 +1,18 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as eslint from 'eslint-linter-browserify';
 import getFileContents from '@/api/server/files/getFileContents';
 import http, { httpErrorToHuman } from '@/api/http';
 import SpinnerOverlay from '@/components/elements/SpinnerOverlay';
-import saveFileContents from '@/api/server/files/saveFileContents';
+import ProjectSearch from './ProjectSearch';
+import { guardedSave, EditSource } from './saveGuard';
+import { configDiagnostics } from './configDiagnostics';
+import { EditorTab, EditorTabs } from './editorTabs';
 import FileManagerBreadcrumbs from '@/components/server/files/FileManagerBreadcrumbs';
 import { useHistory, useLocation, useParams } from 'react-router';
 import FileNameModal from '@/components/server/files/FileNameModal';
 import Can from '@/components/elements/Can';
 import FlashMessageRender from '@/components/FlashMessageRender';
 import PageContentBlock from '@/components/elements/PageContentBlock';
-import { ServerError } from '@/components/elements/ScreenBlock';
 import tw from 'twin.macro';
 import styled from 'styled-components/macro';
 import Button from '@/components/elements/Button';
@@ -27,7 +29,6 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
     faChevronDown,
     faChevronRight,
-    faComments,
     faEllipsisH,
     faFileAlt,
     faExclamationTriangle,
@@ -42,12 +43,6 @@ import PowerButtons from '@/components/server/console/PowerButtons';
 type QuickFile = {
     name: string;
     isFile: boolean;
-};
-
-type FileCacheEntry = {
-    content?: string;
-    promise?: Promise<string>;
-    size: number;
 };
 
 type BubblePanel = 'files' | 'console';
@@ -165,64 +160,6 @@ const parseAiEdit = (value: unknown): AiEditPreview | null => {
 
 const applyAiEdit = (current: string, edit: AiEditPreview) =>
     edit.hunks?.length ? applyHunks(current, edit.hunks) : edit.content ?? current;
-
-const MAX_FILE_CACHE_ENTRIES = 24;
-const MAX_FILE_CACHE_BYTES = 4 * 1024 * 1024;
-const fileContentCache = new Map<string, FileCacheEntry>();
-const fileCacheKey = (uuid: string, path: string) => `${uuid}:${path}`;
-
-const pruneFileContentCache = () => {
-    let totalBytes = 0;
-    fileContentCache.forEach((entry) => {
-        totalBytes += entry.size;
-    });
-
-    while (fileContentCache.size > MAX_FILE_CACHE_ENTRIES || totalBytes > MAX_FILE_CACHE_BYTES) {
-        const oldestKey = fileContentCache.keys().next().value;
-        if (!oldestKey) return;
-        totalBytes -= fileContentCache.get(oldestKey)?.size || 0;
-        fileContentCache.delete(oldestKey);
-    }
-};
-
-const rememberFileContent = (uuid: string, path: string, content: string) => {
-    const key = fileCacheKey(uuid, path);
-    fileContentCache.delete(key);
-    fileContentCache.set(key, { content, size: content.length });
-    pruneFileContentCache();
-};
-
-const preloadFileContent = (uuid: string, path: string) => {
-    const key = fileCacheKey(uuid, path);
-    const cached = fileContentCache.get(key);
-
-    if (cached?.content !== undefined) {
-        fileContentCache.delete(key);
-        fileContentCache.set(key, cached);
-        return Promise.resolve(cached.content);
-    }
-
-    if (cached?.promise) {
-        return cached.promise;
-    }
-
-    const promise = getFileContents(uuid, path)
-        .then((content) => {
-            rememberFileContent(uuid, path, content);
-            return content;
-        })
-        .catch((error) => {
-            fileContentCache.delete(key);
-            throw error;
-        });
-
-    fileContentCache.set(key, { promise, size: 0 });
-    return promise;
-};
-
-const getCachedFileContent = (uuid: string, path: string) => fileContentCache.get(fileCacheKey(uuid, path))?.content;
-const setCachedFileContent = (uuid: string, path: string, content: string) => rememberFileContent(uuid, path, content);
-const deleteCachedFileContent = (uuid: string, path: string) => fileContentCache.delete(fileCacheKey(uuid, path));
 
 const lineFromJsonError = (content: string, message: string) => {
     const position = message.match(/position (\d+)/i)?.[1];
@@ -409,6 +346,7 @@ const DockTabGlyph = ({ icon }: { icon: any }) => (
 const NavPill = ({ active, children, onClick }: { active: boolean; children: React.ReactNode; onClick: () => void }) => (
     <button
         type={'button'}
+        className={'editor-dock-pill'}
         css={tw`relative rounded-md px-3 py-1 text-2xs font-semibold tracking-wide transition-colors duration-150 focus:outline-none`}
         style={{
             background: active ? 'rgba(242, 238, 230, 0.22)' : 'rgba(24, 22, 19, 0.86)',
@@ -434,13 +372,12 @@ const Panel = ({
     compact?: boolean;
 }) => (
     <div
-        css={tw`flex min-h-0 flex-col overflow-hidden border transition-all duration-150 ease-out`}
+        css={tw`flex min-h-0 flex-col overflow-hidden rounded-lg border transition-all duration-150 ease-out`}
         style={{
             height: compact ? '100%' : 'calc(100vh - 15.5rem)',
             maxHeight: compact ? undefined : '42rem',
             background: '#12110f',
             borderColor: 'rgba(242, 238, 230, 0.14)',
-            boxShadow: '0 18px 44px rgba(0, 0, 0, 0.4)',
         }}
     >
         <div css={tw`flex items-center justify-between border-b px-3 py-2`} style={{ borderColor: 'rgba(242, 238, 230, 0.14)', background: '#181613' }}>
@@ -458,18 +395,17 @@ const sortQuickFiles = (files: QuickFile[]) =>
 
 const QuickExplorer = ({
     uuid,
-    serverId,
+    openFile,
     currentPath,
     onOpenSplit,
     actions,
 }: {
     uuid: string;
-    serverId: string;
+    openFile: (path: string) => void;
     currentPath: string;
     onOpenSplit: (path: string) => void;
     actions?: React.ReactNode;
 }) => {
-    const history = useHistory();
     const [rootDirectory, setRootDirectory] = useState(dirname(currentPath || '/'));
     const [directoryFiles, setDirectoryFiles] = useState<DirectoryFiles>({});
     const [loading, setLoading] = useState<LoadingMap>({});
@@ -514,7 +450,6 @@ const QuickExplorer = ({
 
     const currentName = currentPath.split('/').filter(Boolean).pop();
     const fullPath = (directory: string, name: string) => join(directory, name);
-    const openFile = (path: string) => history.push(`/server/${serverId}/files/edit#/${encodePathSegments(path)}`);
 
     const toggleDirectory = (path: string) => {
         const next = !open[path];
@@ -533,7 +468,6 @@ const QuickExplorer = ({
         http.put(`/api/client/servers/${uuid}/files/rename`, { root, files: [{ from: name, to: next }] })
             .then(() => {
                 if (isFile) {
-                    deleteCachedFileContent(uuid, path);
                     if (path === currentPath) {
                         openFile(join(root, next));
                     }
@@ -553,7 +487,6 @@ const QuickExplorer = ({
 
         http.put(`/api/client/servers/${uuid}/files/rename`, { root, files: [{ from: name, to: target }] })
             .then(() => {
-                deleteCachedFileContent(uuid, fromPath);
                 loadDirectory(root);
                 loadDirectory(folderPath);
                 if (fromPath === currentPath) {
@@ -570,7 +503,7 @@ const QuickExplorer = ({
         return (
             <div key={directory}>
                 {loading[directory] && <p css={tw`px-3 py-2 text-xs text-neutral-500`}>Loading folder...</p>}
-                {rows.slice(0, 160).map((file, index) => {
+                {rows.map((file, index) => {
                     const path = fullPath(directory, file.name);
                     const isCurrent = file.isFile && file.name === currentName && dirname(currentPath) === directory;
                     const isOpen = !!open[path];
@@ -606,7 +539,6 @@ const QuickExplorer = ({
                                 <button
                                     type={'button'}
                                     css={tw`flex min-w-0 flex-1 items-center gap-2 text-left focus:outline-none`}
-                                    onDoubleClick={() => file.isFile && onOpenSplit(path)}
                                     onClick={() => file.isFile ? openFile(path) : toggleDirectory(path)}
                                 >
                                     <span css={tw`w-4 flex-shrink-0 text-neutral-600`}>
@@ -615,6 +547,9 @@ const QuickExplorer = ({
                                     <FontAwesomeIcon icon={file.isFile ? faFileAlt : isOpen ? faFolderOpen : faFolder} fixedWidth />
                                     <span css={tw`truncate`}>{file.name}</span>
                                 </button>
+                                {file.isFile && (
+                                    <button type='button' title='Open in split' aria-label={`Split ${path}`} onClick={() => onOpenSplit(path)}>◫</button>
+                                )}
                                 <button
                                     type={'button'}
                                     css={tw`flex-shrink-0 rounded-full px-2 py-1 text-neutral-500 opacity-0 transition-all duration-150 hover:bg-black hover:bg-opacity-30 hover:text-neutral-100 group-hover:opacity-100 focus:opacity-100 focus:outline-none`}
@@ -678,7 +613,7 @@ const QuickConsole = ({ actions }: { actions?: React.ReactNode }) => (
 );
 
 const ProblemList = ({ problems, onProblemClick }: { problems: Problem[]; onProblemClick: (problem: Problem) => void }) => (
-    <div css={tw`min-h-0 flex-1 overflow-y-auto px-2 py-2`}>
+    <div css={tw`h-full min-h-0 flex-1 overflow-y-auto px-2 py-2`}>
         {problems.length === 0 ? (
             <div css={tw`flex h-full flex-col items-center justify-center text-center text-sm text-neutral-500`}>
                 <FontAwesomeIcon icon={faExclamationTriangle} css={tw`mb-3 text-2xl`} style={{ color: '#b1aca3' }} />
@@ -707,30 +642,28 @@ const ProblemList = ({ problems, onProblemClick }: { problems: Problem[]; onProb
     </div>
 );
 
-export default () => {
-    const [error, setError] = useState('');
+
+const draftPath = (tab: EditorTab) => tab.isNew ? `new:${tab.path}` : tab.path;
+const bindContent = () => undefined;
+
+export default function FileEditContainer() {
+    const uuid = ServerContext.useStoreState((state) => state.server.data!.uuid);
+    return <Workspace key={uuid} uuid={uuid} />;
+}
+
+const Workspace = ({ uuid }: { uuid: string }) => {
     const { action } = useParams<{ action: 'new' | string }>();
-    const [loading, setLoading] = useState(action === 'edit');
-    const [content, setContent] = useState('');
-    const [dirty, setDirty] = useState(false);
-    const [draftOffer, setDraftOffer] = useState<Draft | null>(null);
     const [aiPreview, setAiPreview] = useState<AiEditPreview | null>(null);
-    const [cursor, setCursor] = useState({ line: 1, ch: 1, selectionLength: 0 });
     const [modalVisible, setModalVisible] = useState(false);
-    const [mode, setMode] = useState('text/plain');
-    const [splitPath, setSplitPath] = useState('');
-    const [splitContent, setSplitContent] = useState('');
-    const [splitLoading, setSplitLoading] = useState(false);
-    const [splitMode, setSplitMode] = useState('text/plain');
     const [minimizedPanes, setMinimizedPanes] = useState<Record<BubblePanel, boolean>>({ files: false, console: false });
     const [dockedPanes, setDockedPanes] = useState<Record<BubblePanel, boolean>>({ files: false, console: false });
     const [activeDockPanel, setActiveDockPanel] = useState<BottomDockPanel>('problems');
-    const [filePaneWidth, setFilePaneWidth] = useState(280);
-    const [consolePaneWidth, setConsolePaneWidth] = useState(360);
+    const [bottomDockOpen, setBottomDockOpen] = useState(false);
+    const [filePaneWidth, setFilePaneWidth] = useState(250);
+    const [consolePaneWidth, setConsolePaneWidth] = useState(330);
     const [resizeTarget, setResizeTarget] = useState<ResizeTarget>(null);
-    const [mainJumpLine, setMainJumpLine] = useState<number>();
-    const [splitJumpLine, setSplitJumpLine] = useState<number>();
     const [isDesktop, setIsDesktop] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 1024);
+    const aiPaths = useRef(new Set<string>());
     const [bubblePositions, setBubblePositions] = useState<Record<BubblePanel, BubblePosition>>(() => {
         const width = typeof window === 'undefined' ? 1280 : window.innerWidth;
         const height = typeof window === 'undefined' ? 720 : window.innerHeight;
@@ -746,27 +679,213 @@ export default () => {
     const { hash } = useLocation();
 
     const id = ServerContext.useStoreState((state) => state.server.data!.id);
-    const uuid = ServerContext.useStoreState((state) => state.server.data!.uuid);
     const setDirectory = ServerContext.useStoreActions((actions) => actions.files.setDirectory);
     const { addError, clearFlashes } = useFlash();
-    const fetchFileContent = useRef<null | (() => Promise<string>)>(null);
-    const fetchSplitContent = useRef<null | (() => Promise<string>)>(null);
     const bubbleLayerRef = useRef<HTMLDivElement>(null);
     const bottomDockRef = useRef<HTMLDivElement>(null);
     const suppressBubbleClick = useRef(false);
-    const editorApiRef = useRef<EditorApi | null>(null);
-    const saveRef = useRef<() => void>(() => undefined);
-    const savedContentRef = useRef('');
+
+    const routePath = join('/', hashToPath(hash) || '/');
+    const [tabs] = useState(() => new EditorTabs(routePath, action === 'new'));
+    const [, render] = React.useReducer((version: number) => version + 1, 0);
+    const active = tabs.active;
+    const { path: currentPath, cursor, mode, content, dirty, editorApiRef, offer: draftOffer } = active;
     const dirtyRef = useRef(false);
-    const cursorRef = useRef({ line: 1, ch: 1, selectionLength: 0 });
-    const currentPath = hashToPath(hash);
-    const problems = parseSyntaxProblems(currentPath || 'New file', content, mode);
-    const bindFileContent = useCallback((value: () => Promise<string>) => {
-        fetchFileContent.current = value;
-    }, []);
-    const bindSplitContent = useCallback((value: () => Promise<string>) => {
-        fetchSplitContent.current = value;
-    }, []);
+    dirtyRef.current = tabs.items.some((tab) => tab.dirty || tab.saving);
+    const mounted = useRef(true);
+    const pendingCreates = useRef(new Set<string>());
+    const timers = useRef(new Map<EditorTab, number>());
+    const route = `/server/${id}/files`;
+    const setMode = (next: string) => { active.mode = next; render(); };
+    const problems = React.useMemo<Problem[]>(() => active.status !== 'ready' ? [] : [
+        ...(/\.json$/i.test(currentPath) && content.length <= 512 * 1024 ? [] : parseSyntaxProblems(currentPath, content, mode)),
+        ...configDiagnostics(currentPath, content).map((issue): Problem => ({ ...issue, file: currentPath, severity: 'warning' })),
+    ], [currentPath, content, mode, active.status]);
+
+    const flushDraft = (tab: EditorTab) => {
+        window.clearTimeout(timers.current.get(tab));
+        timers.current.delete(tab);
+        if (tab.offer || tab.status !== 'ready') return;
+        if (tab.draft === null) clearDraft(uuid, draftPath(tab));
+        else writeDraft(uuid, draftPath(tab), tab.draft);
+    };
+    const edit = (tab: EditorTab, next: string) => {
+        if (next === tab.content || !tabs.items.includes(tab)) return;
+        tab.edit(next);
+        window.clearTimeout(timers.current.get(tab));
+        if (!tab.dirty) flushDraft(tab);
+        else timers.current.set(tab, window.setTimeout(() => flushDraft(tab), 600));
+        render();
+    };
+    const replace = (tab: EditorTab, next: string) => {
+        const api = tab.editorApiRef.current;
+        if (api) {
+            const lines = api.get().split('\n');
+            const line = lines.length - 1;
+            api.replaceRange(next, { line: 0, ch: 0 }, { line, ch: lines[line].length });
+        }
+        edit(tab, api?.get() ?? next);
+    };
+    const load = async (tab: EditorTab) => {
+        if (tab.status !== 'idle' && tab.status !== 'error') return;
+        tab.status = 'loading';
+        render();
+        try {
+            const value = tab.isNew ? '' : await getFileContents(uuid, tab.path);
+            if (!mounted.current || !tabs.items.includes(tab)) return;
+            const draft = readDraft(uuid, draftPath(tab));
+            tab.load(value, draft);
+            if (draft && !tab.offer) clearDraft(uuid, draftPath(tab));
+        } catch (error) {
+            if (!mounted.current || !tabs.items.includes(tab)) return;
+            tab.error = httpErrorToHuman(error);
+            tab.status = 'error';
+        }
+        render();
+    };
+    const activate = (tab: EditorTab, replaceRoute = false) => {
+        tabs.active = tab;
+        setModalVisible(false);
+        setAiPreview(null);
+        const url = `${route}/${tab.isNew ? 'new' : 'edit'}#${encodePathSegments(tab.path)}`;
+        if (history.location.pathname + history.location.hash !== url) {
+            if (replaceRoute) history.replace(url);
+            else history.push(url);
+        }
+        render();
+        nudgeLayoutEngines();
+    };
+    const open = (path: string, split = false, line?: number, isNew = false) => {
+        if (pendingCreates.current.has(path)) return;
+        const tab = tabs.open(path, split, isNew);
+        tab.jump = line;
+        activate(tab);
+        if (line && tab.editorApiRef.current) {
+            tab.editorApiRef.current.setCursor({ line: line - 1, ch: 0 });
+            tab.jump = undefined;
+        }
+        void load(tab);
+    };
+    const openSplitEditor = (path: string) => open(path, true);
+    const jumpToProblem = (problem: Problem) => open(problem.file, false, problem.line, active.isNew);
+    const close = (tab: EditorTab) => {
+        if (tab.saving || (tab.dirty && !window.confirm(`Discard unsaved changes to ${tab.path}?`))) return;
+        window.clearTimeout(timers.current.get(tab));
+        timers.current.delete(tab);
+        if (tab.dirty) clearDraft(uuid, draftPath(tab));
+        tabs.close(tab);
+        activate(tabs.active, true);
+    };
+    useEffect(() => {
+        const tab = tabs.open(routePath, false, action === 'new');
+        setDirectory(tab.isNew ? tab.path : dirname(tab.path));
+        setModalVisible(false);
+        setAiPreview(null);
+        void load(tab);
+        render();
+        nudgeLayoutEngines();
+    }, [routePath, action]);
+
+    useEffect(() => {
+        const onOpen = (event: Event) => {
+            const detail = (event as CustomEvent).detail;
+            if (typeof detail?.path !== 'string' || !detail.path.startsWith('/') || /[\\\x00-\x1f]/.test(detail.path)) return;
+            if (detail.path.split('/').includes('..') || detail.path.endsWith('/')) return;
+            open(join('/', detail.path), false, Number.isSafeInteger(detail.line) && detail.line > 0 ? detail.line : undefined);
+        };
+        const flush = () => Array.from(timers.current.keys()).forEach(flushDraft);
+        const onBeforeUnload = (event: BeforeUnloadEvent) => {
+            if (!dirtyRef.current) return;
+            flush();
+            event.preventDefault();
+            event.returnValue = '';
+        };
+        const unblock = history.block((location): false | void => {
+            if (!dirtyRef.current || location.pathname === `${route}/edit` || location.pathname === `${route}/new`) return;
+            if (!window.confirm('Leave the editor with unsaved changes or pending saves?')) return false;
+            flush();
+        });
+        window.addEventListener('danex:open', onOpen);
+        window.addEventListener('beforeunload', onBeforeUnload);
+        return () => {
+            mounted.current = false;
+            flush();
+            unblock();
+            window.removeEventListener('danex:open', onOpen);
+            window.removeEventListener('beforeunload', onBeforeUnload);
+        };
+    }, [history, route]);
+
+    const save = async (tab: EditorTab, name?: string, source?: EditSource) => {
+        if (tab.saving || tab.status !== 'ready') return;
+        if (tab.isNew && !name) return setModalVisible(true);
+        const resolvedSource = source ?? (aiPaths.current.has(tab.path) ? 'ai' : 'editor');
+        const path = name ? join('/', name) : tab.path;
+        const creating = tab.isNew;
+        const oldKey = draftPath(tab);
+        if (creating && (pendingCreates.current.has(path) || tabs.items.some((item) => !item.isNew && item.path === path))) {
+            return addError({ key: 'files:view', message: 'This file is already open.' });
+        }
+        if (creating) pendingCreates.current.add(path);
+        clearFlashes('files:view');
+        flushDraft(tab);
+        try {
+            const pending = tab.save(path, (target, base, next) => guardedSave(uuid, target, base, next, resolvedSource));
+            render();
+            await pending;
+            if (!mounted.current) return;
+            if (creating) clearDraft(uuid, oldKey);
+            aiPaths.current.delete(tab.path);
+            aiPaths.current.delete(oldKey);
+            tab.offer = null;
+            flushDraft(tab);
+            if (creating && tabs.active === tab) activate(tab, true);
+        } catch (error) {
+            if (mounted.current) addError({ key: 'files:view', message: error instanceof Error ? error.message : httpErrorToHuman(error) });
+        } finally {
+            if (creating) pendingCreates.current.delete(path);
+            if (mounted.current) render();
+        }
+    };
+    const discardDraft = () => {
+        clearDraft(uuid, draftPath(active));
+        active.offer = null;
+        render();
+    };
+    const restoreDraft = () => { if (draftOffer) replace(active, draftOffer.content); };
+    const applyAiPreview = () => {
+        if (aiPreview) {
+            aiPaths.current.add(active.path);
+            replace(active, applyAiEdit(active.content, aiPreview));
+        }
+        setAiPreview(null);
+    };
+    useEffect(() => {
+        if (active.status !== 'ready') return;
+        window.__HEX_AI_EDITOR__ = {
+            filename: currentPath,
+            get: () => editorApiRef.current?.get() ?? null,
+            set: (next: string) => { aiPaths.current.add(active.path); replace(active, next); },
+            save: () => { aiPaths.current.add(active.path); void save(active, undefined, 'ai'); },
+            isDirty: () => active.dirty,
+            selection: () => editorApiRef.current?.getSelection() ?? null,
+            cursor: () => active.cursor,
+            replaceRange: (text: string, from?: EditorPosition, to?: EditorPosition) => {
+                editorApiRef.current?.replaceRange(text, from, to);
+            },
+            preview: (payload: unknown) => {
+                const parsed = parseAiEdit(payload);
+                if (!parsed) return false;
+                setAiPreview(parsed);
+                return true;
+            },
+        };
+        window.dispatchEvent(new CustomEvent('danex:editor', { detail: { open: true, path: currentPath } }));
+        return () => {
+            delete window.__HEX_AI_EDITOR__;
+            window.dispatchEvent(new CustomEvent('danex:editor', { detail: { open: false, path: currentPath } }));
+        };
+    }, [active, active.status, currentPath]);
 
     useEffect(() => {
         const onResize = () => {
@@ -806,226 +925,6 @@ export default () => {
         };
     }, [resizeTarget]);
 
-    useEffect(() => {
-        setError('');
-        setDraftOffer(null);
-        setAiPreview(null);
-        setDirty(false);
-        dirtyRef.current = false;
-        const path = hashToPath(hash);
-        const applyLoaded = (value: string) => {
-            savedContentRef.current = value;
-            setContent(value);
-            if (path) {
-                const draft = readDraft(uuid, path);
-                setDraftOffer(draft && draft.content !== value ? draft : null);
-            }
-        };
-
-        if (action === 'new') {
-            setDirectory(path || '/');
-            savedContentRef.current = '';
-            setContent('');
-            setMode('text/plain');
-            setLoading(false);
-            return;
-        }
-
-        setDirectory(dirname(path));
-        const cached = getCachedFileContent(uuid, path);
-
-        if (cached !== undefined) {
-            applyLoaded(cached);
-            setLoading(false);
-            return;
-        }
-
-        setLoading(true);
-        preloadFileContent(uuid, path)
-            .then(applyLoaded)
-            .catch((error) => {
-                console.error(error);
-                setError(httpErrorToHuman(error));
-            })
-            .then(() => setLoading(false));
-    }, [action, uuid, hash]);
-
-    useEffect(() => {
-        dirtyRef.current = dirty;
-    }, [dirty]);
-
-    useEffect(() => {
-        if (!dirty || loading || !currentPath) return;
-        const path = currentPath;
-        const timer = window.setTimeout(() => writeDraft(uuid, path, content), 600);
-        return () => window.clearTimeout(timer);
-    }, [content, dirty, currentPath, uuid, loading]);
-
-    useEffect(() => {
-        if (!dirty) return;
-
-        const onBeforeUnload = (event: BeforeUnloadEvent) => {
-            event.preventDefault();
-            event.returnValue = '';
-        };
-        const unblock = history.block(() =>
-            window.confirm('You have unsaved changes. Leave this file without saving?') ? undefined : false
-        );
-
-        window.addEventListener('beforeunload', onBeforeUnload);
-        return () => {
-            window.removeEventListener('beforeunload', onBeforeUnload);
-            unblock();
-        };
-    }, [dirty, history]);
-
-    const openSplitEditor = (path: string) => {
-        if (!path || path === currentPath) return;
-
-        setSplitPath(path);
-        const cached = getCachedFileContent(uuid, path);
-        if (cached !== undefined) {
-            setSplitContent(cached);
-            setSplitLoading(false);
-            return;
-        }
-
-        setSplitLoading(true);
-        preloadFileContent(uuid, path)
-            .then(setSplitContent)
-            .catch((error) => addError({ message: httpErrorToHuman(error), key: 'files:view' }))
-            .then(() => setSplitLoading(false));
-    };
-
-    const save = (name?: string) => {
-        const fetchContent = fetchFileContent.current;
-        if (!fetchContent) {
-            return;
-        }
-
-        setLoading(true);
-        clearFlashes('files:view');
-        fetchContent()
-            .then((content) => {
-                const path = name || hashToPath(hash);
-                return saveFileContents(uuid, path, content).then(() => ({ content, path }));
-            })
-            .then(({ content, path }) => {
-                setCachedFileContent(uuid, path, content);
-                savedContentRef.current = content;
-                setContent(content);
-                setDirty(false);
-                dirtyRef.current = false;
-                clearDraft(uuid, path);
-                setDraftOffer(null);
-                if (name) {
-                    window.setTimeout(() => history.push(`/server/${id}/files/edit#/${encodePathSegments(name)}`), 0);
-                    return;
-                }
-
-                return Promise.resolve();
-            })
-            .catch((error) => {
-                console.error(error);
-                addError({ message: httpErrorToHuman(error), key: 'files:view' });
-            })
-            .then(() => setLoading(false));
-    };
-    saveRef.current = save;
-
-    const handleContentChanged = (next: string) => {
-        setContent(next);
-        const changed = next !== savedContentRef.current;
-        setDirty(changed);
-        dirtyRef.current = changed;
-    };
-
-    const discardDraft = () => {
-        clearDraft(uuid, currentPath);
-        setDraftOffer(null);
-    };
-
-    const restoreDraft = () => {
-        if (!draftOffer) return;
-        editorApiRef.current?.set(draftOffer.content);
-        handleContentChanged(draftOffer.content);
-        setDraftOffer(null);
-    };
-
-    const previewAiEdit = (value: unknown) => {
-        const parsed = parseAiEdit(value);
-        if (!parsed) return false;
-        setAiPreview(parsed);
-        return true;
-    };
-
-    const applyAiPreview = () => {
-        if (!aiPreview) return;
-        const current = editorApiRef.current?.get() ?? content;
-        const next = applyAiEdit(current, aiPreview);
-        editorApiRef.current?.set(next);
-        handleContentChanged(next);
-        setAiPreview(null);
-    };
-
-    const handleCursorChanged = (next: { line: number; ch: number; selectionLength: number }) => {
-        cursorRef.current = next;
-        setCursor(next);
-    };
-
-    useEffect(() => {
-        window.__HEX_AI_EDITOR__ = {
-            filename: currentPath,
-            get: () => editorApiRef.current?.get() ?? null,
-            set: (next: string) => {
-                editorApiRef.current?.set(next);
-                handleContentChanged(next);
-            },
-            save: () => saveRef.current(),
-            isDirty: () => dirtyRef.current,
-            selection: () => editorApiRef.current?.getSelection() ?? null,
-            cursor: () => cursorRef.current,
-            replaceRange: (text: string, from?: EditorPosition, to?: EditorPosition) => {
-                editorApiRef.current?.replaceRange(text, from, to);
-                handleContentChanged(editorApiRef.current?.get() ?? '');
-            },
-            preview: (payload: unknown) => previewAiEdit(payload),
-        };
-
-        return () => {
-            if (window.__HEX_AI_EDITOR__?.filename === currentPath) {
-                delete window.__HEX_AI_EDITOR__;
-            }
-        };
-    }, [currentPath]);
-
-    const saveSplit = () => {
-        const fetchContent = fetchSplitContent.current;
-        if (!fetchContent || !splitPath) return;
-
-        setSplitLoading(true);
-        clearFlashes('files:view');
-        fetchContent()
-            .then((content) => saveFileContents(uuid, splitPath, content).then(() => ({ content, path: splitPath })))
-            .then(({ content, path }) => {
-                setCachedFileContent(uuid, path, content);
-                setSplitContent(content);
-            })
-            .catch((error) => addError({ message: httpErrorToHuman(error), key: 'files:view' }))
-            .then(() => setSplitLoading(false));
-    };
-
-    const jumpToProblem = (problem: Problem) => {
-        if (problem.file === splitPath) {
-            setSplitJumpLine(undefined);
-            window.setTimeout(() => setSplitJumpLine(problem.line), 0);
-            return;
-        }
-
-        setMainJumpLine(undefined);
-        window.setTimeout(() => setMainJumpLine(problem.line), 0);
-    };
-
     const minimizePane = (target: BubblePanel) => {
         setMinimizedPanes((state) => ({ ...state, [target]: true }));
         setDockedPanes((state) => ({ ...state, [target]: false }));
@@ -1036,6 +935,7 @@ export default () => {
     const dockPane = (target: BubblePanel) => {
         setDockedPanes((state) => ({ ...state, [target]: true }));
         setActiveDockPanel(target);
+        setBottomDockOpen(true);
         nudgeLayoutEngines();
     };
 
@@ -1045,6 +945,19 @@ export default () => {
         setActiveDockPanel((panel) => (panel === target ? 'problems' : panel));
         nudgeLayoutEngines();
     };
+
+    useEffect(() => {
+        const onConsole = () => {
+            if (!isDesktop) {
+                history.push(`/server/${id}/console`);
+                return;
+            }
+            if (minimizedPanes.console) restorePane('console');
+            else minimizePane('console');
+        };
+        window.addEventListener('danex:console', onConsole);
+        return () => window.removeEventListener('danex:console', onConsole);
+    }, [minimizedPanes.console, isDesktop, history, id]);
 
     useEffect(() => {
         if (!bubbleDrag) return;
@@ -1119,13 +1032,9 @@ export default () => {
         </div>
     );
 
-    if (error) {
-        return <ServerError message={error} onBack={() => history.goBack()} />;
-    }
-
     return (
-        <PageContentBlock>
-            <FlashMessageRender byKey={'files:view'} css={tw`mb-4`} />
+        <PageContentBlock className={'danex-page-editor'}>
+            <FlashMessageRender byKey={'files:view'} css={tw`mb-3 sm:mb-4`} />
             {draftOffer && (
                 <div
                     css={tw`mb-4 flex flex-col gap-3 rounded-lg border px-4 py-3 sm:flex-row sm:items-center`}
@@ -1152,7 +1061,7 @@ export default () => {
                 </div>
             )}
             <ErrorBoundary>
-                <div css={tw`mb-4 lg:hidden`}>
+                <div css={tw`mb-2 sm:mb-4 lg:hidden`}>
                     <FileManagerBreadcrumbs withinFileEditor isNewFile={action !== 'edit'} />
                 </div>
             </ErrorBoundary>
@@ -1172,7 +1081,7 @@ export default () => {
                 onDismissed={() => setModalVisible(false)}
                 onFileNamed={(name) => {
                     setModalVisible(false);
-                    save(name);
+                    void save(active, name);
                 }}
             />
             {aiPreview && (
@@ -1185,56 +1094,6 @@ export default () => {
                     onApply={applyAiPreview}
                 />
             )}
-            {!isDesktop ? (
-                <>
-                    <div css={tw`relative`}>
-                        <SpinnerOverlay visible={loading} fixed size={'large'} />
-                        <CodemirrorEditor
-                            mode={mode}
-                            filename={hash.replace(/^#/, '')}
-                            onModeChanged={setMode}
-                            initialContent={content}
-                            onContentChanged={handleContentChanged}
-                            onCursorChanged={handleCursorChanged}
-                            fetchContent={bindFileContent}
-                            onReady={(api: EditorApi | null) => {
-                                editorApiRef.current = api;
-                            }}
-                            onContentSaved={() => {
-                                if (action !== 'edit') {
-                                    setModalVisible(true);
-                                } else {
-                                    save();
-                                }
-                            }}
-                        />
-                    </div>
-                    <div css={tw`flex flex-col gap-3 mt-4 md:flex-row md:justify-end`}>
-                        <div css={tw`flex-1 rounded bg-neutral-900 overflow-hidden md:flex-none`}>
-                            <Select value={mode} onChange={(e) => setMode(e.currentTarget.value)}>
-                                {modes.map((mode) => (
-                                    <option key={`${mode.name}_${mode.mime}`} value={mode.mime}>
-                                        {mode.name}
-                                    </option>
-                                ))}
-                            </Select>
-                        </div>
-                        {action === 'edit' ? (
-                            <Can action={'file.update'}>
-                                <Button css={tw`flex-1 sm:flex-none`} onClick={() => save()}>
-                                    Save Content{dirty ? ' •' : ''}
-                                </Button>
-                            </Can>
-                        ) : (
-                            <Can action={'file.create'}>
-                                <Button css={tw`flex-1 sm:flex-none`} onClick={() => setModalVisible(true)}>
-                                    Create File
-                                </Button>
-                            </Can>
-                        )}
-                    </div>
-                </>
-            ) : (
                 <div css={tw`relative min-h-0`}>
                     {isDesktop && (
                         <div ref={bubbleLayerRef} css={tw`pointer-events-none fixed inset-0 z-20 hidden lg:block`}>
@@ -1269,48 +1128,100 @@ export default () => {
                         css={tw`min-w-0 overflow-hidden rounded-xl border`}
                         style={{ background: 'var(--el7-surface)', borderColor: 'var(--el7-border-soft)' }}
                     >
-                        <div css={tw`flex flex-wrap items-center gap-2 border-b px-3 py-2`} style={{ borderColor: 'var(--el7-border-soft)', background: 'var(--el7-surface-strong)' }}>
-                            <NavPill active={!minimizedPanes.files} onClick={() => restorePane('files')}>
-                                Files{dockedPanes.files ? ' · docked' : minimizedPanes.files ? ' · minimized' : ''}
-                            </NavPill>
-                            <NavPill active onClick={() => undefined}>Text</NavPill>
-                            <NavPill active={!minimizedPanes.console} onClick={() => restorePane('console')}>
-                                Console{dockedPanes.console ? ' · docked' : minimizedPanes.console ? ' · minimized' : ''}
-                            </NavPill>
-                            <span css={tw`ml-auto hidden text-2xs tracking-wide text-neutral-500 md:block`}>
-                                Top panes resize horizontally · docked panes expand below
-                            </span>
+                        <div className={'editor-toolbar'} css={tw`flex flex-wrap items-center gap-2 border-b px-2 py-2`} style={{ borderColor: 'var(--el7-border-soft)', background: 'var(--el7-surface-strong)' }}>
+                            <div className={'editor-tabs'} css={tw`flex min-w-0 flex-1 items-center gap-1 overflow-x-auto`}>
+                                <span css={tw`mr-1 hidden flex-shrink-0 text-2xs uppercase tracking-wider text-neutral-500 sm:inline`}>
+                                    Editor
+                                </span>
+                                {tabs.items.map((item) => (
+                                    <div key={item.id} css={tw`flex flex-shrink-0 items-center gap-2 rounded-md border px-2 py-1 text-xs`}
+                                        style={{
+                                            borderColor: item === active ? 'var(--el7-accent)' : 'var(--el7-border-soft)',
+                                            background: item === active ? 'rgba(242, 238, 230, 0.08)' : 'transparent',
+                                        }}>
+                                        <button type='button' title={item.path} aria-pressed={item === active}
+                                            onClick={() => open(item.path, false, undefined, item.isNew)}>
+                                            {item.isNew ? 'New file' : item.path}{item.dirty ? ' •' : ''}{item.saving ? ' Saving…' : ''}
+                                        </button>
+                                        {item !== tabs.primary && item !== tabs.secondary && (
+                                            <button type='button' aria-label={`Split ${item.path}`} onClick={() => open(item.path, true, undefined, item.isNew)}>◫</button>
+                                        )}
+                                        {tabs.items.length > 1 && (
+                                            <button type='button' disabled={item.saving} aria-label={`Close ${item.path}`} onClick={() => close(item)}>
+                                                <FontAwesomeIcon icon={faTimes} />
+                                            </button>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                            <div className={'editor-controls'} css={tw`flex flex-wrap items-center justify-end gap-2`}>
+                                <div css={tw`text-xs text-neutral-400`}>
+                                    <ProjectSearch />
+                                </div>
+                                <div className={'editor-mode w-36 overflow-hidden rounded-md'}>
+                                    <Select value={mode} onChange={(e) => setMode(e.currentTarget.value)}>
+                                        {modes.map((mode) => (
+                                            <option key={`${mode.name}_${mode.mime}`} value={mode.mime}>
+                                                {mode.name}
+                                            </option>
+                                        ))}
+                                    </Select>
+                                </div>
+                                {tabs.secondary && <button type='button' css={tw`text-xs text-neutral-400 hover:text-neutral-100`} onClick={() => {
+                                    tabs.secondary = undefined;
+                                    activate(tabs.primary);
+                                }}>Unsplit</button>}
+                                <button
+                                    type={'button'}
+                                    className={'hexai-editor-trigger rounded-md border px-3 text-xs text-neutral-200'}
+                                    style={{ minHeight: '2.5rem', borderColor: 'var(--el7-border-soft)' }}
+                                    onClick={() => window.dispatchEvent(new CustomEvent('hexai:open'))}
+                                >
+                                    HexAI
+                                </button>
+                                <Can action={active.isNew ? 'file.create' : 'file.update'}>
+                                    <Button
+                                        css={tw`min-h-[2.5rem] rounded-md px-3 py-1.5 text-xs`}
+                                        disabled={active.saving || active.status !== 'ready'}
+                                        onClick={() => save(active)}
+                                    >
+                                        {active.saving ? 'Saving…' : active.isNew ? 'Create File' : 'Save Content'}
+                                    </Button>
+                                </Can>
+                            </div>
                         </div>
 
                         <div
-                            css={tw`min-h-0 p-3`}
+                            css={tw`min-h-0 p-2`}
                             style={{
                                 display: 'grid',
                                 gridTemplateColumns: [
-                                    !minimizedPanes.files ? `${filePaneWidth}px` : null,
-                                    !minimizedPanes.files ? '10px' : null,
-                                    'minmax(420px, 1fr)',
-                                    !minimizedPanes.console ? '10px' : null,
-                                    !minimizedPanes.console ? `${consolePaneWidth}px` : null,
+                                    isDesktop && !minimizedPanes.files ? `min(${filePaneWidth}px, 22vw)` : null,
+                                    isDesktop && !minimizedPanes.files ? '10px' : null,
+                                    'minmax(0, 1fr)',
+                                    isDesktop && !minimizedPanes.console ? '10px' : null,
+                                    isDesktop && !minimizedPanes.console ? `min(${consolePaneWidth}px, 26vw)` : null,
                                 ]
                                     .filter(Boolean)
                                     .join(' '),
                                 gap: 0,
                                 alignItems: 'stretch',
+                                gridTemplateRows: isDesktop ? 'minmax(0, 1fr)' : undefined,
+                                height: isDesktop ? 'clamp(22rem, 56vh, 40rem)' : undefined,
                             }}
                         >
-                            {!minimizedPanes.files && (
+                            {isDesktop && !minimizedPanes.files && (
                                 <div css={tw`min-h-0 min-w-0`}>
                                     <QuickExplorer
                                         uuid={uuid}
-                                        serverId={id}
+                                        openFile={(path) => open(path)}
                                         currentPath={currentPath}
                                         onOpenSplit={openSplitEditor}
                                         actions={panelActions('files')}
                                     />
                                 </div>
                             )}
-                            {!minimizedPanes.files && (
+                            {isDesktop && !minimizedPanes.files && (
                                 <button
                                     type={'button'}
                                     aria-label={'Resize file pane'}
@@ -1323,97 +1234,44 @@ export default () => {
                                 />
                             )}
 
-                            <Panel
-                                title={'Text'}
-                                actions={(
-                                    <div css={tw`flex items-center gap-2`}>
-                                        <span css={tw`hidden text-2xs tabular-nums text-neutral-500 lg:block`}>
-                                            Ln {cursor.line}, Col {cursor.ch}
-                                            {cursor.selectionLength > 0 ? ` · ${cursor.selectionLength} selected` : ''}
-                                            {dirty ? ' · unsaved' : ''}
-                                        </span>
-                                        <div css={tw`w-40 overflow-hidden rounded-md`}>
-                                            <Select value={mode} onChange={(e) => setMode(e.currentTarget.value)}>
-                                                {modes.map((mode) => (
-                                                    <option key={`${mode.name}_${mode.mime}`} value={mode.mime}>
-                                                        {mode.name}
-                                                    </option>
-                                                ))}
-                                            </Select>
-                                        </div>
-                                        {splitPath && (
-                                            <Button css={tw`rounded-full px-3 py-1 text-xs`} onClick={saveSplit}>
-                                                Save Split
-                                            </Button>
-                                        )}
-                                        {action === 'edit' ? (
-                                            <Can action={'file.update'}>
-                                                <Button css={tw`rounded-full px-3 py-1 text-xs`} onClick={() => save()}>
-                                                    Save Content{dirty ? ' •' : ''}
-                                                </Button>
-                                            </Can>
-                                        ) : (
-                                            <Can action={'file.create'}>
-                                                <Button css={tw`rounded-full px-3 py-1 text-xs`} onClick={() => setModalVisible(true)}>
-                                                    Create File
-                                                </Button>
-                                            </Can>
-                                        )}
-                                    </div>
-                                )}
-                                compact
-                            >
-                                <div css={tw`relative min-h-0 flex-1 overflow-hidden`}>
-                                    <SpinnerOverlay visible={loading} fixed size={'large'} />
-                                    <CodemirrorEditor
-                                        style={{ height: 'calc(100vh - 31rem)', minHeight: '24rem', maxHeight: '44rem' }}
-                                        mode={mode}
-                                        filename={hash.replace(/^#/, '')}
-                                        jumpToLine={mainJumpLine}
-                                        onModeChanged={setMode}
-                                        initialContent={content}
-                                        onContentChanged={handleContentChanged}
-                                        onCursorChanged={handleCursorChanged}
-                                        fetchContent={bindFileContent}
-                                        onReady={(api: EditorApi | null) => {
-                                            editorApiRef.current = api;
-                                        }}
-                                        onContentSaved={() => {
-                                            if (action !== 'edit') {
-                                                setModalVisible(true);
-                                            } else {
-                                                save();
-                                            }
-                                        }}
-                                    />
-                                </div>
-                                {splitPath && (
-                                    <div css={tw`border-t p-3`} style={{ borderColor: 'var(--el7-border-soft)' }}>
-                                        <div css={tw`mb-2 flex items-center justify-between rounded-full border px-3 py-2 text-xs text-neutral-300`} style={{ background: '#0a0908', borderColor: 'rgba(242, 238, 230, 0.2)' }}>
-                                            <span css={tw`truncate`}>{splitPath}</span>
-                                            <button type={'button'} css={tw`ml-2 text-neutral-500 hover:text-neutral-100 focus:outline-none`} onClick={() => setSplitPath('')}>
-                                                <FontAwesomeIcon icon={faTimes} />
-                                            </button>
-                                        </div>
-                                        <div css={tw`relative overflow-hidden rounded-lg`}>
-                                            <SpinnerOverlay visible={splitLoading} fixed size={'large'} />
+                            <div key='editor' css={tw`flex h-full min-h-0 min-w-0 flex-col`}>
+                            {tabs.items.map((tab) => {
+                                const absolutePath = tab.path;
+                                const isActivePane = tab === active;
+                                const visible = tab === tabs.primary || tab === tabs.secondary;
+                                const focus = () => { if (tabs.active !== tab) activate(tab); };
+                                return (
+                                    <section key={tab.id} aria-label={absolutePath} onFocusCapture={focus} onMouseDown={focus}
+                                        css={tw`relative min-w-0 overflow-hidden rounded border`}
+                                        style={{ display: visible ? 'flex' : 'none', flexDirection: 'column',
+                                            height: isDesktop ? (tabs.secondary ? '50%' : '100%') : tabs.secondary ? '34vh' : 'clamp(16rem, calc(100dvh - 25rem), 34rem)',
+                                            order: tab === tabs.secondary ? 1 : 0,
+                                            borderColor: isActivePane ? 'var(--el7-accent)' : 'var(--el7-border-soft)' }}>
+                                        {tabs.secondary && <button type='button' onClick={focus} css={tw`block w-full flex-shrink-0 truncate px-2 text-left text-xs`}>{absolutePath}{tab.dirty ? ' •' : ''}</button>}
+                                        {tab.status === 'error' ? <button type='button' onClick={() => load(tab)}>{tab.error} · Retry</button>
+                                            : tab.status !== 'ready' ? <div css={tw`relative h-32`}><SpinnerOverlay visible /></div> : (
                                             <CodemirrorEditor
-                                                style={{ height: '18rem', minHeight: '16rem' }}
-                                                mode={splitMode}
-                                                filename={splitPath}
-                                                jumpToLine={splitJumpLine}
-                                                onModeChanged={setSplitMode}
-                                                initialContent={splitContent}
-                                                onContentChanged={setSplitContent}
-                                                fetchContent={bindSplitContent}
-                                                onContentSaved={saveSplit}
+                                                style={{ flex: '1 1 0%', height: 'auto', minHeight: 0 }}
+                                                filename={absolutePath}
+                                                workspacePath={absolutePath}
+                                                active={isActivePane}
+                                                mode={tab.mode}
+                                                jumpToLine={isActivePane ? tab.jump : undefined}
+                                                initialContent={tab.content}
+                                                fetchContent={bindContent}
+                                                onModeChanged={(value) => { tab.mode = value; render(); }}
+                                                onContentChanged={(text) => edit(tab, text)}
+                                                onCursorChanged={(value) => { tab.cursor = value; if (tabs.active === tab) render(); }}
+                                                onReady={(api: EditorApi | null) => { tab.editorApiRef.current = api; if (api) tab.jump = undefined; }}
+                                                onContentSaved={() => save(tab)}
                                             />
-                                        </div>
-                                    </div>
-                                )}
-                            </Panel>
+                                        )}
+                                    </section>
+                                );
+                            })}
+                            </div>
 
-                            {!minimizedPanes.console && (
+                            {isDesktop && !minimizedPanes.console && (
                                 <button
                                     type={'button'}
                                     aria-label={'Resize console pane'}
@@ -1425,7 +1283,7 @@ export default () => {
                                     }}
                                 />
                             )}
-                            {!minimizedPanes.console && (
+                            {isDesktop && !minimizedPanes.console && (
                                 <div css={tw`min-h-0 min-w-0`}>
                                     <QuickConsole actions={panelActions('console')} />
                                 </div>
@@ -1434,51 +1292,80 @@ export default () => {
 
                         <div
                             ref={bottomDockRef}
-                            css={tw`mx-3 mb-3 flex min-h-0 flex-col overflow-hidden rounded-xl border transition-all duration-200`}
-                            style={{
-                                height: activeDockPanel === 'console' && dockedPanes.console ? 'min(36rem, calc(100vh - 18rem))' : activeDockPanel === 'files' && dockedPanes.files ? '28rem' : '16rem',
-                                borderColor: bubbleDrag ? 'rgba(176, 170, 160, 0.52)' : 'var(--el7-border-soft)',
-                                background: '#0a0908',
-                                boxShadow: bubbleDrag ? '0 12px 24px rgba(0, 0, 0, 0.4)' : undefined,
-                            }}
+                            css={tw`mx-2 mb-2 flex min-h-0 flex-col`}
                         >
-                            <div css={tw`flex items-center gap-2 border-b px-3 py-2`} style={{ borderColor: 'var(--el7-border-soft)', background: 'var(--el7-surface-strong)' }}>
-                                <NavPill active={activeDockPanel === 'problems'} onClick={() => setActiveDockPanel('problems')}>
+                            <div
+                                css={tw`flex flex-wrap items-center gap-2 border-t px-1 py-1.5 text-2xs`}
+                                style={{ borderColor: 'var(--el7-border-soft)' }}
+                            >
+                                <NavPill
+                                    active={bottomDockOpen && activeDockPanel === 'problems'}
+                                    onClick={() => {
+                                        setActiveDockPanel('problems');
+                                        setBottomDockOpen((open) => activeDockPanel === 'problems' ? !open : true);
+                                    }}
+                                >
+                                    <FontAwesomeIcon icon={faExclamationTriangle} css={tw`mr-1`} />
                                     Problems <span css={tw`ml-1 text-neutral-500`}>{problems.length}</span>
                                 </NavPill>
                                 {dockedPanes.files && (
-                                    <NavPill active={activeDockPanel === 'files'} onClick={() => setActiveDockPanel('files')}>
+                                    <NavPill
+                                        active={bottomDockOpen && activeDockPanel === 'files'}
+                                        onClick={() => {
+                                            setActiveDockPanel('files');
+                                            setBottomDockOpen(true);
+                                        }}
+                                    >
                                         Files dock
                                     </NavPill>
                                 )}
                                 {dockedPanes.console && (
-                                    <NavPill active={activeDockPanel === 'console'} onClick={() => setActiveDockPanel('console')}>
+                                    <NavPill
+                                        active={bottomDockOpen && activeDockPanel === 'console'}
+                                        onClick={() => {
+                                            setActiveDockPanel('console');
+                                            setBottomDockOpen(true);
+                                        }}
+                                    >
                                         Console dock
                                     </NavPill>
                                 )}
-                                <span css={tw`ml-auto text-2xs tracking-wide text-neutral-600`}>
-                                    Problems scans open code only
+                                <span css={tw`ml-auto hidden tabular-nums text-neutral-500 lg:block`}>
+                                    Ln {cursor.line}, Col {cursor.ch}
+                                    {cursor.selectionLength > 0 ? ` · ${cursor.selectionLength} selected` : ''}
+                                    {active.status === 'ready' ? (dirty ? ' · Unsaved' : ' · Saved') : ''}
                                 </span>
+                                <span css={tw`hidden text-neutral-600 md:block`}>Ctrl+S to save</span>
                             </div>
-                            <div css={tw`min-h-0 flex-1 overflow-hidden`}>
-                                {activeDockPanel === 'files' && dockedPanes.files ? (
-                                    <QuickExplorer
-                                        uuid={uuid}
-                                        serverId={id}
-                                        currentPath={currentPath}
-                                        onOpenSplit={openSplitEditor}
-                                        actions={panelActions('files')}
-                                    />
-                                ) : activeDockPanel === 'console' && dockedPanes.console ? (
-                                    <QuickConsole actions={panelActions('console')} />
-                                ) : (
-                                    <ProblemList problems={problems} onProblemClick={jumpToProblem} />
-                                )}
-                            </div>
+                            {bottomDockOpen && (
+                                <div
+                                    css={tw`mt-1 flex min-h-0 flex-col overflow-hidden rounded-lg border`}
+                                    style={{
+                                        height: activeDockPanel === 'console' && dockedPanes.console ? 'min(36rem, calc(100vh - 18rem))' : activeDockPanel === 'files' && dockedPanes.files ? '28rem' : '18rem',
+                                        borderColor: bubbleDrag ? 'rgba(176, 170, 160, 0.52)' : 'var(--el7-border-soft)',
+                                        background: '#0a0908',
+                                    }}
+                                >
+                                    <div css={tw`min-h-0 flex-1 overflow-hidden`}>
+                                        {activeDockPanel === 'files' && dockedPanes.files ? (
+                                            <QuickExplorer
+                                                uuid={uuid}
+                                                openFile={(path) => open(path)}
+                                                currentPath={currentPath}
+                                                onOpenSplit={openSplitEditor}
+                                                actions={panelActions('files')}
+                                            />
+                                        ) : activeDockPanel === 'console' && dockedPanes.console ? (
+                                            <QuickConsole actions={panelActions('console')} />
+                                        ) : (
+                                            <ProblemList problems={problems} onProblemClick={jumpToProblem} />
+                                        )}
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     </div>
                 </div>
-            )}
         </PageContentBlock>
     );
 };

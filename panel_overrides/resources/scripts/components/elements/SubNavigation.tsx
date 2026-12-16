@@ -58,16 +58,29 @@ const Inner = styled.div`
     }
 
     @media (max-width: 640px) {
+        ${tw`px-2 py-2`}
+
         > div {
-            ${tw`gap-1.5`};
+            ${tw`gap-1`}
         }
 
         a {
-            ${tw`px-3 py-2 text-xs`};
+            ${tw`px-2 py-2 text-[11px]`};
             min-height: 2.5rem;
             display: inline-flex;
             align-items: center;
             border-radius: 7px;
+        }
+    }
+
+    @media (max-width: 400px) {
+        > div {
+            gap: 0.18rem;
+        }
+
+        a {
+            padding-left: 0.38rem;
+            padding-right: 0.38rem;
         }
     }
 `;

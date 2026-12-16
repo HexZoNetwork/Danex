@@ -20,7 +20,7 @@ def main() -> int:
         assert f"'{kind}'" in preview, f"preview kind missing: {kind}"
 
     manager = read(FILES / "FileManagerContainer.tsx")
-    for token in ("Search this directory", "Sort: Modified", "visibleCount", "FilePreviewModal", "isPreviewable"):
+    for token in ("Search this directory", "Filter this folder", "value={'modified'}", "visibleCount", "FilePreviewModal", "isPreviewable"):
         assert token in manager, f"file manager missing {token}"
 
     upload = read(FILES / "UploadButton.tsx")

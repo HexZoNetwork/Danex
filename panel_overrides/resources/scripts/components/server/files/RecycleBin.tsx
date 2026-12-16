@@ -1,0 +1,195 @@
+import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
+import Can from '@/components/elements/Can';
+import { ServerContext } from '@/state/server';
+import useFileManagerSwr from '@/plugins/useFileManagerSwr';
+import { cleanup, Entry, listBin, purge, restore } from './recycleFiles';
+
+const button = 'rounded-md border border-neutral-700 px-2.5 py-1.5 text-xs text-neutral-300 transition-colors hover:text-white';
+const size = (bytes: number) => `${(bytes / 1048576).toFixed(2)} MiB`;
+
+function Bin({ uuid }: { uuid: string }) {
+    const { mutate } = useFileManagerSwr();
+    const [open, setOpen] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const [entries, setEntries] = useState<Entry[]>([]);
+    const [limits, setLimits] = useState({ days: 30, mib: 0 });
+    const key = `recycle-bin:${uuid}`;
+    const candidates = cleanup(entries, limits.days, limits.mib);
+    const used = entries.reduce((sum, item) => sum + (item.directory ? 0 : item.bytes), 0);
+
+    const refresh = async (action?: () => Promise<void>) => {
+        setBusy(true);
+        setError('');
+        try {
+            if (action) await action();
+        } catch (e) {
+            setError(e instanceof Error ? e.message : 'File operation failed.');
+        } finally {
+            if (action) mutate();
+        }
+        try {
+            setEntries(await listBin(uuid));
+        } catch {
+            setEntries([]);
+            setError('Unable to read /.recycle-bin. Check permissions and refresh.');
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const show = () => {
+        try {
+            const saved = JSON.parse(localStorage.getItem(key) || 'null');
+            if (saved && [saved.days, saved.mib].every((n) => Number.isSafeInteger(n) && n >= 0)) {
+                setLimits({ days: saved.days, mib: saved.mib });
+            }
+        } catch {
+            /* Browser storage is optional. */
+        }
+        setOpen(true);
+        refresh();
+    };
+
+    const remove = (items: Entry[]) => {
+        if (
+            window.confirm(
+                `Permanently delete ${items.length} item(s)? This cannot be undone.\n${items
+                    .slice(0, 10)
+                    .map((item) => item.path)
+                    .join('\n')}`
+            )
+        ) {
+            refresh(() => purge(uuid, items));
+        }
+    };
+
+    return (
+        <>
+            <button type="button" className={`${button} danex-toolbar-btn`} onClick={show}>
+                Recycle Bin
+            </button>
+            {open &&
+                createPortal(
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-70 p-4">
+                        <section
+                            role="dialog"
+                            aria-modal="true"
+                            aria-label="Recycle Bin"
+                            className="w-full max-w-2xl overflow-auto rounded-xl p-5 text-sm text-neutral-200"
+                            style={{ background: '#181613', maxHeight: '90vh' }}
+                        >
+                            <div className="flex items-center gap-2">
+                                <h3 className="mr-auto text-lg font-semibold">Recycle Bin</h3>
+                                <button type="button" className={button} disabled={busy} onClick={() => refresh()}>
+                                    Refresh
+                                </button>
+                                <button type="button" className={button} disabled={busy} onClick={() => setOpen(false)}>
+                                    Close
+                                </button>
+                            </div>
+                            <p className="my-3">
+                                {entries.length} items in /.recycle-bin · {size(used)} excluding folders. Recycled items
+                                still use server disk space.
+                            </p>
+                            <Can action="file.delete">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    {(['days', 'mib'] as const).map((field) => (
+                                        <label key={field}>
+                                            {field === 'days' ? 'Retention (days)' : 'File storage (MiB)'}
+                                            <input
+                                                className="ml-2 w-24 rounded bg-neutral-800 p-2"
+                                                type="number"
+                                                min="0"
+                                                value={limits[field]}
+                                                onChange={(event) => {
+                                                    const value = Number(event.target.value);
+                                                    if (!Number.isSafeInteger(value) || value < 0) return;
+                                                    const next = { ...limits, [field]: value };
+                                                    setLimits(next);
+                                                    try {
+                                                        localStorage.setItem(key, JSON.stringify(next));
+                                                    } catch {
+                                                        setError('Limits apply only for this session.');
+                                                    }
+                                                }}
+                                            />
+                                        </label>
+                                    ))}
+                                    <button
+                                        type="button"
+                                        className={button}
+                                        disabled={busy || !candidates.length}
+                                        onClick={() => remove(candidates)}
+                                    >
+                                        Clean up ({candidates.length})
+                                    </button>
+                                </div>
+                                <p className="my-2 text-xs">
+                                    Limits apply in this browser. Zero disables a limit. Cleanup permanently deletes
+                                    marked items after confirmation, oldest first. Folders use the age limit only.
+                                </p>
+                            </Can>
+                            {error && (
+                                <p role="alert" className="text-red-300">
+                                    {error}
+                                </p>
+                            )}
+                            {busy ? (
+                                <p role="status">Working…</p>
+                            ) : (
+                                !entries.length && !error && <p>Recycle Bin is empty.</p>
+                            )}
+                            {entries.map((item) => (
+                                <div
+                                    key={item.name}
+                                    className="flex flex-wrap items-center gap-2 border-t border-neutral-700 py-3"
+                                >
+                                    <div className="mr-auto break-all">
+                                        {item.path}
+                                        <br />
+                                        <small>
+                                            {new Date(item.time).toLocaleString()} ·{' '}
+                                            {item.directory ? 'Folder' : size(item.bytes)}
+                                            {candidates.includes(item) && ' · Marked for cleanup'}
+                                        </small>
+                                    </div>
+                                    <Can action="file.update">
+                                        <button
+                                            type="button"
+                                            className={button}
+                                            disabled={busy}
+                                            onClick={() => refresh(() => restore(uuid, item))}
+                                        >
+                                            Restore
+                                        </button>
+                                    </Can>
+                                    <Can action="file.delete">
+                                        <button
+                                            type="button"
+                                            className={button + ' text-red-300'}
+                                            disabled={busy}
+                                            onClick={() => remove([item])}
+                                        >
+                                            Delete permanently
+                                        </button>
+                                    </Can>
+                                </div>
+                            ))}
+                        </section>
+                    </div>,
+                    document.body
+                )}
+        </>
+    );
+}
+
+export default function RecycleBin() {
+    const uuid = ServerContext.useStoreState((state) => state.server.data!.uuid);
+    return (
+        <Can action="file.read">
+            <Bin key={uuid} uuid={uuid} />
+        </Can>
+    );
+}

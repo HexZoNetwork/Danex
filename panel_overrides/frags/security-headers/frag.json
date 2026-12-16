@@ -2,10 +2,12 @@
     "id": "security-headers",
     "name": "Security Headers",
     "version": "1.0.0",
+    "schemaVersion": 2,
     "type": "security",
     "description": "Adds baseline hardening headers to every web response.",
     "author": "Danex",
     "priority": 20,
+    "capabilities": ["headers"],
     "headers": {
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",

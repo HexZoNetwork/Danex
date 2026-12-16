@@ -11,7 +11,7 @@ export type EditorSelection = {
 export type AiEditorBridge = {
     get: () => string | null;
     set: (content: string) => void;
-    save: () => void;
+    save: (source?: 'editor' | 'ai') => void;
     filename?: string;
     isDirty?: () => boolean;
     selection?: () => EditorSelection | null;

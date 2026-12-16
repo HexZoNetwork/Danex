@@ -5,6 +5,8 @@ namespace Pterodactyl\Http\Controllers\Api\Client\Servers;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Response;
 use Pterodactyl\Models\Server;
+use Pterodactyl\Models\Permission;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Log;
 use Pterodactyl\Facades\Activity;
@@ -15,6 +17,7 @@ use Pterodactyl\Services\Nodes\NodeJWTService;
 use Pterodactyl\Repositories\Wings\DaemonFileRepository;
 use Pterodactyl\Transformers\Api\Client\FileObjectTransformer;
 use Pterodactyl\Http\Controllers\Api\Client\ClientApiController;
+use Pterodactyl\Http\Requests\Api\Client\ClientApiRequest;
 use Pterodactyl\Http\Requests\Api\Client\Servers\Files\CopyFileRequest;
 use Pterodactyl\Http\Requests\Api\Client\Servers\Files\PullFileRequest;
 use Pterodactyl\Http\Requests\Api\Client\Servers\Files\ListFilesRequest;
@@ -269,12 +272,108 @@ class FileController extends ClientApiController
         ];
     }
 
+    public function history(GetFileContentsRequest $request, Server $server): JsonResponse
+    {
+        $this->assertAllowedPath($request->get('file'));
+        $file = $this->toDaemonPath($request->get('file'));
+        return new JsonResponse(
+            FileRevisions::read($server->id, (int) $request->user()->id, $file),
+            200,
+            ['Cache-Control' => 'private, no-store']
+        );
+    }
+
+    public function edits(ClientApiRequest $request, Server $server): JsonResponse
+    {
+        $this->authorize(Permission::ACTION_ACTIVITY_READ, $server);
+        $this->authorize(Permission::ACTION_FILE_READ, $server);
+
+        $page = max(1, (int) $request->query('page', 1));
+        $perPage = min(100, max(1, (int) $request->query('per_page', 25)));
+
+        return new JsonResponse(
+            FileRevisions::listForServer($server->id, $perPage, $page),
+            200,
+            ['Cache-Control' => 'private, no-store']
+        );
+    }
+
+    public function restoreEdit(ClientApiRequest $request, Server $server, int $revision): JsonResponse
+    {
+        $this->authorize(Permission::ACTION_FILE_UPDATE, $server);
+        $this->authorize(Permission::ACTION_FILE_READ_CONTENT, $server);
+
+        $row = FileRevisions::findForServer($server->id, $revision);
+        abort_if($row === null, 404, 'That saved edit is no longer available.');
+
+        $file = $this->toDaemonPath($row->path);
+        $this->assertAllowedPath($file);
+
+        $repo = $this->fileRepository->setServer($server);
+        $changed = false;
+        Cache::lock('editor-write:'.$server->uuid, 60)->block(5, function () use ($request, $row, $file, $repo, $server, &$changed) {
+            try {
+                $current = $repo->getContent($file, config('pterodactyl.files.max_edit_size'));
+            } catch (DaemonConnectionException $exception) {
+                if ($exception->getStatusCode() !== 404) {
+                    throw $exception;
+                }
+                $current = null;
+            }
+
+            if ($current === $row->content) {
+                return;
+            }
+
+            if ($current !== null) {
+                FileRevisions::snapshot(
+                    $server->id,
+                    (int) $request->user()->id,
+                    $file,
+                    $current,
+                    'restore'
+                );
+            }
+
+            $repo->putContent($file, $row->content);
+            $changed = true;
+        });
+
+        if ($changed) {
+            Activity::event('server:file.restore')->property('file', $file)->log();
+        }
+
+        return new JsonResponse(['path' => $file, 'unchanged' => !$changed], 200);
+    }
+
     public function write(WriteFileContentRequest $request, Server $server): JsonResponse
     {
         $this->assertAllowedPath($request->get('file'));
         $file = $this->toDaemonPath($request->get('file'));
 
-        $this->fileRepository->setServer($server)->putContent($file, $request->getContent());
+        $expected = $request->header('X-Editor-Base');
+        $source = $request->header('X-Editor-Source', 'editor');
+        $source = in_array($source, ['editor', 'ai'], true) ? $source : 'editor';
+        $repo = $this->fileRepository->setServer($server);
+        Cache::lock('editor-write:'.$server->uuid, 60)->block(5, function () use ($request, $expected, $source, $file, $repo, $server) {
+            if ($expected === 'new') {
+                abort_unless($request->user()->can(Permission::ACTION_FILE_CREATE, $server), 403);
+                $names = array_column($repo->getDirectory(dirname($file)), 'name');
+                abort_if(in_array(basename($file), $names, true), 409, 'File already exists. Choose another name.');
+            } elseif ($expected !== null) {
+                abort_unless($request->user()->can(Permission::ACTION_FILE_READ_CONTENT, $server), 403);
+                $current = $repo->getContent($file, config('pterodactyl.files.max_edit_size'));
+                if (!FileRevisions::matches($expected, $current)) {
+                    return false;
+                }
+                if ($current !== $request->getContent()) {
+                    FileRevisions::snapshot($server->id, (int) $request->user()->id, $file, $current, $source);
+                }
+            }
+            $repo->putContent($file, $request->getContent());
+
+            return true;
+        }) || abort(409, 'File changed on the server. Review the changes before saving.');
 
         Activity::event('server:file.write')->property('file', $file)->log();
 

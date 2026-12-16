@@ -2,7 +2,7 @@
 
 Frags are small, manifest-driven extensions for the Danex panel. A Frag lives in `frags/<id>/`, is described by `frag.json`, and is controlled from **Admin -> Frags**.
 
-A Frag is not limited to one trick. Every Frag type can register CSS/JS assets, inject HTML or PHP into panel pages, read saved settings, serve admin pages, run boot code, and register authenticated admin routes. The `type` field describes the Frag's main purpose; it does not restrict what the Frag can do.
+A Frag is not limited to one trick. Every Frag type can register CSS/JS assets, inject HTML or PHP into panel pages, read saved settings, serve admin pages, run boot code, register scoped routes, and use lifecycle hooks. The `type` field describes the Frag's main purpose; it does not restrict what the Frag can do.
 
 ## How a Frag runs
 
@@ -11,7 +11,7 @@ A Frag is not limited to one trick. Every Frag type can register CSS/JS assets, 
 3. Enabled Frags are ordered by `priority` (lowest first, then by id).
 4. Assets are registered for `@fragsStyles` and `@fragsScripts`.
 5. Each enabled Frag's `boot` file runs.
-6. Each enabled Frag's `routes` file is loaded as an authenticated admin route group.
+6. Each enabled Frag's `routes` files are loaded in the admin, client, or public scope declared by the manifest.
 7. When a page renders, injection files run at the requested hook target.
 8. Admin views and menu entries are exposed for Frags that declare them.
 
@@ -59,16 +59,42 @@ Only `frag.json` is required. Every path in the manifest must resolve inside the
   "id": "my-frag",
   "name": "My Frag",
   "version": "1.0.0",
-  "type": "theme",
+  "schemaVersion": 2,
+  "type": "plugin",
   "description": "What this Frag does.",
   "author": "You",
   "priority": 10,
+  "capabilities": [
+    "assets", "inject", "headers", "boot",
+    "routes.admin", "routes.client", "routes.public",
+    "admin", "settings", "lifecycle", "migrations", "commands"
+  ],
+  "requires": {
+    "danex": ">=1.15.0",
+    "other-frag": ">=1.0.0"
+  },
+  "conflicts": ["legacy-frag"],
+  "provides": ["my-virtual-feature"],
   "settings": {
-    "accent": "#7cd8ff"
+    "accent": "#7cd8ff",
+    "apiKey": "replace-me"
+  },
+  "settingsSchema": {
+    "accent": {
+      "type": "color",
+      "label": "Accent",
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "default": "#7cd8ff"
+    },
+    "apiKey": {
+      "type": "string",
+      "label": "API key",
+      "secret": true
+    }
   },
   "assets": {
     "css": ["theme.css"],
-    "js": ["theme.js"]
+    "js": [{"path": "theme.js", "defer": true}]
   },
   "inject": {
     "head": ["inject/head.html"],
@@ -78,15 +104,30 @@ Only `frag.json` is required. Every path in the manifest must resolve inside the
     "X-Content-Type-Options": "nosniff"
   },
   "boot": "boot.php",
-  "routes": "routes.php",
+  "routes": {
+    "admin": "routes/admin.php",
+    "client": "routes/client.php",
+    "public": "routes/public.php"
+  },
   "admin": {
     "view": "admin/view.php",
     "permission": "frags.view",
+    "managePermission": "frags.manage",
     "menu": {
       "label": "My Frag",
-      "icon": "fa-puzzle-piece"
+      "icon": "fa-puzzle-piece",
+      "group": "Tools",
+      "order": 20
     }
-  }
+  },
+  "lifecycle": {
+    "install": "lifecycle/install.php",
+    "upgrade": "lifecycle/upgrade.php",
+    "uninstall": "lifecycle/uninstall.php",
+    "health": "lifecycle/health.php"
+  },
+  "migrations": ["migrations/001-create-table.php"],
+  "commands": ["commands/cleanup.php"]
 }
 ```
 
@@ -94,21 +135,31 @@ Only `frag.json` is required. Every path in the manifest must resolve inside the
 | :-- | :--: | :-- | :-- |
 | `id` | Yes | string | Lowercase slug, 2-64 chars, `[a-z0-9._-]`, starts with a letter or digit. Must match the directory name. |
 | `name` | Yes | string | Display name. |
-| `version` | Yes | string | Free-form version string. |
+| `version` | Yes | string | Semver string, such as `1.2.3` or `1.2.3-beta.1`. |
+| `schemaVersion` | No | integer | `1` or `2`; defaults to `1`. Schema `2` requires explicit `capabilities` for every declared field. |
 | `type` | Yes | string | `theme`, `security`, `tool`, or `plugin`. |
+| `capabilities` | Varies | string[] | Declared capabilities. Required for schema `2`; allowed values: `assets`, `inject`, `headers`, `boot`, `routes.admin`, `routes.client`, `routes.public`, `admin`, `settings`, `lifecycle`, `migrations`, `commands`. |
 | `description` | No | string | Short description for the Frags list. |
 | `author` | No | string | Author or maintainer. |
 | `priority` | No | integer | `0`-`1000`, default `10`. Lower runs first. |
+| `requires` | No | object | Package (`danex`, `pterodactyl`, or Frag id) to semver range. Supports `>=`, `<=`, `>`, `<`, `=`, `^`, `~`, and space-separated compound ranges. |
+| `conflicts` | No | string[] or object | Frag ids or id-to-range map that must not be enabled together. |
+| `provides` | No | string[] | Virtual Frag ids and features supplied by this Frag. |
 | `settings` | No | object | Default settings merged with saved values. |
-| `assets.css` | No | string[] | Stylesheets served from the Frag. |
-| `assets.js` | No | string[] | Scripts served from the Frag. |
+| `settingsSchema` | No | object | Per-key setting definitions: `type`, `label`, `help`, `placeholder`, `default`, `required`, `secret`, `pattern`, `min`, `max`, `options`. Types: `string`, `text`, `integer`, `number`, `boolean`, `select`, `json`, `color`, `url`, `email`, `password`. |
+| `assets.css` | No | array | Stylesheets served from the Frag as paths or objects `{path, media, integrity, crossorigin, nonce}`. |
+| `assets.js` | No | array | Scripts served from the Frag as paths or objects `{path, defer, async, module, nomodule, integrity, crossorigin, nonce}`. |
 | `inject` | No | object | HTML/PHP files by hook target. |
-| `headers` | No | object | Response headers for `security` Frags. |
+| `headers` | No | object | Response headers for `security` Frags. Names must match `[A-Za-z0-9-]{1,64}`. |
 | `boot` | No | string | PHP file run when the Frag is enabled. |
-| `routes` | No | string | PHP route file loaded under the Frag's admin prefix. |
+| `routes` | No | string or object | PHP route file(s). A string loads the admin scope; an object may declare `admin`, `client`, and `public`. |
 | `admin.view` | No | string | PHP view served at `/admin/frags/<id>`. |
 | `admin.permission` | No | string | Permission required to open the view and see the menu entry. |
-| `admin.menu` | No | object | Sidebar entry: `label` and optional Font Awesome `icon`. Requires `admin.view`. |
+| `admin.managePermission` | No | string | Extra permission required to manage this Frag. |
+| `admin.menu` | No | object | Sidebar entry: `label`, optional `icon`, `group`, and `order` (`0`-`1000`). Requires `admin.view`. |
+| `lifecycle` | No | object | Event-to-PHP-file map. Events: `install`, `upgrade`, `uninstall`, `health`. |
+| `migrations` | No | string or string[] | Directory of `*.php` migration files or an explicit list. Each file is tracked by SHA-256 and runs once per hash. |
+| `commands` | No | string or string[] | PHP file(s) returning an array of Artisan commands to register when the Frag boots. |
 
 `admin.menu.icon` must be a Font Awesome class such as `fa-signal` or `fa-puzzle-piece`. If omitted, `fa-puzzle-piece` is used.
 
@@ -212,15 +263,23 @@ Example manifest defaults:
 }
 ```
 
+`settingsSchema` describes and validates each setting. Supported types are `string`, `text`, `integer`, `number`, `boolean`, `select`, `json`, `color`, `url`, `email`, and `password`. A definition may also declare `label`, `help`, `placeholder`, `default`, `required`, `secret`, `pattern`, `min`, `max`, and `options` (for `select`). Invalid saved values or defaults are rejected.
+
+Settings with `"secret": true` are encrypted at rest with the panel application key and stored as a `__encrypted` value. PHP code still receives the decrypted value in `$settings`; the admin UI shows only whether a secret is present.
+
 Edit saved settings from **Admin -> Frags -> Settings**. The form accepts a JSON object. Invalid JSON is rejected. The defaults in `frag.json` are restored when the saved file is removed.
 
 ## Routes
 
-A `routes` file is loaded as an authenticated admin route group:
+`routes` may be a single PHP file (loaded in the admin scope) or an object with any of three scopes:
 
-- Prefix: `/admin/frags/<id>`
-- Name prefix: `frags.<id>.`
-- Middleware: `web`, `auth.session`, `RequireTwoFactorAuthentication`, `AdminAuthenticate`
+| Scope | Prefix | Middleware | Route name prefix |
+| :-- | :-- | :-- | :-- |
+| `admin` | `/admin/frags/<id>` | `web`, `auth.session`, `RequireTwoFactorAuthentication`, `AdminAuthenticate` | `frags.<id>.` |
+| `client` | `/frags/client/<id>` | `web`, `auth.session`, `RequireTwoFactorAuthentication` | `frags.<id>.client.` |
+| `public` | `/frags/public/<id>` | `web` | `frags.<id>.public.` |
+
+Schema `2` manifests must declare the matching `routes.admin`, `routes.client`, or `routes.public` capability for each scope they use. Client routes run for authenticated panel users; public routes are unauthenticated and must validate their own input.
 
 The route file receives `$frag`, `$manager`, `$hooks`, `$assets`, and `$settings` in scope.
 
@@ -443,6 +502,24 @@ Only `security` Frags contribute headers. Header names must use letters, digits,
 - Asset serving cap: 8 MB per file
 - Injection output cap: 8 MB per target
 
+## Lifecycle, migrations, and commands
+
+Frag packages can ship install hooks, schema migrations, and Artisan commands. The package flow is:
+
+1. Inspect the ZIP (path safety, file count, expanded size, symlink rejection) and validate the manifest.
+2. Verify the optional Ed25519 `frag.sig` signature. `require_signature` rejects unsigned packages, and any invalid signature is always rejected.
+3. Back up an existing installation on upgrade, then move the new files into `frags/<id>`.
+4. Check dependencies (`requires`, conflicts, provided virtual ids) when enabling.
+5. Run unapplied migrations. Each migration file is recorded by SHA-256 in `storage/app/frags/installed.json`; unchanged files are not run again.
+6. Run lifecycle `install` (or `upgrade` for an existing Frag), then `health`.
+7. Any exception in steps 4-6 rolls back the directory and lock entry to the previous version.
+
+Lifecycle files receive `$frag`, `$manager`, `$hooks`, `$assets`, `$settings`, `$event`, and `$context`. Returning `false` or `['ok' => false]` fails the event. `uninstall` runs on removal; a dependent Frag that is still enabled blocks removal unless `force` is used.
+
+Upgrades must use a higher semver version. `allow_downgrade` and `force` are programmatic SDK/manager options; the admin update button always installs a strictly newer version. Every install, upgrade, rollback, removal, and lifecycle failure is written to `storage/app/frags/audit.log` or `storage/app/frags/errors.json`, and the last five backups per Frag are kept. `safe-mode` disables all Frag execution, while `verify` revalidates installed Frags.
+
+`commands` files are required when the Frag boots and should return an array of Artisan command class names for `Artisan::starting`. `boot` and command failures are recorded as runtime errors and do not take down the panel.
+
 ## SDK
 
 The companion SDK at `SDK-Danex` provides a zero-dependency CLI:
@@ -457,12 +534,16 @@ danex-frags list --panel /var/www/pterodactyl
 
 The validator checks:
 
-- manifest shape, id, name, version, and type
-- asset paths and extensions
+- manifest shape, id, name, semver version, schemaVersion, and type
+- schemaVersion 2 capability declarations for every declared field
+- asset paths, object attributes, extensions, and SRI values
 - injection targets, paths, and source extensions
-- priority range and settings type
+- priority range and settings types
+- `settingsSchema` definitions, defaults, patterns, options, and secret flags
 - header names and CRLF values
-- boot, routes, admin view, admin permission, and admin menu fields
+- boot, routes scopes, admin view, admin permissions, and admin menu fields
+- requires, conflicts, and provides declarations
+- lifecycle events, migration files/directories, and command files
 - path safety for every declared file
 
 `pack` includes nested files such as `inject/` and `admin/` in the ZIP. `install` copies the Frag and leaves it disabled until an administrator enables it.

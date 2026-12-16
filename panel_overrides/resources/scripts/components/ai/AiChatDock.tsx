@@ -37,6 +37,7 @@ import {
 } from '@/api/ai/aiChat';
 import type { AiConfig, AiEvent, AiProfile, AiSession, AiSessionMeta, AiSkill, AiToolCall } from '@/api/ai/aiChat';
 import { executeClientTool } from '@/components/ai/bridge';
+import { editorReviewPrompt, readEditorSnapshot, type EditorReviewMode } from '@/components/ai/editorReview';
 
 type Position = { x: number; y: number };
 type Size = { w: number; h: number };
@@ -178,7 +179,7 @@ const summarizeTools = (tools: ToolChip[]) => {
     return `${names.join(' · ')}${counts.size > 4 ? ' · …' : ''}`;
 };
 
-const Panel = styled.div`
+const Panel = styled.div.attrs({ className: 'hexai-panel' })`
     position: fixed;
     z-index: 9998;
     display: flex;
@@ -192,7 +193,7 @@ const Panel = styled.div`
     box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
 `;
 
-const Head = styled.div`
+const Head = styled.div.attrs({ className: 'hexai-head' })`
     display: flex;
     align-items: center;
     gap: 10px;
@@ -268,7 +269,7 @@ const IconButton = styled.button`
     }
 `;
 
-const Tabs = styled.div`
+const Tabs = styled.div.attrs({ className: 'hexai-tabs' })`
     display: flex;
     gap: 4px;
     padding: 7px 10px;
@@ -864,7 +865,18 @@ const Resize = styled.div`
     );
 `;
 
-const Launcher = styled.button<{ left: number; top: number; live?: boolean }>`
+const defaultBubblePos = (): Position => {
+    if (typeof window === 'undefined') return { x: 0, y: 0 };
+    const mobile = window.innerWidth <= 700;
+    const size = mobile ? 46 : 54;
+    const margin = mobile ? 14 : 18;
+    return {
+        x: Math.max(8, window.innerWidth - size - margin),
+        y: Math.max(8, window.innerHeight - size - margin),
+    };
+};
+
+const Launcher = styled.button.attrs({ className: 'hexai-launcher' })<{ left: number; top: number; live?: boolean }>`
     position: fixed;
     z-index: 9999;
     left: ${(props) => `${props.left}px`};
@@ -1614,14 +1626,17 @@ const AiChatDock = () => {
     const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 700);
     const [panelPos, setPanelPos] = useState<Position | null>(null);
     const [panelSize, setPanelSize] = useState<Size>({ w: 420, h: 620 });
-    const [bubblePos, setBubblePos] = useState<Position>(() => ({
-        x: typeof window === 'undefined' ? 0 : Math.max(8, window.innerWidth - 72),
-        y: typeof window === 'undefined' ? 0 : Math.max(8, window.innerHeight - 92),
-    }));
+    const [bubblePos, setBubblePos] = useState<Position>(defaultBubblePos);
+    const [editorPath, setEditorPath] = useState<string | null>(() =>
+        typeof window !== 'undefined' && typeof window.__HEX_AI_EDITOR__?.filename === 'string'
+            ? window.__HEX_AI_EDITOR__.filename
+            : null
+    );
 
     const abortRef = useRef<AbortController | null>(null);
     const dragRef = useRef<{ dx: number; dy: number } | null>(null);
     const bubbleDragRef = useRef<{ sx: number; sy: number; x: number; y: number; moved: boolean } | null>(null);
+    const bubbleMovedRef = useRef(false);
     const resizeRef = useRef<{ sx: number; sy: number; w: number; h: number } | null>(null);
     const scrollRef = useRef<HTMLDivElement | null>(null);
     const inputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -1632,6 +1647,21 @@ const AiChatDock = () => {
     const answeredQuestionsRef = useRef<Set<string>>(new Set());
 
     const maxSteps = config?.maxSteps || 150;
+
+    useEffect(() => {
+        const syncEditor = () => {
+            const filename = window.__HEX_AI_EDITOR__?.filename;
+            setEditorPath(typeof filename === 'string' && filename ? filename : null);
+        };
+        const onEditor = (event: Event) => {
+            const detail = (event as CustomEvent<{ open?: boolean; path?: string }>).detail;
+            if (detail?.open && typeof detail.path === 'string') setEditorPath(detail.path);
+            else syncEditor();
+        };
+        window.addEventListener('danex:editor', onEditor);
+        syncEditor();
+        return () => window.removeEventListener('danex:editor', onEditor);
+    }, []);
 
     const scrollToEnd = useCallback(() => {
         const node = scrollRef.current;
@@ -2044,6 +2074,26 @@ const AiChatDock = () => {
         [applyStreamEvent, config, questionRequest, refreshSessions, sessionBytes, sessionId, step, streaming]
     );
 
+    const runReview = useCallback(
+        (mode: EditorReviewMode) => {
+            if (!config?.enabled || streaming) return;
+            try {
+                const prompt = editorReviewPrompt(mode, readEditorSnapshot());
+                setTab('chat');
+                setOpen(true);
+                void send(prompt.message);
+            } catch (error) {
+                setTab('chat');
+                setOpen(true);
+                setItems((prev) => [
+                    ...prev,
+                    { id: uid(), kind: 'error', text: error instanceof Error ? error.message : String(error) },
+                ]);
+            }
+        },
+        [config?.enabled, send, streaming]
+    );
+
     const resumeSession = useCallback(
         async (id: string, after: number) => {
             const turn = turnRef.current + 1;
@@ -2220,10 +2270,17 @@ const AiChatDock = () => {
                     y: clamp(prev.y, 8, Math.max(8, window.innerHeight - 240)),
                 };
             });
-            setBubblePos((prev) => ({
-                x: clamp(prev.x, 8, Math.max(8, window.innerWidth - 64)),
-                y: clamp(prev.y, 8, Math.max(8, window.innerHeight - 64)),
-            }));
+            setBubblePos((prev) => {
+                if (!bubbleMovedRef.current) {
+                    return defaultBubblePos();
+                }
+
+                const size = window.innerWidth <= 700 ? 46 : 54;
+                return {
+                    x: clamp(prev.x, 8, Math.max(8, window.innerWidth - size - 8)),
+                    y: clamp(prev.y, 8, Math.max(8, window.innerHeight - size - 8)),
+                };
+            });
         };
         window.addEventListener('resize', onResize);
 
@@ -2439,9 +2496,11 @@ const AiChatDock = () => {
         const dy = event.clientY - state.sy;
         if (Math.abs(dx) > 4 || Math.abs(dy) > 4) state.moved = true;
         if (!state.moved) return;
+        bubbleMovedRef.current = true;
+        const size = window.innerWidth <= 700 ? 46 : 54;
         setBubblePos({
-            x: clamp(state.x + dx, 8, Math.max(8, window.innerWidth - 62)),
-            y: clamp(state.y + dy, 8, Math.max(8, window.innerHeight - 62)),
+            x: clamp(state.x + dx, 8, Math.max(8, window.innerWidth - size - 8)),
+            y: clamp(state.y + dy, 8, Math.max(8, window.innerHeight - size - 8)),
         });
     };
 
@@ -2469,7 +2528,7 @@ const AiChatDock = () => {
 
     return (
         <>
-            {!open && (
+            {!open && !(isMobile && editorPath) && (
                 <Launcher
                     left={bubblePos.x}
                     top={bubblePos.y}
@@ -2614,6 +2673,53 @@ const AiChatDock = () => {
                                             </span>
                                         )}
                                     </StepBar>
+                                    {config?.enabled && editorPath && (
+                                        <div
+                                            aria-label={'Review the open editor in chat'}
+                                            style={{
+                                                display: 'flex',
+                                                flexWrap: 'wrap',
+                                                alignItems: 'center',
+                                                gap: 6,
+                                                marginBottom: 7,
+                                            }}
+                                        >
+                                            <span
+                                                title={`Review ${editorPath} in chat`}
+                                                style={{
+                                                    flex: '1 1 100%',
+                                                    overflow: 'hidden',
+                                                    textOverflow: 'ellipsis',
+                                                    whiteSpace: 'nowrap',
+                                                    color: '#857f75',
+                                                    fontSize: 10,
+                                                }}
+                                            >
+                                                Review {editorPath} in chat
+                                            </span>
+                                            {(
+                                                [
+                                                    ['explain', 'Explain selection'],
+                                                    ['fix', 'Fix selection'],
+                                                    ['review', 'Review file'],
+                                                ] as Array<[EditorReviewMode, string]>
+                                            ).map(([mode, label]) => (
+                                                <Prompt
+                                                    key={mode}
+                                                    type={'button'}
+                                                    onClick={() => runReview(mode)}
+                                                    disabled={streaming}
+                                                    style={{
+                                                        padding: '4px 8px',
+                                                        fontSize: 10.5,
+                                                        opacity: streaming ? 0.5 : 1,
+                                                    }}
+                                                >
+                                                    {label}
+                                                </Prompt>
+                                            ))}
+                                        </div>
+                                    )}
                                     <InputRow>
                                         <Input
                                             ref={inputRef}

@@ -2,10 +2,12 @@
     "id": "fleet-stats",
     "name": "Fleet Stats",
     "version": "1.0.0",
+    "schemaVersion": 2,
     "type": "tool",
     "description": "A small admin tool showing fleet totals.",
     "author": "Danex",
     "priority": 20,
+    "capabilities": ["admin", "settings"],
     "settings": {
         "refreshSeconds": 30
     },

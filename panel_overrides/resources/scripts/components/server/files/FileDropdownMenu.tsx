@@ -14,6 +14,7 @@ import {
 import { FileObject } from '@/api/server/files/loadDirectory';
 import { ServerContext } from '@/state/server';
 import http from '@/api/http';
+import { folder, recycleFiles } from './recycleFiles';
 import useFileManagerSwr from '@/plugins/useFileManagerSwr';
 import useFlash from '@/plugins/useFlash';
 import { join } from 'pathe';
@@ -181,7 +182,7 @@ const FileDropdownMenu = ({ file }: { file: FileObject }) => {
     const archive = () => run('Creating archive...', () => http.post(`${apiPath}/compress`, { root: directory, files: [file.name] }));
     const unarchive = () => run('Extracting archive...', () => http.post(`${apiPath}/decompress`, { root: directory, file: file.name }));
     const remove = () => {
-        if (!window.confirm(`Delete ${file.name}? This cannot be undone.`)) return;
+        if (!window.confirm(`Permanently delete ${file.name}? This cannot be undone.`)) return;
         run('Deleting file...', () => http.post(`${apiPath}/delete`, { root: directory, files: [file.name] }));
     };
 
@@ -258,7 +259,14 @@ const FileDropdownMenu = ({ file }: { file: FileObject }) => {
                             </Can>
                         )}
                         <Can action={'file.delete'}>
-                            <Row icon={faTrashAlt} label={'Delete'} onClick={remove} danger />
+                            {!directory.split('/').includes(folder) && file.name !== folder && (
+                                <Can action={['file.update', 'file.create']}>
+                                    <Row icon={faBoxOpen} label={'Move to Recycle Bin'} onClick={() =>
+                                        run('Moving to Recycle Bin...', () => recycleFiles(uuid, directory, [file.name]))
+                                    } />
+                                </Can>
+                            )}
+                            <Row icon={faTrashAlt} label={'Delete permanently'} onClick={remove} danger />
                         </Can>
                     </div>,
                     document.body
