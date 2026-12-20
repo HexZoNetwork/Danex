@@ -3331,8 +3331,59 @@ if root_loc != -1:
 PY
     fi
 
-    if [[ -n "${PANEL_NGINX_CONF}" && -f "${PANEL_NGINX_CONF}" ]] && ! grep -q "pteroprotect_server.conf" "${PANEL_NGINX_CONF}"; then
-        perl -0pi -e 's/server_name\s+([^;]+);\n/server_name $1;\n\n    include \/etc\/nginx\/snippets\/pteroprotect_server.conf;\n/' "${PANEL_NGINX_CONF}"
+    if [[ -n "${PANEL_NGINX_CONF}" && -f "${PANEL_NGINX_CONF}" ]]; then
+        python3 - "${PANEL_NGINX_CONF}" <<'PY'
+import pathlib
+import re
+import sys
+
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+out = []
+pos = 0
+for m in re.finditer(r'\bserver\s*\{', text):
+    if m.start() < pos:
+        continue
+    depth = 0
+    i = m.end() - 1
+    quote = None
+    end = None
+    while i < len(text):
+        ch = text[i]
+        if quote:
+            if ch == "\\":
+                i += 1
+            elif ch == quote:
+                quote = None
+        elif ch in ("'", '"'):
+            quote = ch
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                end = i + 1
+                break
+        i += 1
+    if end is None:
+        continue
+    block = text[m.start():end]
+    if "auth_request /__pteroprotect/" in block and "pteroprotect_server.conf" not in block:
+        include = "    include /etc/nginx/snippets/pteroprotect_server.conf;\n"
+        sm = re.search(r'(?m)^([ \t]*)server_name\s+[^;]+;\n', block)
+        if sm:
+            insert_at = sm.end()
+            block = block[:insert_at] + include + block[insert_at:]
+        else:
+            insert_at = block.find("\n") + 1
+            block = block[:insert_at] + include + block[insert_at:]
+        out.append(text[pos:m.start()])
+        out.append(block)
+        pos = end
+if out:
+    out.append(text[pos:])
+    path.write_text("".join(out))
+PY
     fi
 
     if [[ -n "${PANEL_NGINX_CONF}" && -f "${PANEL_NGINX_CONF}" ]]; then

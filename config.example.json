@@ -198,7 +198,6 @@
       "tail_logs"
     ],
     "create_panel_web_enabled": false,
-    "create_panel_auto_suspend_enabled": true,
     "create_panel_allowed_user_ids": [
       1
     ],

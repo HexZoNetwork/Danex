@@ -15,15 +15,13 @@ use Pterodactyl\Models\User;
 use Pterodactyl\Exceptions\Service\Deployment\NoViableAllocationException;
 use Pterodactyl\Exceptions\Service\Deployment\NoViableNodeException;
 use Pterodactyl\Services\Servers\ServerCreationService;
-use Pterodactyl\Services\Servers\SuspensionService;
 use Pterodactyl\Support\Security\CreatePanelEntitlement;
 use Throwable;
 
 class CreatePanelController extends ClientApiController
 {
     public function __construct(
-        private ServerCreationService $serverCreationService,
-        private SuspensionService $suspensionService
+        private ServerCreationService $serverCreationService
     )
     {
         parent::__construct();
@@ -59,7 +57,6 @@ class CreatePanelController extends ClientApiController
 
         return new JsonResponse([
             'created' => $isLocked,
-            'auto_suspend_enabled' => $this->isCreatePanelAutoSuspendEnabled(),
             'eggs' => $eggs,
             'ram_options' => $ramOptions,
             'fixed' => [
@@ -201,22 +198,11 @@ class CreatePanelController extends ClientApiController
                 'start_on_completion' => true,
             ]);
 
-            $autoSuspended = false;
-            if ($this->isCreatePanelAutoSuspendEnabled()) {
-                try {
-                    $this->suspensionService->toggle($server, SuspensionService::ACTION_SUSPEND);
-                    $autoSuspended = true;
-                } catch (Throwable $exception) {
-                    report($exception);
-                }
-            }
-
             return new JsonResponse([
                 'data' => [
                     'server_id' => (int) $server->id,
                     'server_uuid' => (string) $server->uuid,
                     'server_identifier' => (string) $server->uuidShort,
-                    'auto_suspended' => $autoSuspended,
                 ],
             ], 201);
         } catch (NoViableNodeException|NoViableAllocationException $exception) {
@@ -290,13 +276,6 @@ class CreatePanelController extends ClientApiController
         $network = $this->networkConfig();
 
         return (bool) ($network['create_panel_web_enabled'] ?? false);
-    }
-
-    private function isCreatePanelAutoSuspendEnabled(): bool
-    {
-        $network = $this->networkConfig();
-
-        return (bool) ($network['create_panel_auto_suspend_enabled'] ?? true);
     }
 
     /**
