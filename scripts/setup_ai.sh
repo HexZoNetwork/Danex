@@ -192,6 +192,26 @@ with open(path, "w", encoding="utf-8") as fh:
     json.dump(cfg, fh, indent=2)
     fh.write("\n")
 PY
+warp_stack="ipv4"
+if ip -6 route show default 2>/dev/null | grep -q .; then
+    warp_stack="dual"
+fi
+python3 - "${AI_DIR}/oc-config.json" "${warp_stack}" <<'PY'
+import json
+import sys
+
+path, stack = sys.argv[1], sys.argv[2]
+with open(path, encoding="utf-8") as fh:
+    cfg = json.load(fh)
+warp = cfg.setdefault("warp", {})
+warp["enabled"] = True
+warp["stack"] = stack
+if stack != "ipv6":
+    warp["source_ipv6"] = ""
+with open(path, "w", encoding="utf-8") as fh:
+    json.dump(cfg, fh, indent=2)
+    fh.write("\n")
+PY
 [[ -n "${legacy_config}" ]] && rm -f "${legacy_config}"
 
 panel_secret="$(read_env_value "${PANEL_ENV_FILE}" "PTEROPROTECT_AI_SHARED_SECRET")"
