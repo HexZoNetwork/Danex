@@ -359,6 +359,63 @@ EOF
     chmod 0644 "${opts}"
 }
 
+sync_ai_api_key_into_config() {
+    local ai_dir="${PTEROPROTECT_AI_DIR:-/opt/hexai}"
+    local env_file="${ai_dir}/.env"
+    local cfg="${INSTALL_DIR}/config.json"
+    [[ -f "${env_file}" && -f "${cfg}" ]] || return 0
+    python3 - "${env_file}" "${cfg}" "${PROJECT_DIR}/config.json" <<'PY'
+import json
+import os
+import sys
+from pathlib import Path
+
+env_path = Path(sys.argv[1])
+targets = [sys.argv[2], sys.argv[3]]
+key = ""
+for line in env_path.read_text(encoding="utf-8").splitlines():
+    stripped = line.strip()
+    if not stripped or stripped.startswith("#") or "=" not in stripped:
+        continue
+    name, value = stripped.split("=", 1)
+    if name.strip() == "AI_UPSTREAM_KEY":
+        key = value.strip().strip('"').strip("'")
+        break
+if not key:
+    sys.exit(0)
+
+seen = set()
+for target in targets:
+    if not target:
+        continue
+    path = Path(target)
+    if not path.exists() or str(path.resolve()) in seen:
+        continue
+    seen.add(str(path.resolve()))
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        continue
+    ai = data.setdefault("ai", {})
+    endpoint = str(ai.get("endpoint", ""))
+    if "127.0.0.1:18180" not in endpoint and "localhost:18180" not in endpoint and "[::1]:18180" not in endpoint:
+        continue
+    if ai.get("api_key") == key:
+        continue
+    ai["api_key"] = key
+    tmp = path.with_name(path.name + ".tmp")
+    stat = path.stat()
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.chmod(tmp, stat.st_mode & 0o777)
+    try:
+        os.chown(tmp, stat.st_uid, stat.st_gid)
+    except OSError:
+        pass
+    os.replace(tmp, path)
+    print(f"[setup] synced local AI API key into {path}")
+PY
+}
+
 strip_nginx_modsecurity_directives() {
     local target="$1"
     [[ -f "${target}" ]] || return 0
@@ -4472,6 +4529,10 @@ if [[ -f "${PROJECT_DIR}/scripts/setup_ai.sh" ]]; then
         echo "[setup] warning: AI setup failed; panel AI features may be unavailable." >&2
 else
     echo "[setup] warning: scripts/setup_ai.sh not found; skipping AI setup." >&2
+fi
+sync_ai_api_key_into_config || warn "failed to sync local AI API key into config.json"
+if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet pteroprotect; then
+    systemctl restart pteroprotect >/dev/null 2>&1 || true
 fi
 
 echo "[setup] running post-install connectivity smoke checks..."
