@@ -122,11 +122,30 @@ chown -R 10001:10001 "${AI_DIR}/data" >/dev/null 2>&1 || true
 
 admin_password="$(read_env_value "${AI_DIR}/.env" "HEXAI_ADMIN_PASSWORD")"
 [[ -n "${admin_password}" ]] || admin_password="$(random_secret | cut -c1-24)"
-python3 - "${AI_DIR}/oc-config.json" "${legacy_config}" "${admin_password}" <<'PY'
+upstream_key="$(read_env_value "${AI_DIR}/.env" "AI_UPSTREAM_KEY")"
+if [[ -z "${upstream_key}" && -n "${legacy_config}" ]]; then
+    upstream_key="$(python3 - "${legacy_config}" <<'PY'
 import json
 import sys
 
-path, legacy, password = sys.argv[1], sys.argv[2], sys.argv[3]
+try:
+    with open(sys.argv[1], encoding="utf-8") as fh:
+        cfg = json.load(fh)
+except (OSError, ValueError):
+    cfg = {}
+for key in cfg.get("server_keys") or []:
+    if isinstance(key, str) and key.strip():
+        print(key.strip())
+        break
+PY
+)"
+fi
+[[ -n "${upstream_key}" ]] || upstream_key="$(random_secret)"
+python3 - "${AI_DIR}/oc-config.json" "${legacy_config}" "${admin_password}" "${upstream_key}" <<'PY'
+import json
+import sys
+
+path, legacy, password, upstream_key = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 with open(path, encoding="utf-8") as fh:
     cfg = json.load(fh)
 keys = list(cfg.get("server_keys") or [])
@@ -137,8 +156,10 @@ if legacy:
     except (OSError, ValueError):
         old = {}
     for key in old.get("server_keys") or []:
-        if key not in keys:
+        if isinstance(key, str) and key.strip() and key not in keys:
             keys.append(key)
+if upstream_key not in keys:
+    keys.append(upstream_key)
 cfg["server_keys"] = keys
 webui = cfg.setdefault("webui", {})
 webui["enabled"] = True
@@ -159,8 +180,6 @@ secret="${panel_secret:-${gateway_secret}}"
 [[ -n "${secret}" ]] || secret="$(random_secret)"
 model="$(read_env_value "${PANEL_ENV_FILE}" "PTEROPROTECT_AI_MODEL")"
 [[ -n "${model}" ]] || model="deepseek-v4.1-flash-free"
-upstream_key="$(read_env_value "${AI_DIR}/.env" "AI_UPSTREAM_KEY")"
-[[ -n "${upstream_key}" ]] || upstream_key="hexzo-panel-local"
 
 docker_gid="988"
 docker_socket_path="${DOCKER_SOCKET}"
