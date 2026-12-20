@@ -427,14 +427,26 @@ ensure_nginx_modsecurity_module() {
     log "installing ModSecurity runtime and OWASP CRS"
     apt-get install "${APT_INSTALL_OPTS[@]}" modsecurity-crs libmodsecurity3
 
-    if apt-cache show libnginx-mod-http-modsecurity >/dev/null 2>&1; then
-        log "installing packaged nginx ModSecurity connector"
-        apt-get install "${APT_INSTALL_OPTS[@]}" libnginx-mod-http-modsecurity modsecurity-crs
+    if [[ -f /usr/lib/nginx/modules/ngx_http_modsecurity_module.so ]]; then
+        if enable_nginx_modsecurity_module_file; then
+            log "enabled existing nginx ModSecurity connector module"
+            return 0
+        fi
     fi
 
-    if enable_nginx_modsecurity_module_file; then
-        log "enabled nginx ModSecurity connector module"
-        return 0
+    # Only install the distro connector when its nginx ABI dependencies are
+    # satisfiable. On CloudPanel/custom nginx builds apt reports an unsolvable
+    # nginx-abi-* dependency, so fall back directly to building from source.
+    if apt-cache show libnginx-mod-http-modsecurity >/dev/null 2>&1 \
+        && apt-get -s install libnginx-mod-http-modsecurity >/dev/null 2>&1; then
+        log "installing packaged nginx ModSecurity connector"
+        apt-get install "${APT_INSTALL_OPTS[@]}" libnginx-mod-http-modsecurity modsecurity-crs
+        if enable_nginx_modsecurity_module_file; then
+            log "enabled nginx ModSecurity connector module"
+            return 0
+        fi
+    else
+        log "packaged nginx ModSecurity connector unavailable or ABI-incompatible; using source build"
     fi
 
     warn "nginx ModSecurity connector package unavailable; building dynamic module from source"
