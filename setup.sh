@@ -363,28 +363,34 @@ sync_ai_api_key_into_config() {
     local ai_dir="${PTEROPROTECT_AI_DIR:-/opt/hexai}"
     local env_file="${ai_dir}/.env"
     local cfg="${INSTALL_DIR}/config.json"
-    [[ -f "${env_file}" && -f "${cfg}" ]] || return 0
+    [[ -f "${cfg}" ]] || return 0
     python3 - "${env_file}" "${cfg}" "${PROJECT_DIR}/config.json" <<'PY'
 import json
 import os
+import secrets
 import sys
 from pathlib import Path
 
 env_path = Path(sys.argv[1])
 targets = [sys.argv[2], sys.argv[3]]
-key = ""
-for line in env_path.read_text(encoding="utf-8").splitlines():
-    stripped = line.strip()
-    if not stripped or stripped.startswith("#") or "=" not in stripped:
-        continue
-    name, value = stripped.split("=", 1)
-    if name.strip() == "AI_UPSTREAM_KEY":
-        key = value.strip().strip('"').strip("'")
-        break
-if not key:
-    sys.exit(0)
 
+def local_endpoint(endpoint: str) -> bool:
+    return any(host in endpoint for host in ("127.0.0.1:18180", "localhost:18180", "[::1]:18180"))
+
+env_key = ""
+if env_path.exists():
+    for line in env_path.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or "=" not in stripped:
+            continue
+        name, value = stripped.split("=", 1)
+        if name.strip() == "AI_UPSTREAM_KEY":
+            env_key = value.strip().strip('"').strip("'")
+            break
+
+configs = []
 seen = set()
+cfg_key = ""
 for target in targets:
     if not target:
         continue
@@ -397,9 +403,18 @@ for target in targets:
     except (OSError, ValueError):
         continue
     ai = data.setdefault("ai", {})
-    endpoint = str(ai.get("endpoint", ""))
-    if "127.0.0.1:18180" not in endpoint and "localhost:18180" not in endpoint and "[::1]:18180" not in endpoint:
+    if not local_endpoint(str(ai.get("endpoint", ""))):
         continue
+    configs.append((path, data, ai))
+    if not cfg_key and isinstance(ai.get("api_key"), str) and ai["api_key"].strip():
+        cfg_key = ai["api_key"].strip()
+
+key = env_key or cfg_key
+if not key:
+    key = secrets.token_hex(32)
+
+changed = False
+for path, data, ai in configs:
     if ai.get("api_key") == key:
         continue
     ai["api_key"] = key
@@ -412,7 +427,35 @@ for target in targets:
     except OSError:
         pass
     os.replace(tmp, path)
-    print(f"[setup] synced local AI API key into {path}")
+    print(f"[setup] wrote local AI API key into {path}")
+    changed = True
+
+if env_path.exists() and env_key != key:
+    stat = env_path.stat()
+    lines = env_path.read_text(encoding="utf-8").splitlines()
+    out = []
+    replaced = False
+    for line in lines:
+        if line.strip().startswith("AI_UPSTREAM_KEY="):
+            out.append(f"AI_UPSTREAM_KEY={key}")
+            replaced = True
+        else:
+            out.append(line)
+    if not replaced:
+        out.append(f"AI_UPSTREAM_KEY={key}")
+    tmp_env = env_path.with_name(env_path.name + ".tmp")
+    tmp_env.write_text("\n".join(out).rstrip("\n") + "\n", encoding="utf-8")
+    os.chmod(tmp_env, stat.st_mode & 0o777)
+    try:
+        os.chown(tmp_env, stat.st_uid, stat.st_gid)
+    except OSError:
+        pass
+    os.replace(tmp_env, env_path)
+    print(f"[setup] synced local AI API key into {env_path}")
+    changed = True
+
+if not changed:
+    print("[setup] local AI API key already synchronized")
 PY
 }
 
@@ -4522,6 +4565,7 @@ if [[ -x "${INSTALL_DIR}/scripts/edge_origin_cloak.sh" ]]; then
     bash "${INSTALL_DIR}/scripts/edge_origin_cloak.sh" clear 80,443 >/dev/null 2>&1 || true
 fi
 
+sync_ai_api_key_into_config || warn "failed to generate/sync local AI API key into config.json"
 if [[ -f "${PROJECT_DIR}/scripts/setup_ai.sh" ]]; then
     echo "[setup] installing AI gateway, sandbox, browser tools and Docker services..."
     PANEL_DIR="${PANEL_DIR}" PANEL_ENV_FILE="${PANEL_ENV_FILE}" INSTALL_DIR="${INSTALL_DIR}" \

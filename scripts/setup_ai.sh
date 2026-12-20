@@ -5,6 +5,7 @@ PROJECT_DIR="${PROJECT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 PANEL_DIR="${PANEL_DIR:-/var/www/pterodactyl}"
 PANEL_ENV_FILE="${PANEL_ENV_FILE:-${PANEL_DIR}/.env}"
 AI_DIR="${PTEROPROTECT_AI_DIR:-/opt/hexai}"
+INSTALL_DIR="${INSTALL_DIR:-/pteroprotect}"
 SOURCE_DIR="${PTEROPROTECT_AI_SOURCE:-${PROJECT_DIR}/ai_gateway}"
 DOCKER_SOCKET="${HEXAI_DOCKER_SOCKET:-/var/run/docker.sock}"
 PTERO_VOLUMES="${HEXAI_PTERO_VOLUMES:-/var/lib/pterodactyl/volumes}"
@@ -123,6 +124,25 @@ chown -R 10001:10001 "${AI_DIR}/data" >/dev/null 2>&1 || true
 admin_password="$(read_env_value "${AI_DIR}/.env" "HEXAI_ADMIN_PASSWORD")"
 [[ -n "${admin_password}" ]] || admin_password="$(random_secret | cut -c1-24)"
 upstream_key="$(read_env_value "${AI_DIR}/.env" "AI_UPSTREAM_KEY")"
+if [[ -z "${upstream_key}" && -f "${INSTALL_DIR}/config.json" ]]; then
+    upstream_key="$(python3 - "${INSTALL_DIR}/config.json" <<'PY'
+import json
+import sys
+
+try:
+    with open(sys.argv[1], encoding="utf-8") as fh:
+        cfg = json.load(fh)
+except (OSError, ValueError):
+    cfg = {}
+ai = cfg.get("ai") or {}
+endpoint = str(ai.get("endpoint", ""))
+key = ai.get("api_key", "")
+local = any(host in endpoint for host in ("127.0.0.1:18180", "localhost:18180", "[::1]:18180"))
+if local and isinstance(key, str) and key.strip():
+    print(key.strip())
+PY
+)"
+fi
 if [[ -z "${upstream_key}" && -n "${legacy_config}" ]]; then
     upstream_key="$(python3 - "${legacy_config}" <<'PY'
 import json
