@@ -9,7 +9,6 @@ PrivateTmp=true
 ProtectKernelTunables=true
 ProtectKernelModules=true
 ProtectControlGroups=true
-RestrictSUIDSGID=true
 Type=simple
 User=root
 Group=root

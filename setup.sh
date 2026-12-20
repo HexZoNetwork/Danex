@@ -281,18 +281,16 @@ for row in data:
 }
 
 ensure_ubuntu_source_repos() {
-    if grep -Rqs '^deb-src .*ubuntu' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null; then
-        return 0
-    fi
-
     local codename
     local mirror
     codename="$(
         . /etc/os-release 2>/dev/null || true
         printf '%s' "${VERSION_CODENAME:-${UBUNTU_CODENAME:-jammy}}"
     )"
-    mirror="$(grep -RhsE '^deb\s+(\[[^]]+\]\s+)?https?://[^[:space:]]*ubuntu[^[:space:]]*' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null \
-        | awk '{ for (i = 1; i <= NF; i++) if ($i ~ /^https?:/) { print $i; exit } }')"
+    # Pick an Ubuntu archive mirror, never a Docker/CloudPanel/third-party repo
+    # whose URL happens to include "ubuntu" (e.g. download.docker.com/linux/ubuntu).
+    mirror="$(grep -RhsE '^(deb|deb-src|URIs:)[[:space:]]+(\[[^]]+\][[:space:]]+)?https?://[^[:space:]]*ubuntu[^[:space:]]*' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null \
+        | awk '{ for (i = 1; i <= NF; i++) if ($i ~ /^https?:/ && $i !~ /(download\.docker\.com|packages\.cloudpanel|cloudfront|sury\.org|proftpd|varnish|security\.ubuntu\.com)/) { print $i; exit } }')"
     mirror="${mirror:-http://archive.ubuntu.com/ubuntu}"
 
     {
@@ -321,6 +319,46 @@ enable_nginx_modsecurity_module_file() {
     return 1
 }
 
+ensure_nginx_confd_include() {
+    local conf="${NGINX_DIR}/nginx.conf"
+    local include_path="${NGINX_DIR}/conf.d/*.conf"
+    [[ -f "${conf}" ]] || return 0
+    if grep -Eq '^[[:space:]]*include[[:space:]]+([^;]*/)?conf\.d/\*\.conf;' "${conf}"; then
+        return 0
+    fi
+    python3 - "${conf}" "${include_path}" <<'PY'
+import re, sys
+path, include_path = sys.argv[1], sys.argv[2]
+text = open(path).read()
+if re.search(r'^\s*include\s+[^;]*conf\.d/\*\.conf;', text, re.M):
+    raise SystemExit(0)
+m = re.search(r'^http\s*\{[^\n]*\n', text, re.M)
+if not m:
+    raise SystemExit('no http block in nginx.conf')
+text = text[:m.end()] + f'    include {include_path};\n' + text[m.end():]
+open(path, 'w').write(text)
+PY
+}
+
+ensure_letsencrypt_options_ssl() {
+    local opts="/etc/letsencrypt/options-ssl-nginx.conf"
+    mkdir -p /etc/letsencrypt
+    [[ -s "${opts}" ]] && return 0
+    cat > "${opts}" <<'EOF'
+# Standard Certbot nginx TLS options. Created by PteroProtect setup when
+# certbot has not generated it yet (e.g. CloudPanel-issued certificates).
+ssl_session_cache shared:le_nginx_SSL:10m;
+ssl_session_timeout 1440m;
+ssl_session_tickets off;
+
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_prefer_server_ciphers off;
+
+ssl_ciphers "ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384";
+EOF
+    chmod 0644 "${opts}"
+}
+
 strip_nginx_modsecurity_directives() {
     local target="$1"
     [[ -f "${target}" ]] || return 0
@@ -333,26 +371,34 @@ build_nginx_modsecurity_module() {
     local workdir="/usr/local/src/pteroprotect-modsecurity-nginx"
     local nginx_version
     local nginx_pkg_version
+    local nginx_source_dir
     nginx_version="$(nginx -v 2>&1 | sed -E 's#^nginx version: nginx/##; s/[[:space:]].*$//')"
     [[ -n "${nginx_version}" ]] || return 1
     nginx_pkg_version="$(dpkg-query -W -f='${Version}' nginx 2>/dev/null || true)"
 
     apt-get install "${APT_INSTALL_OPTS[@]}" \
-        git ca-certificates build-essential dpkg-dev libmodsecurity-dev libpcre3-dev zlib1g-dev libssl-dev libxml2-dev libyajl-dev pkg-config
+        git ca-certificates curl build-essential dpkg-dev libmodsecurity-dev libpcre3-dev libpcre2-dev zlib1g-dev libssl-dev libxml2-dev libyajl-dev pkg-config
 
     ensure_ubuntu_source_repos
     rm -rf "${workdir}"
     mkdir -p "${workdir}"
     (
         cd "${workdir}"
+        # Prefer the source package matching the installed nginx version. CloudPanel's
+        # nginx package ships no deb-src entry, so fall back to the matching upstream
+        # tarball. A module built against a different nginx version/PCRE mode fails to
+        # dlopen (e.g. undefined pcre_malloc) or is rejected as binary incompatible.
         if [[ -n "${nginx_pkg_version}" ]]; then
-            apt-get source "nginx=${nginx_pkg_version}" || apt-get source nginx
-        else
-            apt-get source nginx
+            apt-get source "nginx=${nginx_pkg_version}" >/dev/null 2>&1 || true
         fi
+        nginx_source_dir="$(find . -maxdepth 1 -type d \( -name "nginx-${nginx_version}" -o -name "nginx-${nginx_version}-*" \) | sort -V | tail -n1)"
+        if [[ -z "${nginx_source_dir}" || ! -d "${nginx_source_dir}" ]]; then
+            curl -fsSL -o "nginx-${nginx_version}.tar.gz" "https://nginx.org/download/nginx-${nginx_version}.tar.gz" || exit 1
+            tar xzf "nginx-${nginx_version}.tar.gz" || exit 1
+            nginx_source_dir="nginx-${nginx_version}"
+        fi
+        [[ -d "${nginx_source_dir}" ]] || exit 1
         git clone --depth 1 https://github.com/owasp-modsecurity/ModSecurity-nginx.git
-        nginx_source_dir="$(find . -maxdepth 1 -type d -name 'nginx-*' ! -name '*ModSecurity*' | sort -V | tail -n1)"
-        [[ -n "${nginx_source_dir}" && -d "${nginx_source_dir}" ]] || exit 1
         cd "${nginx_source_dir}"
         ./configure \
             --with-compat \
@@ -2748,6 +2794,8 @@ text = re.sub(r'events\s*\{[\s\S]*?\}', patch_events_block, text, count=1)
 path.write_text(text)
 PY
     mkdir -p "${NGINX_DIR}/conf.d" "${NGINX_DIR}/snippets"
+    ensure_nginx_confd_include || true
+    ensure_letsencrypt_options_ssl || true
     cp "${INSTALL_DIR}/host_overrides/nginx/conf.d/pteroprotect_http_zones.conf" "${NGINX_DIR}/conf.d/pteroprotect_http_zones.conf"
     cp "${INSTALL_DIR}/host_overrides/nginx/conf.d/pteroprotect_realip.conf" "${NGINX_DIR}/conf.d/pteroprotect_realip.conf"
     cp "${INSTALL_DIR}/host_overrides/nginx/conf.d/pteroprotect_provider_gate.conf" "${NGINX_DIR}/conf.d/pteroprotect_provider_gate.conf"
@@ -4386,7 +4434,6 @@ if command -v sudo >/dev/null 2>&1; then
         echo 'Cmnd_Alias PTEROPROTECT_ADMINCTL = /usr/local/bin/pteroprotect-adminctl *'
         while IFS= read -r _pp_user; do
             id "${_pp_user}" >/dev/null 2>&1 || continue
-            printf 'Defaults:%s !requiretty\n' "${_pp_user}"
             printf '%s ALL=(root) NOPASSWD: PTEROPROTECT_ADMINCTL\n' "${_pp_user}"
         done < <(panel_runtime_users)
     } >/etc/sudoers.d/pteroprotect-panel
