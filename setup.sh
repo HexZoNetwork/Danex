@@ -111,6 +111,51 @@ reload_or_start_nginx() {
     systemctl start nginx
 }
 
+php_fpm_fastcgi_endpoint() {
+    local pool listen
+    for pool in \
+        /etc/php/8.3/fpm/pool.d/www.conf \
+        /etc/php/8.3/fpm/pool.d/default.conf \
+        /etc/php/8.2/fpm/pool.d/www.conf \
+        /etc/php/8.2/fpm/pool.d/default.conf \
+        /etc/php/8.1/fpm/pool.d/www.conf \
+        /etc/php/8.1/fpm/pool.d/default.conf; do
+        [[ -f "${pool}" ]] || continue
+        listen="$(awk -F= '/^[[:space:]]*listen[[:space:]]*=/{gsub(/^[[:space:]]+|[[:space:]]+$/, "", $2); sub(/[[:space:]]*#.*$/, "", $2); print $2; exit}' "${pool}" 2>/dev/null || true)"
+        [[ -n "${listen}" ]] || continue
+        case "${listen}" in
+            unix:*) printf '%s\n' "${listen}" ;;
+            /*) printf 'unix:%s\n' "${listen}" ;;
+            *) printf '%s\n' "${listen}" ;;
+        esac
+        return 0
+    done
+    return 1
+}
+
+reload_php_fpm() {
+    local svc ver bin
+    command -v systemctl >/dev/null 2>&1 || return 0
+
+    for svc in php8.3-fpm php8.2-fpm php8.1-fpm; do
+        systemctl is-active --quiet "${svc}" || continue
+        ver="${svc#php}"
+        ver="${ver%-fpm}"
+        bin="php-fpm${ver}"
+        if command -v "${bin}" >/dev/null 2>&1; then
+            if ! "${bin}" -t >/dev/null 2>&1; then
+                warn "PHP-FPM config test failed for ${svc}; not reloading."
+                return 0
+            fi
+        fi
+        if ! systemctl reload "${svc}" >/dev/null 2>&1; then
+            systemctl restart "${svc}" >/dev/null 2>&1 || warn "failed to reload ${svc}."
+        fi
+        return 0
+    done
+    return 0
+}
+
 APT_DEPS=(
     build-essential
     g++
@@ -2291,6 +2336,7 @@ done
 if [[ -f "${INSTALL_DIR}/host_overrides/php-fpm/hexai.conf" ]]; then
     install -d -m 0755 /etc/php/8.3/fpm/pool.d
     install -m 0644 "${INSTALL_DIR}/host_overrides/php-fpm/hexai.conf" /etc/php/8.3/fpm/pool.d/hexai.conf
+    reload_php_fpm
 fi
 if [[ -n "${PHP_FPM_POOL_CONF}" ]]; then
     PHP_FPM_MAX_CHILDREN="$(read_network_setting php_fpm_max_children 40)"
@@ -3030,6 +3076,39 @@ PY
     fi
     if [[ -n "${PANEL_NGINX_CONF}" && ! -f "${PANEL_NGINX_CONF}" ]]; then
         PANEL_NGINX_CONF=""
+    fi
+    PHP_FPM_ENDPOINT="$(php_fpm_fastcgi_endpoint 2>/dev/null || true)"
+    if [[ -n "${PHP_FPM_ENDPOINT}" ]]; then
+        python3 - "${NGINX_DIR}/snippets/pteroprotect_server.conf" "${PANEL_NGINX_CONF}" "${PHP_FPM_ENDPOINT}" <<'PY'
+import pathlib
+import re
+import sys
+
+snippet_path = pathlib.Path(sys.argv[1])
+vhost_arg = sys.argv[2]
+vhost_path = pathlib.Path(vhost_arg) if vhost_arg else None
+endpoint = sys.argv[3]
+
+# Keep the snippet and panel vhost on the same PHP-FPM endpoint as the active
+# pool. CloudPanel-managed hosts often use 127.0.0.1:18000 while Pterodactyl
+# templates assume a unix socket; a mismatch returns 502 on filemanager routes.
+pattern = re.compile(
+    r'(fastcgi_pass\s+)(?:unix:/run/php/php[0-9.]+-fpm\.sock|127\.0\.0\.1:(?:18000|9000));'
+)
+
+def align(path: pathlib.Path) -> None:
+    if path is None or not path.exists():
+        return
+    text = path.read_text()
+    updated = pattern.sub(lambda match: f"{match.group(1)}{endpoint};", text)
+    if updated != text:
+        path.write_text(updated)
+        print(f"[setup] aligned PHP-FPM fastcgi endpoint in {path} -> {endpoint}")
+
+align(snippet_path)
+if vhost_path is not None and vhost_path != snippet_path:
+    align(vhost_path)
+PY
     fi
     python3 - "${NGINX_DIR}/snippets/pteroprotect_server.conf" "${AUTH_CONN_LIMIT}" "${HTTP_AUTH_REQ_BURST}" <<'PY'
 import pathlib
