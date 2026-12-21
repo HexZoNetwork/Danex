@@ -77,6 +77,7 @@ const FileDropdownMenu = ({ file }: { file: FileObject }) => {
     const [editMode, setEditMode] = useState<EditMode | null>(null);
     const [editValue, setEditValue] = useState(file.name);
     const [busyLabel, setBusyLabel] = useState<string | null>(null);
+    const [confirmDelete, setConfirmDelete] = useState(false);
 
     const uuid = ServerContext.useStoreState((state) => state.server.data!.uuid);
     const directory = ServerContext.useStoreState((state) => state.files.directory);
@@ -181,8 +182,13 @@ const FileDropdownMenu = ({ file }: { file: FileObject }) => {
     const copy = () => run('Copying file...', () => http.post(`${apiPath}/copy`, { location: filePath }));
     const archive = () => run('Creating archive...', () => http.post(`${apiPath}/compress`, { root: directory, files: [file.name] }));
     const unarchive = () => run('Extracting archive...', () => http.post(`${apiPath}/decompress`, { root: directory, file: file.name }));
+    const confirmRemove = () => {
+        close();
+        setConfirmDelete(true);
+    };
+
     const remove = () => {
-        if (!window.confirm(`Permanently delete ${file.name}? This cannot be undone.`)) return;
+        setConfirmDelete(false);
         run('Deleting file...', () => http.post(`${apiPath}/delete`, { root: directory, files: [file.name] }));
     };
 
@@ -266,8 +272,50 @@ const FileDropdownMenu = ({ file }: { file: FileObject }) => {
                                     } />
                                 </Can>
                             )}
-                            <Row icon={faTrashAlt} label={'Delete permanently'} onClick={remove} danger />
+                            <Row icon={faTrashAlt} label={'Delete permanently'} onClick={confirmRemove} danger />
                         </Can>
+                    </div>,
+                    document.body
+                )}
+            {confirmDelete &&
+                createPortal(
+                    <div
+                        css={tw`fixed inset-0 flex items-center justify-center p-4`}
+                        style={{ zIndex: 10000, background: 'rgba(0, 0, 0, 0.68)' }}
+                        onMouseDown={() => setConfirmDelete(false)}
+                    >
+                        <div
+                            role={'dialog'}
+                            aria-modal={'true'}
+                            aria-labelledby={`delete-confirm-title-${file.key}`}
+                            css={tw`w-full max-w-sm rounded-lg border p-4 shadow-2xl`}
+                            style={{ background: '#12110f', borderColor: 'rgba(242, 238, 230, 0.32)' }}
+                            onMouseDown={(event) => event.stopPropagation()}
+                        >
+                            <h3 id={`delete-confirm-title-${file.key}`} css={tw`mb-2 text-lg font-semibold text-neutral-100`}>
+                                Delete permanently
+                            </h3>
+                            <p css={tw`text-sm text-neutral-300`}>
+                                Permanently delete <span css={tw`font-semibold text-neutral-100`}>{file.name}</span>? This cannot be undone.
+                            </p>
+                            <div css={tw`mt-4 flex justify-end gap-2`}>
+                                <button
+                                    type={'button'}
+                                    css={tw`rounded px-3 py-2 text-sm text-neutral-300 hover:text-white`}
+                                    onClick={() => setConfirmDelete(false)}
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type={'button'}
+                                    css={tw`rounded px-3 py-2 text-sm font-semibold`}
+                                    style={{ background: '#d8c3b8', color: '#0a0908' }}
+                                    onClick={remove}
+                                >
+                                    Delete permanently
+                                </button>
+                            </div>
+                        </div>
                     </div>,
                     document.body
                 )}

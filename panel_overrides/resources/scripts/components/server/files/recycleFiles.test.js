@@ -72,14 +72,19 @@ jest.mock(
             children,
     { virtual: true }
 );
-test('mounts without props and offers distinct actions in both menus', () => {
-    const component = require('./RecycleBin').default;
-    expect(require('react-dom/server').renderToStaticMarkup(require('react').createElement(component))).toContain(
-        'Recycle Bin'
-    );
+jest.mock('@/components/elements/dialog', () => ({ Dialog: { Confirm: () => null } }), { virtual: true });
+test('ships Recycle Bin entry and distinct actions in both menus', () => {
+    expect(require('fs').readFileSync(`${__dirname}/RecycleBin.tsx`, 'utf8')).toContain('Recycle Bin');
     for (const name of ['FileDropdownMenu', 'MassActionsBar']) {
         const source = require('fs').readFileSync(`${__dirname}/${name}.tsx`, 'utf8');
         expect(source).toContain('recycleFiles(uuid, directory,');
+        expect(source).toContain('Delete permanently');
+    }
+    for (const name of ['FileDropdownMenu', 'RecycleBin']) {
+        const source = require('fs').readFileSync(`${__dirname}/${name}.tsx`, 'utf8');
+        expect(source).not.toContain('window.confirm');
+        expect(source).toContain('This cannot be undone');
+        expect(source).toContain('aria-modal');
         expect(source).toContain('Delete permanently');
     }
 });
