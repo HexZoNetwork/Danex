@@ -51,9 +51,9 @@ type MenuPoint = { x: number; y: number };
 type EditMode = 'rename' | 'move';
 
 const BusySpinner = () => (
-    <svg width={'40'} height={'40'} viewBox={'0 0 40 40'} css={tw`mx-auto mb-4`} aria-hidden>
-        <circle cx={'20'} cy={'20'} r={'16'} fill={'none'} stroke={'rgba(242, 238, 230, 0.22)'} strokeWidth={'4'} />
-        <path d={'M20 4a16 16 0 0 1 16 16'} fill={'none'} stroke={'#b0aaa0'} strokeLinecap={'round'} strokeWidth={'4'}>
+    <svg width={'40'} height={'40'} viewBox={'0 0 40 40'} style={{ display: 'block', margin: '0 auto 1rem' }} aria-hidden>
+        <circle cx={'20'} cy={'20'} r={'16'} fill={'none'} stroke={'rgba(18, 17, 15, 0.18)'} strokeWidth={'4'} />
+        <path d={'M20 4a16 16 0 0 1 16 16'} fill={'none'} stroke={'#4a4640'} strokeLinecap={'round'} strokeWidth={'4'}>
             <animateTransform attributeName={'transform'} dur={'0.85s'} from={'0 20 20'} repeatCount={'indefinite'} to={'360 20 20'} type={'rotate'} />
         </path>
     </svg>
@@ -280,36 +280,77 @@ const FileDropdownMenu = ({ file }: { file: FileObject }) => {
             {confirmDelete &&
                 createPortal(
                     <div
-                        css={tw`fixed inset-0 flex items-center justify-center p-4`}
-                        style={{ zIndex: 10000, background: 'rgba(0, 0, 0, 0.68)' }}
-                        onMouseDown={() => setConfirmDelete(false)}
+                        style={{
+                            position: 'fixed',
+                            inset: 0,
+                            zIndex: 10000,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            padding: '1rem',
+                            background: 'rgba(0, 0, 0, 0.68)',
+                        }}
+                        onClick={(event) => {
+                            if (event.target === event.currentTarget) setConfirmDelete(false);
+                        }}
                     >
                         <div
                             role={'dialog'}
                             aria-modal={'true'}
                             aria-labelledby={`delete-confirm-title-${file.key}`}
-                            css={tw`w-full max-w-sm rounded-lg border p-4 shadow-2xl`}
-                            style={{ background: '#12110f', borderColor: 'rgba(242, 238, 230, 0.32)' }}
-                            onMouseDown={(event) => event.stopPropagation()}
+                            style={{
+                                width: '100%',
+                                maxWidth: '24rem',
+                                background: '#f2eee6',
+                                color: '#12110f',
+                                border: '1px solid rgba(18, 17, 15, 0.18)',
+                                borderRadius: '0.5rem',
+                                padding: '1rem',
+                                boxShadow: '0 24px 70px rgba(0, 0, 0, 0.45)',
+                                boxSizing: 'border-box',
+                            }}
+                            onClick={(event) => event.stopPropagation()}
                         >
-                            <h3 id={`delete-confirm-title-${file.key}`} css={tw`mb-2 text-lg font-semibold text-neutral-100`}>
+                            <h3
+                                id={`delete-confirm-title-${file.key}`}
+                                style={{ margin: '0 0 0.5rem', color: '#0a0908', fontSize: '1.125rem', fontWeight: 600 }}
+                            >
                                 Delete permanently
                             </h3>
-                            <p css={tw`text-sm text-neutral-300`}>
-                                Permanently delete <span css={tw`font-semibold text-neutral-100`}>{file.name}</span>? This cannot be undone.
+                            <p style={{ margin: 0, color: '#2b2925', fontSize: '0.875rem', lineHeight: 1.5 }}>
+                                Permanently delete{' '}
+                                <span style={{ color: '#0a0908', fontWeight: 600, wordBreak: 'break-all' }}>{file.name}</span>? This cannot be undone.
                             </p>
-                            <div css={tw`mt-4 flex justify-end gap-2`}>
+                            <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
                                 <button
                                     type={'button'}
-                                    css={tw`rounded px-3 py-2 text-sm text-neutral-300 hover:text-white`}
+                                    style={{
+                                        border: 0,
+                                        background: 'transparent',
+                                        color: '#4a4640',
+                                        borderRadius: '0.375rem',
+                                        padding: '0.6rem 0.9rem',
+                                        fontSize: '0.875rem',
+                                        cursor: 'pointer',
+                                        minHeight: '40px',
+                                    }}
                                     onClick={() => setConfirmDelete(false)}
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type={'button'}
-                                    css={tw`rounded px-3 py-2 text-sm font-semibold`}
-                                    style={{ background: '#d8c3b8', color: '#0a0908' }}
+                                    style={{
+                                        border: 0,
+                                        background: '#b42318',
+                                        color: '#ffffff',
+                                        borderRadius: '0.375rem',
+                                        padding: '0.6rem 0.9rem',
+                                        fontSize: '0.875rem',
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                        minHeight: '40px',
+                                    }}
                                     onClick={remove}
                                 >
                                     Delete permanently
@@ -362,11 +403,37 @@ const FileDropdownMenu = ({ file }: { file: FileObject }) => {
                 )}
             {busyLabel &&
                 createPortal(
-                    <div css={tw`fixed inset-0 z-50 flex items-center justify-center p-4`} style={{ background: 'rgba(0, 0, 0, 0.58)', backdropFilter: 'blur(8px)' }}>
-                        <div css={tw`w-full max-w-xs rounded-xl border p-5 text-center shadow-2xl`} style={{ background: '#12110f', borderColor: 'rgba(242, 238, 230, 0.34)' }}>
+                    <div
+                        role={'status'}
+                        aria-live={'polite'}
+                        style={{
+                            position: 'fixed',
+                            inset: 0,
+                            zIndex: 10001,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            padding: '1rem',
+                            background: 'rgba(0, 0, 0, 0.45)',
+                        }}
+                    >
+                        <div
+                            style={{
+                                width: '100%',
+                                maxWidth: '20rem',
+                                background: '#f2eee6',
+                                color: '#12110f',
+                                border: '1px solid rgba(18, 17, 15, 0.18)',
+                                borderRadius: '0.75rem',
+                                padding: '1.25rem',
+                                textAlign: 'center',
+                                boxShadow: '0 24px 70px rgba(0, 0, 0, 0.45)',
+                                boxSizing: 'border-box',
+                            }}
+                        >
                             <BusySpinner />
-                            <p css={tw`text-sm font-semibold text-neutral-100`}>{busyLabel}</p>
-                            <p css={tw`mt-1 text-xs text-neutral-500 truncate`}>{file.name}</p>
+                            <p style={{ margin: 0, color: '#0a0908', fontSize: '0.875rem', fontWeight: 600 }}>{busyLabel}</p>
+                            <p style={{ margin: '0.25rem 0 0', color: '#5a554e', fontSize: '0.75rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{file.name}</p>
                         </div>
                     </div>,
                     document.body

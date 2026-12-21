@@ -184,44 +184,81 @@ function Bin({ uuid }: { uuid: string }) {
             {confirmItems !== null &&
                 createPortal(
                     <div
-                        className="fixed inset-0 flex items-center justify-center p-4"
-                        style={{ zIndex: 60, background: 'rgba(0, 0, 0, 0.68)' }}
-                        onMouseDown={() => setConfirmItems(null)}
+                        style={{
+                            position: 'fixed',
+                            inset: 0,
+                            zIndex: 10000,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            padding: '1rem',
+                            background: 'rgba(0, 0, 0, 0.68)',
+                        }}
+                        onClick={(event) => {
+                            if (event.target === event.currentTarget) setConfirmItems(null);
+                        }}
                     >
                         <div
                             role="dialog"
                             aria-modal="true"
                             aria-labelledby="recycle-delete-title"
-                            className="w-full max-w-sm rounded-lg border p-4 shadow-2xl text-sm text-neutral-200"
-                            style={{ background: '#12110f', borderColor: 'rgba(242, 238, 230, 0.32)' }}
-                            onMouseDown={(event) => event.stopPropagation()}
+                            style={{
+                                width: '100%',
+                                maxWidth: '24rem',
+                                background: '#f2eee6',
+                                color: '#12110f',
+                                border: '1px solid rgba(18, 17, 15, 0.18)',
+                                borderRadius: '0.5rem',
+                                padding: '1rem',
+                                boxShadow: '0 24px 70px rgba(0, 0, 0, 0.45)',
+                                boxSizing: 'border-box',
+                            }}
+                            onClick={(event) => event.stopPropagation()}
                         >
-                            <h3 id="recycle-delete-title" className="mb-2 text-lg font-semibold text-neutral-100">
+                            <h3 id="recycle-delete-title" style={{ margin: '0 0 0.5rem', color: '#0a0908', fontSize: '1.125rem', fontWeight: 600 }}>
                                 Delete permanently
                             </h3>
-                            <p className="mb-2">
+                            <p style={{ margin: '0 0 0.5rem', color: '#2b2925', fontSize: '0.875rem', lineHeight: 1.5 }}>
                                 Permanently delete {confirmItems.length} item(s)? This cannot be undone.
                             </p>
                             {confirmItems.slice(0, 10).map((item) => (
-                                <p key={item.path} className="break-all text-xs">
+                                <p key={item.path} style={{ margin: '0.125rem 0', color: '#4a4640', fontSize: '0.75rem', wordBreak: 'break-all' }}>
                                     {item.path}
                                 </p>
                             ))}
                             {confirmItems.length > 10 && (
-                                <p className="text-xs">and {confirmItems.length - 10} more</p>
+                                <p style={{ margin: '0.125rem 0', color: '#4a4640', fontSize: '0.75rem' }}>and {confirmItems.length - 10} more</p>
                             )}
-                            <div className="mt-4 flex justify-end gap-2">
+                            <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
                                 <button
                                     type="button"
-                                    className="rounded px-3 py-2 text-neutral-300 hover:text-white"
+                                    style={{
+                                        border: 0,
+                                        background: 'transparent',
+                                        color: '#4a4640',
+                                        borderRadius: '0.375rem',
+                                        padding: '0.6rem 0.9rem',
+                                        fontSize: '0.875rem',
+                                        cursor: 'pointer',
+                                        minHeight: '40px',
+                                    }}
                                     onClick={() => setConfirmItems(null)}
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="button"
-                                    className="rounded px-3 py-2 font-semibold"
-                                    style={{ background: '#d8c3b8', color: '#0a0908' }}
+                                    style={{
+                                        border: 0,
+                                        background: '#b42318',
+                                        color: '#ffffff',
+                                        borderRadius: '0.375rem',
+                                        padding: '0.6rem 0.9rem',
+                                        fontSize: '0.875rem',
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                        minHeight: '40px',
+                                    }}
                                     onClick={confirmRemove}
                                 >
                                     Delete permanently

@@ -86,5 +86,7 @@ test('ships Recycle Bin entry and distinct actions in both menus', () => {
         expect(source).toContain('This cannot be undone');
         expect(source).toContain('aria-modal');
         expect(source).toContain('Delete permanently');
+        expect(source).toContain('#f2eee6');
+        expect(/role=\{?["']dialog["']\}?/.test(source)).toBe(true);
     }
 });
