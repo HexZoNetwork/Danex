@@ -66,7 +66,6 @@ struct NetworkConfig {
 
 struct MonitorConfig {
     bool checkhost_enabled = true;
-    std::string checkhost_api_key;
     std::string external_url;
     std::string challenge_path = "/__pteroprotect/challenge/page";
     std::string local_health_url = "http://127.0.0.1:18080/api/system";

@@ -171,7 +171,6 @@ Config Config::load(const std::string& filename) {
             j.value("network", json::object()).value("unblock_portal_token", ""));
 
         cfg.monitor.checkhost_enabled = j.value("monitor", json::object()).value("checkhost_enabled", true);
-        cfg.monitor.checkhost_api_key = j.value("monitor", json::object()).value("checkhost_api_key", "");
         cfg.monitor.external_url = j.value("monitor", json::object()).value("external_url", "");
         cfg.monitor.challenge_path = j.value("monitor", json::object()).value("challenge_path", "/__pteroprotect/challenge/page");
         cfg.monitor.local_health_url = j.value("monitor", json::object()).value("local_health_url", "http://127.0.0.1:18080/api/system");

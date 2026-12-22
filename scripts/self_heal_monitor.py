@@ -394,10 +394,7 @@ def main() -> int:
         if not local_domain_ok:
             external_src = f"{external_src};local-domain:{code2}"
 
-        oklo, codelo, _, bodylo = origin_probe(challenge_url, timeout_sec=4.0, origin_probe_url=origin_probe_url) if challenge_url else (False, 0, 0.0, "")
-        local_origin_ok = oklo and codelo in (200, 204, 301, 302, 303, 307, 308)
-        if not local_origin_ok:
-            external_src = f"{external_src};local-origin:{codelo}:{bodylo[:80]}"
+        local_origin_ok = origin_ok
 
         challenge_health_ok = True
         if challenge_health_url:
