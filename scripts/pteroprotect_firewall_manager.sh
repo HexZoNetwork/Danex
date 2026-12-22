@@ -95,6 +95,7 @@ table inet ${table} {
 
   chain ${NFT_INPUT_CHAIN} {
     type filter hook input priority ${NFT_PRIORITY}; policy accept;
+    iif lo accept
     ct state established,related accept
     ip saddr @${NFT_ALLOW4} accept
     ip6 saddr @${NFT_ALLOW6} accept
@@ -163,6 +164,7 @@ ensure_iptables() {
     iptables -N "${CHAIN}" >/dev/null 2>&1 || true
     iptables -C DOCKER-USER -j "${CHAIN}" >/dev/null 2>&1 || iptables -I DOCKER-USER -j "${CHAIN}" >/dev/null 2>&1 || true
     iptables -C INPUT -j "${CHAIN}" >/dev/null 2>&1 || iptables -I INPUT -j "${CHAIN}"
+    iptables -C "${CHAIN}" -i lo -j RETURN >/dev/null 2>&1 || iptables -I "${CHAIN}" 1 -i lo -j RETURN
     iptables -C "${CHAIN}" -m set --match-set "${ALLOW_SET}" src -j RETURN >/dev/null 2>&1 || iptables -I "${CHAIN}" 1 -m set --match-set "${ALLOW_SET}" src -j RETURN
     iptables -C "${CHAIN}" -m set --match-set "${DYN_BLOCK4}" src -j DROP >/dev/null 2>&1 || iptables -A "${CHAIN}" -m set --match-set "${DYN_BLOCK4}" src -j DROP
     iptables -C "${CHAIN}" -m set --match-set "${SET_PERM}" src -j DROP >/dev/null 2>&1 || iptables -A "${CHAIN}" -m set --match-set "${SET_PERM}" src -j DROP
@@ -175,6 +177,7 @@ ensure_ip6tables() {
     has_cmd ip6tables || return 0
     ip6tables -N "${CHAIN6}" >/dev/null 2>&1 || true
     ip6tables -C INPUT -j "${CHAIN6}" >/dev/null 2>&1 || ip6tables -I INPUT -j "${CHAIN6}"
+    ip6tables -C "${CHAIN6}" -i lo -j RETURN >/dev/null 2>&1 || ip6tables -I "${CHAIN6}" 1 -i lo -j RETURN
     ip6tables -C "${CHAIN6}" -m set --match-set "${ALLOW_SET6}" src -j RETURN >/dev/null 2>&1 || ip6tables -I "${CHAIN6}" 1 -m set --match-set "${ALLOW_SET6}" src -j RETURN
     ip6tables -C "${CHAIN6}" -m set --match-set "${DYN_BLOCK6}" src -j DROP >/dev/null 2>&1 || ip6tables -A "${CHAIN6}" -m set --match-set "${DYN_BLOCK6}" src -j DROP
     ip6tables -C "${CHAIN6}" -m set --match-set "${SET_PERM6}" src -j DROP >/dev/null 2>&1 || ip6tables -A "${CHAIN6}" -m set --match-set "${SET_PERM6}" src -j DROP
@@ -190,6 +193,7 @@ ensure_nft_set() {
 
 nft_add_guard_rules() {
     local chain="$1" with_meter="$2"
+    run_cmd nft add rule inet "${NFT_TABLE}" "${chain}" iif lo accept
     run_cmd nft add rule inet "${NFT_TABLE}" "${chain}" ct state established,related accept
     run_cmd nft add rule inet "${NFT_TABLE}" "${chain}" ip saddr @"${NFT_ALLOW4}" accept
     run_cmd nft add rule inet "${NFT_TABLE}" "${chain}" ip6 saddr @"${NFT_ALLOW6}" accept

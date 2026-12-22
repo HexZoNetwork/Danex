@@ -35,6 +35,10 @@ def main() -> int:
     assert_contains(manager, '--name "${RECENT_NAME6}" --update --seconds "${DDOS_WINDOW}" --hitcount "${DDOS_HITCOUNT}" -j DROP', "IPv6 recent drop rule must mirror IPv4")
     assert_contains(manager, 'is_ipv6_value "${value}"', "manager must route IPv6 values to IPv6 sets")
     assert_contains(manager, 'ipset del "${DYN_BLOCK6}"', "unban must clear dynamic IPv6 set")
+    assert_contains(manager, '    iif lo accept\n', "nft ruleset must exempt loopback before bans/meter")
+    assert_contains(manager, 'nft add rule inet "${NFT_TABLE}" "${chain}" iif lo accept', "live nft rule builder must exempt loopback")
+    assert_contains(manager, 'iptables -I "${CHAIN}" 1 -i lo -j RETURN', "IPv4 iptables chain must exempt loopback")
+    assert_contains(manager, 'ip6tables -I "${CHAIN6}" 1 -i lo -j RETURN', "IPv6 iptables chain must exempt loopback")
 
     assert_regex(installer, r'IPSET4="pteroprotect_block_v4".*IPSET6="pteroprotect_block_v6"', "installer must define both dynamic block sets")
     assert_contains(installer, 'BLOCK_CHAIN6="PTEROPROTECT-HOST-V6-BLOCK"', "installer must define IPv6 host block chain")
