@@ -206,6 +206,29 @@ pick_mysql_dev_package() {
     return 1
 }
 
+ensure_rust_toolchain() {
+    local candidate rustc_bin version
+    for candidate in "$(command -v cargo 2>/dev/null || true)" /root/.cargo/bin/cargo; do
+        [[ -n "${candidate}" && -x "${candidate}" ]] || continue
+        rustc_bin="${candidate%cargo}rustc"
+        [[ -x "${rustc_bin}" ]] || continue
+        version="$("${rustc_bin}" --version 2>/dev/null | awk '{print $2}')"
+        [[ "${version}" =~ ^([0-9]+)\.([0-9]+) ]] || continue
+        if (( BASH_REMATCH[1] > 1 || (BASH_REMATCH[1] == 1 && BASH_REMATCH[2] >= 70) )); then
+            CARGO_BIN="${candidate}"
+            return 0
+        fi
+    done
+    log "installing Rust toolchain for the challenge rate limiter..."
+    local rustup_init
+    rustup_init="$(mktemp)"
+    curl -fsSL --max-time 60 https://sh.rustup.rs -o "${rustup_init}"
+    HOME=/root sh "${rustup_init}" -y --profile minimal --default-toolchain stable --no-modify-path >/dev/null
+    rm -f "${rustup_init}"
+    CARGO_BIN="/root/.cargo/bin/cargo"
+    [[ -x "${CARGO_BIN}" ]] || fail "cargo is unavailable after Rust toolchain setup."
+}
+
 node_major_version() {
     local node_ver=""
     local node_major="0"
@@ -1587,6 +1610,7 @@ APT_DEPS+=("${MYSQL_DEV_PKG}")
 
 printf '%s\n' "${APT_DEPS[@]}" | sed 's/^/[setup]   will install /'
 apt-get install "${APT_INSTALL_OPTS[@]}" "${APT_DEPS[@]}"
+ensure_rust_toolchain
 
 echo "[setup] staging runtime bundle in ${INSTALL_DIR} (no full source copy)..."
 mkdir -p "${INSTALL_DIR}"
@@ -2100,7 +2124,7 @@ BUILD_CXXFLAGS="${PTEROPROTECT_CXXFLAGS:--std=c++11 -O2 -Wall -Wno-unused-functi
 
 echo "[setup] rebuilding hexgr in ${PROJECT_DIR} with ${BUILD_JOBS} job(s)..."
 make -C "${PROJECT_DIR}" clean
-make -C "${PROJECT_DIR}" -j"${BUILD_JOBS}" CXXFLAGS="${BUILD_CXXFLAGS}"
+make -C "${PROJECT_DIR}" -j"${BUILD_JOBS}" CXXFLAGS="${BUILD_CXXFLAGS}" CARGO="${CARGO_BIN}"
 
 echo "[setup] installing fresh runtime binaries only..."
 install -m 755 "${PROJECT_DIR}/hexgr" "${INSTALL_DIR}/hexgr.new"

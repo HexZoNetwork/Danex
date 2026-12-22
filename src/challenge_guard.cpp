@@ -42,6 +42,8 @@
 #include <vector>
 using json = nlohmann::json;
 
+extern "C" unsigned char cg_source_bucket_allow(const char* key, int per_sec);
+
 struct Settings {
     bool enabled = true;
     bool strict_mode = true;
@@ -140,8 +142,6 @@ static std::mutex g_completed_mu;
 static std::map<std::string, std::time_t> g_completed_challenges;
 static std::mutex g_web_decision_mu;
 static std::map<std::string, std::time_t> g_web_decision_cache;
-static std::mutex g_source_bucket_mu;
-static std::map<std::string, std::pair<std::time_t, int>> g_source_buckets;
 static std::mutex g_provider_ip_cache_mu;
 static std::map<std::string, bool> g_provider_ip_cache;
 static std::string g_provider_ip_cache_path;
@@ -165,7 +165,6 @@ static constexpr std::size_t kMaxNonceRecords = 20000;
 static constexpr std::size_t kMaxSessionRecords = 50000;
 static constexpr std::size_t kMaxCompletedRecords = 20000;
 static constexpr int kMathMaxAttempts = 3;
-static constexpr std::size_t kMaxSourceBucketRecords = 100000;
 static constexpr std::size_t kMaxQueuedClients = 2048;
 static constexpr int kWorkerThreads = 128;
 static constexpr int kClientReadTimeoutSec = 2;
@@ -2393,27 +2392,8 @@ static bool ip_in_same_prefix(const std::string& a, const std::string& b, int v4
 }
 
 static bool source_bucket_allow(const Settings& s, const std::string& ip, const std::string& ua_fp, const std::string& bucket, int per_sec) {
-    const std::time_t now = std::time(nullptr);
     const std::string key = ip_prefix_of(ip, s.session_ip_prefix_v4, s.session_ip_prefix_v6) + "|" + ua_fp + "|" + bucket;
-    std::lock_guard<std::mutex> lock(g_source_bucket_mu);
-    for (auto it = g_source_buckets.begin(); it != g_source_buckets.end();) {
-        if (it->second.first + 30 < now) it = g_source_buckets.erase(it);
-        else ++it;
-    }
-    while (g_source_buckets.size() > kMaxSourceBucketRecords) {
-        auto oldest = g_source_buckets.begin();
-        for (auto it = g_source_buckets.begin(); it != g_source_buckets.end(); ++it) {
-            if (it->second.first < oldest->second.first) oldest = it;
-        }
-        g_source_buckets.erase(oldest);
-    }
-    auto& rec = g_source_buckets[key];
-    if (rec.first != now) {
-        rec.first = now;
-        rec.second = 0;
-    }
-    rec.second++;
-    return rec.second <= per_sec;
+    return cg_source_bucket_allow(key.c_str(), per_sec) != 0;
 }
 
 static bool is_provider_range_ip(const Settings& s, const std::string& ip) {

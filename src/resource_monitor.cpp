@@ -30,6 +30,8 @@
 #include <sys/wait.h>
 #include <arpa/inet.h>
 
+extern "C" int rm_payload_score(const char* text, std::size_t len);
+
 namespace {
 int safe_exec(const std::vector<std::string>& args) {
     if (args.empty()) return -1;
@@ -898,29 +900,8 @@ ProcessAbuseInfo collect_process_abuse(const std::string& identifier, const std:
     int runtime_fd_memfd_refs = 0;
     int runtime_fd_obf_hits = 0;
     std::vector<std::string> runtime_fd_samples;
-    auto payload_score = [&](const std::string& text_lower) -> int {
-        auto occ = [](const std::string& h, const std::string& n) -> int {
-            if (n.empty()) return 0;
-            int c = 0;
-            size_t p = 0;
-            while ((p = h.find(n, p)) != std::string::npos) {
-                ++c;
-                p += n.size();
-            }
-            return c;
-        };
-        int s = 0;
-        if (occ(text_lower, "fromcharcode(") >= 2) s += 4;
-        if (occ(text_lower, "eval(") >= 1) s += 3;
-        if (occ(text_lower, "function(") >= 2) s += 2;
-        if (occ(text_lower, "_0x") >= 20) s += 4;
-        if (occ(text_lower, "child_process") >= 1) s += 4;
-        if (occ(text_lower, "slowloris") >= 1) s += 5;
-        if (occ(text_lower, "cluster") >= 1) s += 2;
-        if (occ(text_lower, "new net.socket") >= 1 || occ(text_lower, "socket(") >= 2) s += 2;
-        if (occ(text_lower, "setinterval(") >= 2) s += 2;
-        if (occ(text_lower, "while(!![])") >= 1 || occ(text_lower, "while (!![])") >= 1) s += 2;
-        return s;
+    auto payload_score = [&](const std::string& payload) -> int {
+        return rm_payload_score(payload.data(), payload.size());
     };
     {
         std::string node_pid_cmd =
@@ -990,7 +971,7 @@ ProcessAbuseInfo collect_process_abuse(const std::string& identifier, const std:
                     }
                     if (payload.empty()) continue;
 
-                    int ps = payload_score(to_lower_copy_res(payload));
+                    int ps = payload_score(payload);
                     if (ps >= 6) {
                         runtime_fd_obf_hits++;
                         if ((int)runtime_fd_samples.size() < 3) {

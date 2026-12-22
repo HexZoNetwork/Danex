@@ -32,6 +32,7 @@ panel_overrides/node_modules/
 panel_overrides/.cache/
 panel_overrides/.yarn/cache/
 panel_overrides/.pnp.*
+native/*/target/
 HACKS.sh
 
 # local session dumps (never commit)

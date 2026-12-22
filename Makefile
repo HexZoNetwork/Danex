@@ -1,7 +1,12 @@
 CXX = g++
 CXXFLAGS = -std=c++11 -O2 -Wall -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fstack-clash-protection -D_GLIBCXX_ASSERTIONS -fPIE -Wformat -Wformat-security -Iinclude
-LDFLAGS = -pie -Wl,-z,relro,-z,now -lmysqlclient -lcurl -lpthread -lcrypto
-CHALLENGE_LDFLAGS = -pie -Wl,-z,relro,-z,now -lmysqlclient -lpthread -lcrypto -lssl
+LDFLAGS = -pie -Wl,-z,relro,-z,now -lmysqlclient -lcurl -lpthread -lcrypto -ldl -lm
+CARGO ?= cargo
+RUST_RATE_DIR = native/challenge_rate
+RUST_RATE_LIB = $(RUST_RATE_DIR)/target/release/libchallenge_rate.a
+RUST_SCAN_DIR = native/resource_scan
+RUST_SCAN_LIB = $(RUST_SCAN_DIR)/target/release/libresource_scan.a
+CHALLENGE_LDFLAGS = -pie -Wl,-z,relro,-z,now -lmysqlclient -lpthread -lcrypto -lssl -ldl -lm
 PREFIX ?= /pteroprotect
 PANEL_DIR ?= /var/www/pterodactyl
 SYSTEMD_DIR ?= /etc/systemd/system
@@ -31,13 +36,19 @@ CHALLENGE_OBJECT = $(OBJDIR)/challenge_guard.o
 
 all: $(TARGET) $(CHALLENGE_TARGET)
 
-$(TARGET): $(GUARD_OBJECTS)
+$(TARGET): $(GUARD_OBJECTS) $(RUST_SCAN_LIB)
 	@mkdir -p $(BINDIR)
-	$(CXX) $(GUARD_OBJECTS) -o $@ $(LDFLAGS)
+	$(CXX) $(GUARD_OBJECTS) $(RUST_SCAN_LIB) -o $@ $(LDFLAGS)
 
-$(CHALLENGE_TARGET): $(CHALLENGE_OBJECT)
+$(CHALLENGE_TARGET): $(CHALLENGE_OBJECT) $(RUST_RATE_LIB)
 	@mkdir -p $(BINDIR)
-	$(CXX) $(CHALLENGE_OBJECT) -o $@ $(CHALLENGE_LDFLAGS)
+	$(CXX) $(CHALLENGE_OBJECT) $(RUST_RATE_LIB) -o $@ $(CHALLENGE_LDFLAGS)
+
+$(RUST_RATE_LIB): $(RUST_RATE_DIR)/Cargo.toml $(RUST_RATE_DIR)/src/lib.rs
+	$(CARGO) build --release --manifest-path $(RUST_RATE_DIR)/Cargo.toml
+
+$(RUST_SCAN_LIB): $(RUST_SCAN_DIR)/Cargo.toml $(RUST_SCAN_DIR)/src/lib.rs
+	$(CARGO) build --release --manifest-path $(RUST_SCAN_DIR)/Cargo.toml
 
 $(OBJDIR)/%.o: $(SRCDIR)/%.cpp $(wildcard $(INCDIR)/*.h)
 	@mkdir -p $(OBJDIR)
