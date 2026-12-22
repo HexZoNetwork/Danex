@@ -61,7 +61,7 @@ const ProfileHeader = styled.div`
     ${tw`rounded-lg shadow-lg overflow-hidden border`};
     background: #12110f;
     border-color: rgba(242, 238, 230, 0.24);
-    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+    box-shadow: none;
 `;
 
 const ProfileTop = styled.div`
@@ -77,7 +77,7 @@ const AvatarWrap = styled.div`
 `;
 
 const AvatarFallback = styled.div`
-    ${tw`w-full h-full text-neutral-100 flex items-center justify-center text-3xl font-bold`};
+    ${tw`w-full h-full text-neutral-100 flex items-center justify-center text-3xl font-semibold`};
     background: #1e1c18;
     color: #b0aaa0;
 `;

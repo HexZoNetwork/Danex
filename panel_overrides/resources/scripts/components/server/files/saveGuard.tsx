@@ -24,7 +24,7 @@ const card: React.CSSProperties = {
     padding: 20,
     borderRadius: 10,
     border: '1px solid rgba(242, 238, 230, 0.22)',
-    boxShadow: '0 24px 60px rgba(0, 0, 0, 0.55)',
+    boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
 };
 const button: React.CSSProperties = {
     border: '1px solid rgba(242, 238, 230, 0.24)',

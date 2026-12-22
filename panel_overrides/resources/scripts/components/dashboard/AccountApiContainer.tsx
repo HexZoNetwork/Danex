@@ -22,15 +22,14 @@ const ApiGrid = styled.div`
 `;
 
 const ApiKeyCard = styled.div`
-    ${tw`rounded-lg border p-3 flex items-center gap-3 transition-all duration-200`};
+    ${tw`rounded-lg border p-3 flex items-center gap-3 transition-colors duration-200`};
     background: #12110f;
     border-color: rgba(242, 238, 230, 0.22);
-    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.38);
+    box-shadow: none;
 
     &:hover {
-        transform: translateY(-1px);
         border-color: rgba(242, 238, 230, 0.58);
-        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.48), inset 2px 0 0 rgba(242, 238, 230, 0.72);
+        box-shadow: inset 2px 0 0 rgba(242, 238, 230, 0.72);
     }
 `;
 
@@ -82,7 +81,7 @@ const RevealCard = styled.div`
     ${tw`w-full max-w-2xl rounded-xl border p-5`};
     background: #12110f;
     border-color: rgba(242, 238, 230, 0.42);
-    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.68);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 `;
 
 const RevealInput = styled.input`
@@ -104,7 +103,6 @@ const RevealAction = styled.button`
     color: #0a0908;
 
     &:hover:not(:disabled) {
-        transform: translateY(-1px);
         box-shadow: none;
     }
 
@@ -321,7 +319,7 @@ export default () => {
                                     </KeyIcon>
                                     <div css={tw`flex-1 min-w-0`}>
                                         <p css={tw`text-sm text-neutral-100 font-semibold break-words`}>{key.description || 'Untitled key'}</p>
-                                        <p css={tw`text-[11px] text-neutral-400 tracking-wide`}>
+                                        <p css={tw`text-[11px] text-neutral-400 `}>
                                             Last used {key.lastUsedAt ? format(key.lastUsedAt, 'MMM do, yyyy HH:mm') : 'Never'}
                                         </p>
                                         <code css={tw`mt-2 inline-block max-w-full truncate font-mono text-[11px] rounded border px-2 py-1`}

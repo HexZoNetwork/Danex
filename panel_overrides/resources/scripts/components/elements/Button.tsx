@@ -11,7 +11,7 @@ interface Props {
 }
 
 const ButtonStyle = styled.button<Omit<Props, 'isLoading'>>`
-    ${tw`relative inline-flex items-center justify-center rounded text-sm font-medium transition-all duration-150 border`};
+    ${tw`relative inline-flex items-center justify-center rounded text-sm font-medium transition-colors duration-150 border`};
     gap: 0.45rem;
     min-height: 38px;
     line-height: 1.15;
@@ -21,17 +21,10 @@ const ButtonStyle = styled.button<Omit<Props, 'isLoading'>>`
     background: #e8e2d6;
     border-color: rgba(10, 9, 8, 0.28);
     color: #0a0908;
-    box-shadow: inset 0 1px 0 rgba(242, 238, 230, 0.28);
 
     &:hover:not(:disabled) {
-        transform: translateY(-1px);
         background: #f2eee6;
         border-color: #f2eee6;
-        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.24);
-    }
-
-    &:active:not(:disabled) {
-        transform: translateY(0) scale(0.99);
     }
 
     ${(props) =>
@@ -79,11 +72,11 @@ const ButtonStyle = styled.button<Omit<Props, 'isLoading'>>`
         css`
             min-height: 46px;
         `};
-    ${(props) => props.size === 'xlarge' && tw`px-5 py-4 w-full`};
+    ${(props) => props.size === 'xlarge' && tw`px-5 py-3 w-full`};
     ${(props) =>
         props.size === 'xlarge' &&
         css`
-            min-height: 50px;
+            min-height: 44px;
         `};
 
     ${(props) =>

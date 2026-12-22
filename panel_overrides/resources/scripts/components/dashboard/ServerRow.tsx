@@ -30,14 +30,11 @@ const StatusIndicatorBox = styled(Link)<{ $status: ServerPowerState | undefined;
     padding: ${({ $compact }) => ($compact ? '0.9rem' : '1rem')};
     background: var(--el7-surface);
     border: 1px solid var(--el7-border-soft);
-    box-shadow: var(--el7-shadow);
-    transition: transform 220ms var(--el7-ease), border-color 220ms var(--el7-ease), box-shadow 220ms var(--el7-ease), background 220ms var(--el7-ease);
+    transition: border-color 150ms var(--el7-ease), background 150ms var(--el7-ease);
 
     &:hover {
-        transform: translateY(${({ $compact }) => ($compact ? '-2px' : '-3px')});
         background: var(--el7-surface-strong);
         border-color: var(--el7-border);
-        box-shadow: 0 22px 48px rgba(0, 0, 0, 0.38);
     }
 
     @media (max-width: 640px) {
@@ -47,9 +44,6 @@ const StatusIndicatorBox = styled(Link)<{ $status: ServerPowerState | undefined;
         padding: ${({ $compact }) => ($compact ? '0.8rem' : '0.85rem')};
         border-radius: 0.85rem;
 
-        &:hover {
-            transform: none;
-        }
     }
 `;
 
@@ -127,10 +121,10 @@ const ResourceMetric = ({
         <ResourceCell $alarm={alarm} $compact={compact}>
             <div css={compact ? tw`flex flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2` : tw`flex flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2`}>
                 <div css={tw`flex items-center min-w-0`}>
-                    <FontAwesomeIcon icon={icon} css={compact ? tw`mr-1.5 flex-shrink-0 text-[10px]` : tw`mr-1.5 flex-shrink-0 text-[10px] sm:mr-2 sm:text-xs`} />
-                    <span css={compact ? tw`text-[10px] tracking-wide text-neutral-500` : tw`text-[10px] sm:text-xs tracking-wide text-neutral-500`}>{label}</span>
+                    <FontAwesomeIcon icon={icon} css={compact ? tw`mr-1.5 flex-shrink-0 text-xs` : tw`mr-1.5 flex-shrink-0 text-xs sm:mr-2`} />
+                    <span css={tw`text-xs text-neutral-500`}>{label}</span>
                 </div>
-                <span css={compact ? tw`max-w-full truncate text-left text-[10px] font-mono text-neutral-100 sm:max-w-[52%] sm:text-right` : tw`max-w-full truncate text-left text-[10px] sm:max-w-[52%] sm:text-right sm:text-xs font-mono text-neutral-100`}>{value}</span>
+                <span css={tw`max-w-full truncate text-left text-xs font-mono text-neutral-100 sm:max-w-[52%] sm:text-right`}>{value}</span>
             </div>
             <Meter
                 $value={boundedUsage}
@@ -142,7 +136,7 @@ const ResourceMetric = ({
                 aria-valuenow={Math.round(boundedUsage)}
                 aria-valuetext={`${value} of ${limit}`}
             />
-            {!compact && <p css={tw`hidden truncate text-right text-[10px] text-neutral-500 sm:block`}>of {limit} ({Math.round(boundedUsage)}%)</p>}
+            {!compact && <p css={tw`hidden truncate text-right text-xs text-neutral-500 sm:block`}>of {limit} ({Math.round(boundedUsage)}%)</p>}
         </ResourceCell>
     );
 };
@@ -263,7 +257,7 @@ const ServerRow = ({ server, className, eager = false, compact = false }: { serv
                     <div css={tw`ml-2.5 sm:ml-3 min-w-0 flex-1`}>
                         <div css={tw`flex flex-wrap items-start justify-between gap-2`}>
                             <p css={tw`min-w-0 flex-1 text-sm sm:text-base leading-snug break-words font-semibold`} style={{ color: 'var(--el7-text)' }}>{server.name}</p>
-                            <span css={tw`rounded border px-2 py-0.5 text-[10px] tracking-wide flex-shrink-0 leading-4`} style={{ color: resourceError && !stats ? '#b0aaa0' : statusColor(statusForColor, isSuspended), borderColor: 'var(--el7-border-soft)', background: 'var(--el7-surface-strong)' }}>
+                            <span css={tw`rounded border px-2 py-0.5 text-xs flex-shrink-0 leading-4`} style={{ color: resourceError && !stats ? '#b0aaa0' : statusColor(statusForColor, isSuspended), borderColor: 'var(--el7-border-soft)', background: 'var(--el7-surface-strong)' }}>
                                 {status}
                             </span>
                         </div>
@@ -279,7 +273,7 @@ const ServerRow = ({ server, className, eager = false, compact = false }: { serv
 
                 <div css={networkCss}>
                     <div css={tw`rounded-lg border px-3 py-2 w-full`} style={{ background: 'var(--el7-surface-strong)', borderColor: 'var(--el7-border-soft)' }}>
-                        <div css={tw`flex items-center text-xs text-neutral-500 tracking-wide`}>
+                        <div css={tw`flex items-center text-xs text-neutral-500`}>
                             <FontAwesomeIcon icon={faEthernet} css={tw`mr-2 text-neutral-300`} />
                             Network
                         </div>

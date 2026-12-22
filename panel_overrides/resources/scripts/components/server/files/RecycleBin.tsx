@@ -210,7 +210,7 @@ function Bin({ uuid }: { uuid: string }) {
                                 border: '1px solid rgba(18, 17, 15, 0.18)',
                                 borderRadius: '0.5rem',
                                 padding: '1rem',
-                                boxShadow: '0 24px 70px rgba(0, 0, 0, 0.45)',
+                                boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
                                 boxSizing: 'border-box',
                             }}
                             onClick={(event) => event.stopPropagation()}

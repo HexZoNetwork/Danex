@@ -117,7 +117,7 @@ export default () => {
                         <div css={tw`mb-4 flex rounded-lg border overflow-hidden`} style={segmentedStyle}>
                             <button
                                 type={'button'}
-                                css={tw`flex-1 py-2 text-xs font-semibold tracking-wide`}
+                                css={tw`flex-1 py-2 text-xs font-semibold `}
                                 style={inactiveTabStyle}
                                 onClick={() => setStep('register')}
                             >
@@ -125,7 +125,7 @@ export default () => {
                             </button>
                             <button
                                 type={'button'}
-                                css={tw`flex-1 py-2 text-xs font-semibold tracking-wide`}
+                                css={tw`flex-1 py-2 text-xs font-semibold `}
                                 style={activeTabStyle}
                             >
                                 Kode OTP
@@ -174,7 +174,7 @@ export default () => {
                         <div css={tw`mt-4 text-center`}>
                             <Link
                                 to={'/auth/login'}
-                                css={tw`text-xs text-neutral-500 tracking-wide uppercase no-underline hover:text-neutral-700`}
+                                css={tw`text-xs text-neutral-500 no-underline hover:text-neutral-700`}
                             >
                                 Kembali ke Login
                             </Link>
@@ -212,14 +212,14 @@ export default () => {
                     <div css={tw`mb-4 flex rounded-lg border overflow-hidden`} style={segmentedStyle}>
                         <button
                             type={'button'}
-                            css={tw`flex-1 py-2 text-xs font-semibold tracking-wide`}
+                            css={tw`flex-1 py-2 text-xs font-semibold `}
                             style={activeTabStyle}
                         >
                             Data Akun
                         </button>
                         <button
                             type={'button'}
-                            css={tw`flex-1 py-2 text-xs font-semibold tracking-wide`}
+                            css={tw`flex-1 py-2 text-xs font-semibold `}
                             style={inactiveTabStyle}
                         >
                             Kode OTP
@@ -248,7 +248,7 @@ export default () => {
                     </div>
                     <div css={tw`mt-4 grid grid-cols-1 gap-3`}>
                         <div css={tw`rounded-lg border p-3 text-xs text-neutral-400`} style={helperPanelStyle}>
-                            <div css={tw`tracking-wide text-neutral-500 mb-1`}>Telegram Bot</div>
+                            <div css={tw`text-neutral-500 mb-1`}>Telegram Bot</div>
                             {botUsername !== '' ? (
                                 botStartUrl !== '' ? (
                                     <a href={botStartUrl} target={'_blank'} rel={'noreferrer'} css={tw`text-neutral-200 no-underline hover:text-white`}>
@@ -265,7 +265,7 @@ export default () => {
                     </div>
                     {requiredChannels.length > 0 && (
                         <div css={tw`mt-3 rounded-lg border p-3 text-xs text-neutral-400`} style={helperPanelStyle}>
-                            <span css={tw`tracking-wide text-neutral-500`}>Required Channel</span>{' '}
+                            <span css={tw`text-neutral-500`}>Required Channel</span>{' '}
                             {requiredChannels.map((channel, index) => (
                                 <React.Fragment key={channel}>
                                     {index > 0 && ', '}
@@ -289,7 +289,7 @@ export default () => {
                     <div css={tw`mt-6 text-center`}>
                         <Link
                             to={'/auth/login'}
-                            css={tw`text-xs text-neutral-500 tracking-wide uppercase no-underline hover:text-neutral-700`}
+                            css={tw`text-xs text-neutral-500 no-underline hover:text-neutral-700`}
                         >
                             Kembali ke Login
                         </Link>

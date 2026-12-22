@@ -18,7 +18,7 @@
             background: #12110f;
             border: 1px solid rgba(242, 238, 230, 0.26);
             border-radius: 10px;
-            box-shadow: 0 18px 48px rgba(0, 0, 0, 0.46);
+            box-shadow: none;
             overflow: hidden;
         }
         .danex-api-card .box-header {
@@ -31,20 +31,18 @@
             padding: 8px 10px 14px;
         }
         .danex-api-table thead th {
-            color: #857f75;
+            color: #b0aaa0;
             border: 0 !important;
-            font-size: 11px;
-            letter-spacing: .08em;
-            text-transform: uppercase;
+            font-size: 12px;
+            letter-spacing: 0;
         }
         .danex-api-table tbody tr {
             background: #181613;
-            transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
+            transition: box-shadow .18s ease, background .18s ease;
         }
         .danex-api-table tbody tr:hover {
-            transform: translateY(-1px);
             background: #1e1c18;
-            box-shadow: inset 3px 0 0 #e8e2d6, 0 12px 28px rgba(0,0,0,.34);
+            box-shadow: inset 3px 0 0 #e8e2d6;
         }
         .danex-api-table tbody td {
             border-top: 1px solid rgba(242, 238, 230, .16) !important;
@@ -123,7 +121,7 @@
             background: #12110f;
             border: 1px solid rgba(242, 238, 230, .42);
             border-radius: 10px;
-            box-shadow: 0 24px 70px rgba(0, 0, 0, .68);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
             color: #d8d2c7;
         }
         .danex-api-modal .modal-header,

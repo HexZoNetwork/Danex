@@ -10,7 +10,7 @@ import { ApplicationStore } from '@/state';
 const panelStyle: React.CSSProperties = {
     background: '#12110f',
     borderColor: 'rgba(242, 238, 230, 0.24)',
-    boxShadow: '0 18px 48px rgba(0, 0, 0, 0.5)',
+    boxShadow: 'none',
 };
 
 const insetPanelStyle: React.CSSProperties = {

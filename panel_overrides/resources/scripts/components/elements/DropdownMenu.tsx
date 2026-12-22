@@ -11,7 +11,7 @@ interface Props {
 export const DropdownButtonRow = styled.button<{ danger?: boolean }>`
     ${tw`p-2 flex items-center rounded w-full`};
     color: ${(props) => (props.danger ? '#d8d2c7' : '#d8d2c7')};
-    transition: 160ms all cubic-bezier(0.4, 0, 0.2, 1);
+    transition: background-color 160ms cubic-bezier(0.4, 0, 0.2, 1), border-color 160ms cubic-bezier(0.4, 0, 0.2, 1);
 
     &:hover {
         color: #f2eee6;
@@ -100,7 +100,7 @@ class DropdownMenu extends React.PureComponent<Props, State> {
                             width: '12rem',
                             background: '#12110f',
                             borderColor: 'rgba(242, 238, 230, 0.28)',
-                            boxShadow: '0 18px 48px rgba(0, 0, 0, 0.55)',
+                            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.35)',
                         }}
                         css={tw`absolute p-2 rounded border shadow-lg z-50`}
                         data-danex-dropdown={'true'}

@@ -22,7 +22,7 @@ const SourceBadge = ({ source }: { source: FileEditSource }) => {
 
     return (
         <span
-            className={'inline-flex w-[88px] shrink-0 items-center justify-center rounded px-1.5 py-0.5 text-2xs font-medium tracking-wide'}
+            className={'inline-flex w-[88px] shrink-0 items-center justify-center rounded px-1.5 py-0.5 text-[11px] font-medium '}
             style={{ color: meta.color, background: meta.background }}
         >
             {source === 'ai' ? (

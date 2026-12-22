@@ -3,7 +3,7 @@
     <head>
         <meta charset="utf-8">
         <meta http-equiv="X-UA-Compatible" content="IE=edge">
-        <title>{{ config('app.name', 'Pterodactyl') }} - @yield('title')</title>
+        <title>Danex - @yield('title')</title>
         <meta content="width=device-width, initial-scale=1" name="viewport">
         <meta name="_token" content="{{ csrf_token() }}">
 
@@ -34,26 +34,6 @@
             <![endif]-->
         @show
         <style>
-            @keyframes el7-fade-up {
-                0% { opacity: 0; transform: translateY(10px); }
-                100% { opacity: 1; transform: translateY(0); }
-            }
-            @keyframes el7-admin-card-in {
-                0% { opacity: 0; transform: translateY(12px); }
-                100% { opacity: 1; transform: translateY(0); }
-            }
-            @keyframes el7-admin-content-in {
-                0% { opacity: 0; }
-                100% { opacity: 1; }
-            }
-            @keyframes el7-admin-row-in {
-                0% { opacity: 0; transform: translateX(-6px); }
-                100% { opacity: 1; transform: translateX(0); }
-            }
-            @keyframes el7-admin-modal-in {
-                0% { opacity: 0; transform: translateY(14px); }
-                100% { opacity: 1; transform: translateY(0); }
-            }
             :root {
                 color-scheme: dark;
                 --el7-bg-a: #0a0908;
@@ -99,7 +79,7 @@
             .main-header .logo {
                 border-right: 1px solid var(--el7-border-soft);
                 font-weight: 600;
-                letter-spacing: 0.04em;
+                letter-spacing: 0;
             }
             .main-header .logo img {
                 display: inline-block;
@@ -120,7 +100,8 @@
             .sidebar-menu .header {
                 color: var(--el7-dim) !important;
                 background: var(--el7-surface-strong) !important;
-                letter-spacing: 0.08em;
+                letter-spacing: 0;
+                text-transform: none;
             }
             .sidebar-menu > li.active > a, .sidebar-menu > li > a:hover {
                 background: var(--el7-surface-strong) !important;
@@ -132,8 +113,14 @@
                 min-height: 100vh;
             }
             .content-header h1 {
-                font-weight: 700;
+                font-weight: 600;
                 letter-spacing: 0;
+            }
+            .content-header > h1 small {
+                display: block;
+                margin-top: 4px;
+                font-size: 13px;
+                font-weight: 400;
             }
             .content-header > .breadcrumb,
             .breadcrumb {
@@ -147,7 +134,6 @@
                 border-radius: 8px;
                 border: 1px solid var(--el7-border-soft);
                 background: var(--el7-surface) !important;
-                animation: el7-admin-card-in 360ms cubic-bezier(0.4, 0, 0.2, 1) both;
             }
             .box {
                 position: relative;
@@ -156,7 +142,7 @@
             }
             .box:hover {
                 border-color: var(--el7-border);
-                box-shadow: 0 22px 48px rgba(0, 0, 0, 0.38);
+                box-shadow: none;
             }
             .box .box-header.with-border {
                 border-bottom: 1px solid var(--el7-border-soft) !important;
@@ -178,9 +164,8 @@
             .table > tbody > tr:first-child > th {
                 background: var(--el7-surface-strong) !important;
                 color: var(--el7-muted) !important;
-                text-transform: uppercase;
-                font-size: 11px;
-                letter-spacing: 0.08em;
+                font-size: 12px;
+                letter-spacing: 0;
             }
             .table-striped > tbody > tr:nth-of-type(odd),
             .table-striped > tbody > tr:nth-of-type(even),
@@ -207,7 +192,7 @@
             .btn {
                 border-radius: 8px !important;
                 border: 1px solid var(--el7-border-soft) !important;
-                transition: all 180ms ease;
+                transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
                 background: var(--el7-surface-strong) !important;
                 color: var(--el7-text) !important;
                 min-height: 34px;
@@ -249,12 +234,8 @@
             .btn-warning { background: rgba(176, 170, 160, 0.13) !important; border-color: rgba(176, 170, 160, 0.52) !important; color: #d8d2c7 !important; }
             .btn-danger { background: rgba(216, 195, 184, 0.13) !important; border-color: rgba(216, 195, 184, 0.52) !important; color: #d8d2c7 !important; }
             .btn:hover {
-                transform: translateY(-1px);
                 border-color: var(--el7-border) !important;
                 box-shadow: none;
-            }
-            .btn:active {
-                transform: translateY(0) scale(0.99);
             }
             .btn-block {
                 display: flex !important;
@@ -389,7 +370,7 @@
                 border: 1px solid var(--el7-border-soft);
                 border-radius: 8px;
                 overflow: hidden;
-                box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+                box-shadow: none;
             }
             .nav-tabs,
             .nav-tabs-custom > .nav-tabs {
@@ -492,6 +473,9 @@
             .table > thead > tr > th {
                 border-bottom: 0 !important;
                 white-space: nowrap;
+                font-size: 12px;
+                letter-spacing: 0;
+                text-transform: none;
             }
             .el7-admin-table code,
             .table code {
@@ -525,19 +509,13 @@
             .alert {
                 border: 1px solid var(--el7-border-soft) !important;
                 border-radius: 10px !important;
-                box-shadow: 0 14px 34px rgba(0, 0, 0, 0.38);
+                box-shadow: none;
             }
             .table > tbody > tr,
             .table > tfoot > tr {
                 background: var(--el7-surface) !important;
                 transition: background 180ms ease, box-shadow 180ms ease, transform 180ms ease;
-                animation: el7-admin-row-in 260ms ease both;
             }
-            .table > tbody > tr:nth-child(2) { animation-delay: 25ms; }
-            .table > tbody > tr:nth-child(3) { animation-delay: 50ms; }
-            .table > tbody > tr:nth-child(4) { animation-delay: 75ms; }
-            .table > tbody > tr:nth-child(5) { animation-delay: 100ms; }
-            .table > tbody > tr:nth-child(n+6) { animation-delay: 125ms; }
             .table > tbody > tr > td,
             .table > tfoot > tr > td {
                 font-variant-numeric: tabular-nums;
@@ -656,14 +634,11 @@
                 z-index: 2040 !important;
             }
             .modal.fade .modal-dialog {
-                transform: translateY(18px) scale(0.985);
-                transition: transform 220ms cubic-bezier(0.4, 0, 0.2, 1), opacity 220ms ease;
+                transition: opacity 220ms ease;
                 opacity: 0;
             }
             .modal.in .modal-dialog {
-                transform: translateY(0) scale(1);
                 opacity: 1;
-                animation: el7-admin-modal-in 240ms cubic-bezier(0.4, 0, 0.2, 1) both;
             }
             .modal-dialog {
                 margin: 24px auto;
@@ -752,7 +727,6 @@
                 border-top: 1px solid var(--el7-border-soft);
             }
             .content {
-                animation: el7-admin-content-in 240ms ease both;
             }
             @media (prefers-reduced-motion: reduce) {
                 .table > tbody > tr,
@@ -903,7 +877,7 @@
             <header class="main-header">
                 <a href="{{ route('index') }}" class="logo">
                     <img src="/assets/svgs/danex.svg" alt="">
-                    <span>{{ config('app.name', 'Pterodactyl') }}</span>
+                    <span>Danex</span>
                 </a>
                 <nav class="navbar navbar-static-top">
                     <a href="#" class="sidebar-toggle" data-toggle="push-menu" role="button">
@@ -939,7 +913,7 @@
                         };
                     @endphp
                     <ul class="sidebar-menu">
-                        <li class="header">BASIC ADMINISTRATION</li>
+                        <li class="header">Administration</li>
                         <li class="{{ Route::currentRouteName() !== 'admin.index' ?: 'active' }}">
                             <a href="{{ route('admin.index') }}">
                                 <i class="fa fa-home"></i> <span>Overview</span>
@@ -973,7 +947,7 @@
                                 </a>
                             </li>
                         @endif
-                        <li class="header">MANAGEMENT</li>
+                        <li class="header">Management</li>
                         @if($adminCan('databases.view'))
                             <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.databases') ?: 'active' }}">
                                 <a href="{{ route('admin.databases') }}">
@@ -1017,7 +991,7 @@
                             </li>
                         @endif
                         @if($adminCan('mounts.view') || $adminCan('nests.view') || $adminCan('frags.view'))
-                            <li class="header">SERVICE MANAGEMENT</li>
+                            <li class="header">Services</li>
                             @if($adminCan('mounts.view'))
                                 <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.mounts') ?: 'active' }}">
                                     <a href="{{ route('admin.mounts') }}">

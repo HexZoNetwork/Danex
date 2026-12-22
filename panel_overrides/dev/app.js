@@ -43,7 +43,7 @@
 
         counter.textContent = format(0);
         const start = performance.now();
-        const duration = 1250;
+        const duration = 500;
 
         const step = (now) => {
             const progress = Math.min((now - start) / duration, 1);

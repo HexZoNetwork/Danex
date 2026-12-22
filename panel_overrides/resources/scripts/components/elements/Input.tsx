@@ -26,7 +26,7 @@ const checkboxStyle = css<Props>`
     background-color: #181613;
     border-color: rgba(242, 238, 230, 0.34);
     background-origin: border-box;
-    transition: all 120ms linear, box-shadow 80ms linear;
+    transition: background-color 120ms linear, border-color 120ms linear, background-image 120ms linear, box-shadow 80ms linear;
 
     &:checked {
         ${tw`border-transparent bg-no-repeat bg-center`};
@@ -45,7 +45,7 @@ const checkboxStyle = css<Props>`
 const inputStyle = css<Props>`
     resize: none;
     ${tw`appearance-none outline-none w-full min-w-0`};
-    ${tw`p-3 border-2 rounded text-sm transition-all duration-150 shadow-none focus:ring-0`};
+    ${tw`p-3 border-2 rounded text-sm transition-colors duration-150 shadow-none focus:ring-0`};
     background: #181613;
     border-color: rgba(242, 238, 230, 0.24);
     color: #f2eee6;

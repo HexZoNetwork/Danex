@@ -18,7 +18,6 @@ const OverlayBody: React.FC<Props> = ({ size, fixed, backgroundOpacity, children
         ]}
         style={{
             background: `rgba(0, 0, 0, ${backgroundOpacity || 0.62})`,
-            backdropFilter: 'blur(8px)',
             zIndex: fixed ? 2147483000 : 9999,
         }}
     >

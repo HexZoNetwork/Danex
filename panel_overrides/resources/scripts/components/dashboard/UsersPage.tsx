@@ -27,7 +27,7 @@ export default () => {
             <div css={tw`space-y-4`}>
                 <div css={tw`rounded-lg border p-4`} className={'danex-monitor-surface'}>
                     <div css={tw`relative z-10`}>
-                    <p css={tw`text-xs tracking-wide text-neutral-500 font-semibold`}>Access Tier</p>
+                    <p css={tw`text-xs text-neutral-500 font-semibold`}>Access Tier</p>
                     <p css={tw`mt-1 text-2xl font-semibold text-neutral-100`}>
                         {role === 'platform_owner'
                             ? 'Platform Owner'
@@ -54,7 +54,7 @@ export default () => {
                         <p css={tw`text-sm text-neutral-200`}>
                             Connected user: <span css={tw`font-semibold text-neutral-200`}>{user?.username || 'unknown'}</span>
                         </p>
-                        <p css={tw`mt-2 text-xs text-neutral-500 tracking-wide`}>Permissions API loaded: {data ? 'yes' : 'loading...'}</p>
+                        <p css={tw`mt-2 text-xs text-neutral-500 `}>Permissions API loaded: {data ? 'yes' : 'loading...'}</p>
                     </div>
                 ) : (
                     <div css={tw`rounded-lg border p-4 text-sm text-neutral-300`} style={{ background: '#12110f', borderColor: 'rgba(242, 238, 230, 0.22)' }}>

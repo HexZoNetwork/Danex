@@ -1,19 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import tw from 'twin.macro';
 import styled from 'styled-components/macro';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-    faBolt,
-    faChartLine,
-    faCheck,
-    faClock,
-    faExclamationTriangle,
-    faFire,
-    faSyncAlt,
-    faShieldAlt,
-    faSlidersH,
-    faTimes,
-} from '@fortawesome/free-solid-svg-icons';
 import PageContentBlock from '@/components/elements/PageContentBlock';
 import {
     DanexCFeedItem,
@@ -25,82 +12,240 @@ import {
     getDanexCTimeline,
 } from '@/api/danexc';
 import { Line } from 'react-chartjs-2';
-import { Chart as ChartJS, Filler, Legend, LineElement, LinearScale, PointElement, Tooltip, CategoryScale } from 'chart.js';
+import { Chart as ChartJS, Filler, LineElement, LinearScale, PointElement, Tooltip, CategoryScale } from 'chart.js';
 import useWafRealtime, { WafRealtimeEvent } from '@/plugins/useWafRealtime';
 
-ChartJS.register(LineElement, LinearScale, PointElement, Tooltip, Legend, CategoryScale, Filler);
+ChartJS.register(LineElement, LinearScale, PointElement, Tooltip, CategoryScale, Filler);
 
-const Surface = styled.div<{ $delay?: number }>`
-    ${tw`rounded-lg border p-4 relative overflow-hidden`};
+type WafWindow = 15 | 60 | 360;
+
+const DANGER = '#c9a99b';
+const WARNING = '#c8b58f';
+const SAFE = '#aab5a3';
+const MUTED = '#948e84';
+
+const Panel = styled.section`
+    ${tw`rounded-xl border p-5`};
     background: var(--el7-surface);
     border-color: var(--el7-border-soft);
-    box-shadow: var(--el7-shadow);
-    animation: danex-fade-up 420ms var(--el7-ease) both;
-    animation-delay: ${({ $delay }) => `${$delay || 0}ms`};
-    transition: transform 220ms var(--el7-ease), border-color 220ms var(--el7-ease);
-
-    &:hover {
-        transform: translateY(-2px);
-        border-color: var(--el7-border);
-    }
 `;
 
-const Hero = styled.div`
-    ${tw`relative overflow-hidden rounded-2xl border p-5 sm:p-6`};
-    background: var(--el7-surface-strong);
-    border-color: var(--el7-border-soft);
-    box-shadow: var(--el7-shadow);
+const PanelHeader = styled.div`
+    ${tw`mb-4 flex items-start justify-between gap-3`};
 `;
 
-const Pill = styled.button<{ $active?: boolean }>`
-    ${tw`rounded-full border px-3 py-1.5 text-[11px] font-semibold transition`};
-    color: ${({ $active }) => ($active ? '#0a0908' : '#b0aaa0')};
-    background: ${({ $active }) => ($active ? 'var(--el7-accent)' : 'var(--el7-surface)')};
-    border-color: ${({ $active }) => ($active ? 'var(--el7-accent)' : 'var(--el7-border-soft)')};
-
-    &:hover {
-        color: ${({ $active }) => ($active ? '#0a0908' : '#f2eee6')};
-        border-color: ${({ $active }) => ($active ? 'var(--el7-accent)' : 'var(--el7-border)')};
-    }
+const SectionTitle = styled.h2`
+    ${tw`text-sm font-medium`};
+    color: var(--el7-text);
 `;
 
-const MiniMetric = styled.div`
-    ${tw`rounded-xl border px-3 py-2`};
-    background: var(--el7-surface-strong);
-    border-color: var(--el7-border-soft);
+const Meta = styled.p`
+    ${tw`text-xs`};
+    color: var(--el7-text-muted);
 `;
 
 const Label = styled.p`
-    ${tw`text-[11px] tracking-wide font-semibold`};
-    color: #b0aaa0;
+    ${tw`text-xs font-medium`};
+    color: var(--el7-text-muted);
 `;
 
-const StatValue = styled.p`
-    ${tw`font-bold text-3xl leading-tight`};
-    color: #f2eee6;
-    letter-spacing: 0;
+const MetricValue = styled.p`
+    ${tw`text-2xl font-medium leading-none`};
+    color: var(--el7-text);
+    font-variant-numeric: tabular-nums;
 `;
 
-const Segment = styled.button<{ $active: boolean }>`
-    ${tw`px-3 py-1.5 text-[11px] font-semibold transition-all duration-200`};
-    color: ${({ $active }) => ($active ? '#0a0908' : '#b0aaa0')};
-    background: ${({ $active }) => ($active ? 'var(--el7-accent)' : '#12110f')};
-    border-left: 1px solid rgba(242, 238, 230, 0.2);
+const SummaryPanel = styled(Panel)`
+    padding: 0;
+    overflow: hidden;
+`;
+
+const SummaryGrid = styled.div`
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+
+    @media (max-width: 900px) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+`;
+
+const SummaryItem = styled.div`
+    ${tw`p-4 sm:p-5`};
+    border-left: 1px solid var(--el7-border-soft);
 
     &:first-child {
         border-left: 0;
     }
 
+    @media (max-width: 900px) {
+        &:nth-child(odd) {
+            border-left: 0;
+        }
+
+        &:nth-child(n + 3) {
+            border-top: 1px solid var(--el7-border-soft);
+        }
+    }
+`;
+
+const PostureGrid = styled.div`
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    @media (max-width: 720px) {
+        grid-template-columns: 1fr;
+    }
+`;
+
+const PostureItem = styled.div`
+    padding: 0 20px;
+    border-left: 1px solid var(--el7-border-soft);
+
+    &:first-child {
+        padding-left: 0;
+        border-left: 0;
+    }
+
+    &:last-child {
+        padding-right: 0;
+    }
+
+    @media (max-width: 720px) {
+        padding: 16px 0 0;
+        border-left: 0;
+        border-top: 1px solid var(--el7-border-soft);
+
+        &:first-child {
+            padding-top: 0;
+            border-top: 0;
+        }
+
+        &:last-child {
+            padding-bottom: 0;
+        }
+    }
+`;
+
+const StatusDot = styled.span<{ $live: boolean }>`
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: ${({ $live }) => ($live ? SAFE : MUTED)};
+`;
+
+const WindowGroup = styled.div`
+    ${tw`inline-flex items-center gap-0.5 rounded-lg border p-0.5`};
+    border-color: var(--el7-border-soft);
+    background: var(--el7-surface);
+`;
+
+const WindowButton = styled.button<{ $active: boolean }>`
+    ${tw`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors duration-150`};
+    color: ${({ $active }) => ($active ? 'var(--el7-text)' : 'var(--el7-text-muted)')};
+    background: ${({ $active }) => ($active ? 'var(--el7-surface-raised)' : 'transparent')};
+
     &:hover {
-        color: ${({ $active }) => ($active ? '#0a0908' : '#f2eee6')};
-        background: ${({ $active }) => ($active ? 'var(--el7-accent)' : 'rgba(242, 238, 230, 0.1)')};
+        color: var(--el7-text);
+        background: var(--el7-surface-raised);
+    }
+`;
+
+const RefreshButton = styled.button`
+    ${tw`inline-flex min-w-[84px] items-center justify-center rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors duration-150`};
+    color: var(--el7-text-muted);
+    border-color: var(--el7-border-soft);
+    background: transparent;
+
+    &:hover {
+        color: var(--el7-text);
+        border-color: var(--el7-border);
+        background: var(--el7-surface);
+    }
+
+    &:disabled {
+        cursor: wait;
+        opacity: 0.6;
+    }
+`;
+
+const SortGroup = styled.div`
+    ${tw`inline-flex items-center gap-0.5 rounded-lg border p-0.5`};
+    border-color: var(--el7-border-soft);
+    background: var(--el7-surface);
+`;
+
+const SortButton = styled.button<{ $active: boolean }>`
+    ${tw`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors duration-150`};
+    color: ${({ $active }) => ($active ? 'var(--el7-text)' : 'var(--el7-text-muted)')};
+    background: ${({ $active }) => ($active ? 'var(--el7-surface-raised)' : 'transparent')};
+
+    &:hover {
+        color: var(--el7-text);
     }
 `;
 
 const BarTrack = styled.div`
-    ${tw`h-2 rounded-full overflow-hidden`};
-    background: #1e1c18;
-    border: 1px solid rgba(242, 238, 230, 0.22);
+    ${tw`h-1.5 overflow-hidden rounded-full`};
+    background: #24211c;
+`;
+
+const Legend = styled.div`
+    ${tw`flex flex-wrap items-center gap-4 text-xs`};
+    color: var(--el7-text-muted);
+`;
+
+const LegendItem = styled.span`
+    ${tw`inline-flex items-center gap-2`};
+`;
+
+const LegendLine = styled.span<{ $color: string; $dashed?: boolean }>`
+    display: inline-block;
+    width: 16px;
+    border-top: 1px solid ${({ $color }) => $color};
+    border-top-style: ${({ $dashed }) => ($dashed ? 'dashed' : 'solid')};
+`;
+
+const ChartEmpty = styled.div`
+    ${tw`flex h-full flex-col items-center justify-center text-center`};
+`;
+
+const ConfigGrid = styled.div`
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+
+    @media (max-width: 720px) {
+        grid-template-columns: 1fr;
+    }
+`;
+
+const ConfigRow = styled.div`
+    ${tw`flex items-center justify-between gap-4 border-b py-2 text-xs`};
+    border-color: var(--el7-border-soft);
+
+    &:nth-last-child(-n + 2) {
+        border-bottom: 0;
+    }
+
+    @media (max-width: 720px) {
+        &:nth-last-child(-n + 2) {
+            border-bottom: 1px solid var(--el7-border-soft);
+        }
+
+        &:last-child {
+            border-bottom: 0;
+        }
+    }
+`;
+
+const FeedRow = styled.div`
+    ${tw`flex items-start gap-3 border-b py-2.5 text-xs`};
+    border-color: var(--el7-border-soft);
+
+    &:last-child {
+        border-bottom: 0;
+    }
 `;
 
 const emptyState: DanexCOverviewResponse = {
@@ -149,31 +294,37 @@ const normalizeOverview = (data: Partial<DanexCOverviewResponse> | null | undefi
     };
 };
 
-const threatColor = (level: string): string => {
-    if (level === 'high') return '#d8c3b8';
-    if (level === 'medium') return '#b0aaa0';
-    return '#e8e2d6';
+const threatTone = (level: string): string => {
+    if (level === 'high') return DANGER;
+    if (level === 'medium') return WARNING;
+    return SAFE;
 };
 
-const counterStep = (target: number, progress: number) => Math.round(target * (1 - Math.pow(1 - progress, 3)));
+const threatLabel = (level: string): string => {
+    if (!level) return 'Unknown';
+    return level.charAt(0).toUpperCase() + level.slice(1);
+};
 
-const AnimatedNumber = ({ value }: { value: number }) => {
-    const [display, setDisplay] = useState(0);
+const formatTime = (date: Date) => date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-    useEffect(() => {
-        let frame = 0;
-        let raf = 0;
-        const total = 60;
-        const tick = () => {
-            frame += 1;
-            setDisplay(counterStep(value, Math.min(1, frame / total)));
-            if (frame < total) raf = window.requestAnimationFrame(tick);
-        };
-        raf = window.requestAnimationFrame(tick);
-        return () => window.cancelAnimationFrame(raf);
-    }, [value]);
+const formatEventTime = (timestamp: string) => {
+    const date = new Date(timestamp);
+    if (Number.isNaN(date.getTime())) return '—';
+    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+};
 
-    return <>{display.toLocaleString()}</>;
+const formatNumber = (value: number) => Number(value || 0).toLocaleString();
+
+const severityTone = (severity: DanexCFeedItem['severity']): string => {
+    if (severity === 'danger') return DANGER;
+    if (severity === 'warning') return WARNING;
+    return MUTED;
+};
+
+const severityLabel = (severity: DanexCFeedItem['severity']): string => {
+    if (severity === 'danger') return 'Danger';
+    if (severity === 'warning') return 'Warning';
+    return 'Info';
 };
 
 export default () => {
@@ -184,7 +335,7 @@ export default () => {
     const [loading, setLoading] = useState(true);
     const [sortBy, setSortBy] = useState<'count' | 'denied_ratio'>('count');
     const [toast, setToast] = useState('');
-    const [windowMinutes, setWindowMinutes] = useState<15 | 60 | 360>(60);
+    const [windowMinutes, setWindowMinutes] = useState<WafWindow>(60);
     const [refreshing, setRefreshing] = useState(false);
     const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
     const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
@@ -265,7 +416,7 @@ export default () => {
                 await refreshAll();
                 if (mounted) setError('');
             } catch (e: any) {
-                if (mounted) setError(String(e?.response?.data?.error || 'Failed to load DanexC telemetry.'));
+                if (mounted) setError(String(e?.response?.data?.error || 'Failed to load WAF telemetry.'));
             } finally {
                 if (mounted) setLoading(false);
             }
@@ -313,324 +464,406 @@ export default () => {
         const allowedRate = total > 0 ? Math.round((allowed / total) * 1000) / 10 : 0;
         const bypassRate = total > 0 ? Math.round((bypassed / total) * 1000) / 10 : 0;
         return {
+            total,
+            denied,
+            allowed,
+            bypassed,
             denyRate,
             allowedRate,
             bypassRate,
             rpm: Math.round((total / sampled) * 10) / 10,
             protectedPaths: overview.most_targeted_paths?.length || 0,
-            denyPressure: denied > allowed ? 'Hostile edge pressure' : denied > 0 ? 'Controlled filtering' : 'Quiet perimeter',
+            hasTraffic: total > 0,
+            denyPressure: denied > allowed ? 'Denials lead allowed' : denied > 0 ? 'Filtering active' : 'Quiet',
         };
     }, [overview.metrics, overview.most_targeted_paths, windowMinutes]);
 
-    const chartData = useMemo(() => {
-        const source = (timeline.length ? timeline : overview.timeline).filter((p) => p && p.timestamp);
-        return {
-            labels: source.map((p) => new Date(p.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })),
+    const chartSource = useMemo(
+        () => (timeline.length ? timeline : overview.timeline).filter((point) => point && point.timestamp),
+        [overview.timeline, timeline]
+    );
+
+    const chartHasData = useMemo(
+        () => chartSource.some((point) => Number(point.allowed || 0) + Number(point.denied || 0) > 0),
+        [chartSource]
+    );
+
+    const chartData = useMemo(
+        () => ({
+            labels: chartSource.map((point) => new Date(point.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })),
             datasets: [
                 {
                     label: 'Allowed',
-                    data: source.map((p) => Number(p.allowed || 0)),
+                    data: chartSource.map((point) => Number(point.allowed || 0)),
                     borderColor: '#e8e2d6',
-                    backgroundColor: 'rgba(242, 238, 230, 0.1)',
-                    pointBackgroundColor: '#b0aaa0',
-                    pointBorderColor: '#12110f',
+                    backgroundColor: 'rgba(232, 226, 214, 0.06)',
                     fill: true,
-                    tension: 0.34,
+                    tension: 0.24,
+                    borderWidth: 1.5,
+                    pointRadius: 0,
+                    pointHoverRadius: 3,
+                    pointHoverBackgroundColor: '#e8e2d6',
                 },
                 {
                     label: 'Denied',
-                    data: source.map((p) => Number(p.denied || 0)),
-                    borderColor: '#d8c3b8',
-                    backgroundColor: 'rgba(216, 195, 184, 0.08)',
-                    pointBackgroundColor: '#d8c3b8',
-                    pointBorderColor: '#12110f',
-                    fill: true,
-                    tension: 0.34,
+                    data: chartSource.map((point) => Number(point.denied || 0)),
+                    borderColor: DANGER,
+                    backgroundColor: 'transparent',
+                    fill: false,
+                    tension: 0.24,
+                    borderWidth: 1.5,
+                    pointRadius: 0,
+                    pointHoverRadius: 3,
+                    pointHoverBackgroundColor: DANGER,
                 },
             ],
-        };
-    }, [overview.timeline, timeline]);
+        }),
+        [chartSource]
+    );
 
     const chartOptions = useMemo(
         () => ({
             responsive: true,
             maintainAspectRatio: false,
-            animation: { duration: prefersReducedMotion ? 0 : 1500, easing: 'easeOutQuart' as const },
+            animation: { duration: prefersReducedMotion ? 0 : 220, easing: 'easeOutQuart' as const },
             interaction: { intersect: false, mode: 'index' as const },
             plugins: {
-                legend: {
-                    labels: { color: '#b0aaa0', boxWidth: 10, boxHeight: 10 },
-                },
+                legend: { display: false },
                 tooltip: {
                     backgroundColor: '#12110f',
-                    borderColor: 'rgba(242, 238, 230, 0.45)',
+                    borderColor: 'rgba(242, 238, 230, 0.28)',
                     borderWidth: 1,
                     titleColor: '#f2eee6',
                     bodyColor: '#d8d2c7',
+                    padding: 10,
+                    displayColors: true,
                 },
             },
             scales: {
                 x: {
-                    ticks: { color: '#857f75', maxRotation: 0, autoSkip: true },
-                    grid: { color: 'rgba(242, 238, 230, 0.08)' },
+                    border: { display: false },
+                    ticks: { color: MUTED, maxRotation: 0, autoSkip: true, maxTicksLimit: 6, font: { size: 11 } },
+                    grid: { display: false },
                 },
                 y: {
-                    ticks: { color: '#857f75' },
-                    grid: { color: 'rgba(242, 238, 230, 0.08)' },
+                    beginAtZero: true,
+                    suggestedMax: 4,
+                    border: { display: false },
+                    ticks: { color: MUTED, precision: 0, font: { size: 11 } },
+                    grid: { color: 'rgba(242, 238, 230, 0.06)' },
                 },
             },
         }),
         [prefersReducedMotion]
     );
 
+    const windowLabel = windowMinutes === 360 ? '6h' : `${windowMinutes}m`;
+    const threatColor = threatTone(overview.threat.level);
+    const threatScore = Math.min(100, Math.max(0, Number(overview.threat.score || 0)));
+
     const stats = [
-        ['Total Requests', overview.metrics.total_requests || 0, '#b0aaa0', faChartLine, 'Live sampled traffic'],
-        ['Denied Requests', overview.metrics.denied_requests || 0, '#d8c3b8', faTimes, `${overview.metrics.denied_percentage || 0}% of total`],
-        ['Allowed Requests', overview.metrics.allowed_requests || 0, '#e8e2d6', faCheck, `${overview.metrics.allowed_percentage || 0}% of total`],
-        ['Bypassed Requests', overview.metrics.bypassed_requests || 0, '#b0aaa0', faExclamationTriangle, `${overview.metrics.bypassed_percentage || 0}% of total`],
-    ] as const;
+        {
+            label: 'Requests',
+            value: derived.total,
+            sub: derived.hasTraffic ? `Last ${windowLabel}` : '',
+            tone: 'var(--el7-text)',
+        },
+        {
+            label: 'Denied',
+            value: derived.denied,
+            sub: derived.hasTraffic ? `${derived.denyRate}% of requests` : '',
+            tone: DANGER,
+        },
+        {
+            label: 'Allowed',
+            value: derived.allowed,
+            sub: derived.hasTraffic ? `${derived.allowedRate}% of requests` : '',
+            tone: 'var(--el7-text)',
+        },
+        {
+            label: 'Bypassed',
+            value: derived.bypassed,
+            sub: derived.hasTraffic ? `${derived.bypassRate}% of requests` : '',
+            tone: 'var(--el7-text-muted)',
+        },
+    ];
 
     return (
-        <PageContentBlock title={'WAF Dashboard'} showFlashKey={'dashboard'}>
-            <div css={tw`mx-auto w-full max-w-7xl space-y-4`}>
+        <PageContentBlock title={'WAF dashboard'} showFlashKey={'dashboard'}>
+            <div css={tw`mx-auto w-full max-w-7xl space-y-6`}>
                 {toast && (
                     <div
-                        css={tw`fixed right-4 top-20 z-50 rounded-lg border px-4 py-3 text-sm text-neutral-100 shadow-xl`}
-                        style={{ background: '#12110f', borderColor: 'rgba(242, 238, 230, 0.46)' }}
+                        css={tw`fixed right-4 top-20 z-50 rounded-lg border px-3 py-2 text-sm`}
+                        style={{ background: 'var(--el7-surface-strong)', borderColor: 'var(--el7-border)', color: 'var(--el7-text)' }}
+                        role={'status'}
                     >
                         {toast}
                     </div>
                 )}
                 {error && (
-                    <div css={tw`rounded-lg border border-neutral-700 bg-neutral-900/20 px-3 py-2 text-sm text-neutral-200`}>
+                    <div
+                        css={tw`rounded-lg border px-4 py-3 text-sm`}
+                        style={{ background: 'var(--el7-surface)', borderColor: 'rgba(201, 169, 155, 0.4)', color: 'var(--el7-text)' }}
+                        role={'alert'}
+                    >
                         {error}
                     </div>
                 )}
 
-                <Hero>
-                    <div css={tw`relative z-10 flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between`}>
-                        <div css={tw`max-w-3xl`}>
-                            <Label>DANEX X EL7 SECURITY MONITOR</Label>
-                            <h1 css={tw`mt-2 text-3xl sm:text-4xl font-black tracking-tight text-neutral-50`}>WAF Command Dashboard</h1>
-                            <p css={tw`mt-2 max-w-2xl text-sm leading-6 text-neutral-300`}>
-                                Live perimeter counts, threat pressure, targeted paths, and feed telemetry in one control surface.
-                            </p>
-                            <div css={tw`mt-4 flex flex-wrap gap-2`}>
-                                {[15, 60, 360].map((minutes) => (
-                                    <Pill key={minutes} type={'button'} $active={windowMinutes === minutes} onClick={() => setWindowMinutes(minutes as 15 | 60 | 360)}>
-                                        {minutes === 360 ? '6h' : `${minutes}m`}
-                                    </Pill>
-                                ))}
-                                <Pill type={'button'} onClick={() => void refreshAll()} disabled={refreshing}>
-                                    <FontAwesomeIcon icon={faSyncAlt} css={tw`mr-2`} spin={refreshing} /> refresh
-                                </Pill>
-                            </div>
-                        </div>
-                        <div css={tw`grid grid-cols-2 gap-2 sm:grid-cols-4 xl:min-w-[520px]`}>
-                            <MiniMetric>
-                                <p css={tw`text-[10px] tracking-wide text-neutral-500`}>Connection</p>
-                                <p css={tw`mt-1 text-sm font-semibold text-neutral-100`}>
-                                    <span css={tw`mr-2 inline-block h-2 w-2 rounded-full`} style={{ background: isConnected ? '#e8e2d6' : '#b0aaa0' }} />
-                                    {isConnected ? 'Live WS' : 'Polling'}
-                                </p>
-                            </MiniMetric>
-                            <MiniMetric>
-                                <p css={tw`text-[10px] tracking-wide text-neutral-500`}>Requests/min</p>
-                                <p css={tw`mt-1 text-lg font-bold text-neutral-100`}>{derived.rpm.toLocaleString()}</p>
-                            </MiniMetric>
-                            <MiniMetric>
-                                <p css={tw`text-[10px] tracking-wide text-neutral-500`}>Denied rate</p>
-                                <p css={tw`mt-1 text-lg font-bold`} style={{ color: threatColor(overview.threat.level) }}>{derived.denyRate}%</p>
-                            </MiniMetric>
-                            <MiniMetric>
-                                <p css={tw`text-[10px] tracking-wide text-neutral-500`}>Updated</p>
-                                <p css={tw`mt-1 text-sm font-semibold text-neutral-100`}>{lastUpdated ? lastUpdated.toLocaleTimeString() : 'booting'}</p>
-                            </MiniMetric>
+                <header css={tw`flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between`}>
+                    <div>
+                        <h1 css={tw`text-2xl font-medium`}>WAF dashboard</h1>
+                        <div css={tw`mt-2 flex flex-wrap items-center gap-2 text-xs`} style={{ color: 'var(--el7-text-muted)' }}>
+                            <StatusDot $live={isConnected} aria-hidden={true} />
+                            <span>{isConnected ? 'Live' : 'Polling'}</span>
+                            <span aria-hidden={true}>·</span>
+                            <span>Updated {lastUpdated ? formatTime(lastUpdated) : '—'}</span>
+                            {!derived.hasTraffic && (
+                                <>
+                                    <span aria-hidden={true}>·</span>
+                                    <span>No traffic</span>
+                                </>
+                            )}
                         </div>
                     </div>
-                </Hero>
+                    <div css={tw`flex flex-wrap items-center gap-2`}>
+                        <WindowGroup aria-label={'Time window'}>
+                            {[15, 60, 360].map((minutes) => (
+                                <WindowButton
+                                    key={minutes}
+                                    type={'button'}
+                                    $active={windowMinutes === minutes}
+                                    aria-pressed={windowMinutes === minutes}
+                                    onClick={() => setWindowMinutes(minutes as WafWindow)}
+                                >
+                                    {minutes === 360 ? '6h' : `${minutes}m`}
+                                </WindowButton>
+                            ))}
+                        </WindowGroup>
+                        <RefreshButton
+                            type={'button'}
+                            onClick={() => void refreshAll().catch(() => undefined)}
+                            disabled={refreshing}
+                            aria-busy={refreshing}
+                            aria-label={'Refresh telemetry'}
+                        >
+                            {refreshing ? 'Refreshing' : 'Refresh'}
+                        </RefreshButton>
+                    </div>
+                </header>
 
-                <div css={tw`grid gap-3 grid-cols-1 md:grid-cols-3`}>
-                    <Surface $delay={120}>
-                        <div css={tw`relative z-10 flex items-center justify-between gap-3`}>
-                            <div>
-                                <Label>Protection Posture</Label>
-                                <p css={tw`mt-2 text-xl font-bold text-neutral-100`}>{derived.denyPressure}</p>
-                                <p css={tw`mt-1 text-xs text-neutral-400`}>{overview.system_config.protection_mode} mode, {overview.system_config.active_rules} active rules</p>
-                            </div>
-                            <FontAwesomeIcon icon={faShieldAlt} css={tw`text-3xl`} style={{ color: threatColor(overview.threat.level) }} />
-                        </div>
-                    </Surface>
-                    <Surface $delay={180}>
-                        <div css={tw`relative z-10 flex items-center justify-between gap-3`}>
-                            <div>
-                                <Label>Routing Split</Label>
-                                <p css={tw`mt-2 text-xl font-bold text-neutral-100`}>{derived.allowedRate}% allowed</p>
-                                <p css={tw`mt-1 text-xs text-neutral-400`}>{derived.bypassRate}% bypassed by safe-path logic</p>
-                            </div>
-                            <FontAwesomeIcon icon={faBolt} css={tw`text-3xl text-neutral-300`} />
-                        </div>
-                    </Surface>
-                    <Surface $delay={240}>
-                        <div css={tw`relative z-10 flex items-center justify-between gap-3`}>
-                            <div>
-                                <Label>Hot Paths</Label>
-                                <p css={tw`mt-2 text-xl font-bold text-neutral-100`}>{derived.protectedPaths.toLocaleString()} tracked</p>
-                                <p css={tw`mt-1 text-xs text-neutral-400`}>Sorted by volume or denied ratio</p>
-                            </div>
-                            <FontAwesomeIcon icon={faFire} css={tw`text-3xl text-neutral-300`} />
-                        </div>
-                    </Surface>
-                </div>
+                <SummaryPanel aria-label={'Request summary'}>
+                    <SummaryGrid>
+                        {stats.map((stat) => (
+                            <SummaryItem key={stat.label}>
+                                <Label>{stat.label}</Label>
+                                <MetricValue css={tw`mt-2`} style={{ color: stat.tone }}>
+                                    {formatNumber(stat.value)}
+                                </MetricValue>
+                                {stat.sub && <Meta css={tw`mt-1`}>{stat.sub}</Meta>}
+                            </SummaryItem>
+                        ))}
+                    </SummaryGrid>
+                </SummaryPanel>
 
-                <div css={tw`grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4`}>
-                    {stats.map(([title, value, color, icon, subtitle], index) => (
-                        <Surface key={title} $delay={index * 80}>
-                            <div css={tw`relative z-10 flex items-start justify-between gap-4`}>
-                                <div>
-                                    <Label>{title}</Label>
-                                    <StatValue style={{ color }}>
-                                        <AnimatedNumber value={Number(value)} />
-                                    </StatValue>
-                                    <p css={tw`mt-1 text-[12px] text-neutral-400`}>{subtitle}</p>
-                                </div>
-                                <div css={tw`rounded-lg border p-3`} style={{ borderColor: 'rgba(242, 238, 230, 0.28)', color, background: '#181613' }}>
-                                    <FontAwesomeIcon icon={icon} />
-                                </div>
-                            </div>
-                        </Surface>
-                    ))}
-                </div>
+                <Panel aria-label={'Protection posture'}>
+                    <PostureGrid>
+                        <PostureItem>
+                            <Label>Protection</Label>
+                            <p css={tw`mt-2 text-base font-medium`}>{derived.hasTraffic ? derived.denyPressure : 'Quiet'}</p>
+                            <Meta css={tw`mt-1`}>
+                                {overview.system_config.protection_mode} mode · {overview.system_config.active_rules} active rules
+                            </Meta>
+                        </PostureItem>
+                        <PostureItem>
+                            <Label>Routing</Label>
+                            <p css={tw`mt-2 text-base font-medium`}>{derived.hasTraffic ? `${derived.allowedRate}% allowed` : '—'}</p>
+                            <Meta css={tw`mt-1`}>{derived.hasTraffic ? `${derived.bypassRate}% bypassed` : 'No requests to route'}</Meta>
+                        </PostureItem>
+                        <PostureItem>
+                            <Label>Targeted paths</Label>
+                            <p css={tw`mt-2 text-base font-medium`}>{formatNumber(derived.protectedPaths)} tracked</p>
+                            <Meta css={tw`mt-1`}>{sortedPaths.length ? 'In the selected window' : 'None in this window'}</Meta>
+                        </PostureItem>
+                    </PostureGrid>
+                </Panel>
 
-                <div css={tw`grid gap-3 grid-cols-1 xl:grid-cols-3`}>
-                    <Surface css={tw`xl:col-span-2 h-[330px]`} $delay={420}>
-                        <div css={tw`relative z-10 h-full`}>
-                            <div css={tw`flex items-center justify-between mb-3`}>
-                                <Label>Traffic Timeline</Label>
-                                <p css={tw`text-[11px] tracking-wide text-neutral-500`}>{windowMinutes === 360 ? '6h' : `${windowMinutes}m`} rolling</p>
+                <div css={tw`grid grid-cols-1 gap-6 xl:grid-cols-3 items-start`}>
+                    <Panel css={tw`xl:col-span-2`} aria-label={'Traffic timeline'}>
+                        <PanelHeader>
+                            <div>
+                                <SectionTitle>Traffic</SectionTitle>
+                                <Meta css={tw`mt-1`}>Requests over the selected window</Meta>
                             </div>
-                            <div css={tw`h-[272px]`}>
+                            {chartHasData && (
+                                <Legend aria-hidden={true}>
+                                    <LegendItem>
+                                        <LegendLine $color={'#e8e2d6'} />
+                                        Allowed
+                                    </LegendItem>
+                                    <LegendItem>
+                                        <LegendLine $color={DANGER} />
+                                        Denied
+                                    </LegendItem>
+                                </Legend>
+                            )}
+                        </PanelHeader>
+                        <div css={tw`h-[240px]`}>
+                            {chartHasData ? (
                                 <Line data={chartData} options={chartOptions} />
-                            </div>
+                            ) : (
+                                <ChartEmpty>
+                                    <p css={tw`text-sm`}>{loading ? 'Loading telemetry' : 'No traffic in this window'}</p>
+                                    <Meta css={tw`mt-1`}>{loading ? 'Reading the latest sample' : 'Requests will appear here as they reach the panel'}</Meta>
+                                </ChartEmpty>
+                            )}
                         </div>
-                    </Surface>
+                    </Panel>
 
-                    <Surface $delay={500}>
-                        <div css={tw`relative z-10`}>
-                            <div css={tw`flex items-center justify-between`}>
-                                <Label>Threat Level</Label>
-                                <FontAwesomeIcon icon={faShieldAlt} style={{ color: threatColor(overview.threat.level) }} />
-                            </div>
-                            <p css={tw`mt-3 text-4xl font-bold`} style={{ color: threatColor(overview.threat.level) }}>
-                                {overview.threat.level}
+                    <Panel css={tw`self-start`} aria-label={'Threat level'}>
+                        <PanelHeader>
+                            <SectionTitle>Threat</SectionTitle>
+                        </PanelHeader>
+                        <div css={tw`flex items-end justify-between gap-4`}>
+                            <p css={tw`text-2xl font-medium leading-none`} style={{ color: threatColor }}>
+                                {threatLabel(overview.threat.level)}
                             </p>
-                            <BarTrack css={tw`mt-4 h-4`}>
-                                <div
-                                    css={tw`h-full transition-all duration-700`}
-                                    style={{ width: `${overview.threat.score}%`, background: threatColor(overview.threat.level) }}
-                                />
-                            </BarTrack>
-                            <p css={tw`mt-2 text-xs text-neutral-400`}>Score: {overview.threat.score}/100 · {derived.denyRate}% denied</p>
-                            <div css={tw`mt-4 space-y-1`}>
-                                {(overview.threat.reason_codes || []).slice(0, 6).map((r) => (
-                                    <div key={r} css={tw`rounded border px-2 py-1 text-[11px] text-neutral-200 font-mono`} style={{ borderColor: 'rgba(242, 238, 230, 0.2)', background: '#181613' }}>
-                                        {r}
-                                    </div>
-                                ))}
-                            </div>
+                            <p css={tw`text-sm font-medium`} style={{ color: 'var(--el7-text)', fontVariantNumeric: 'tabular-nums' }}>
+                                <span style={{ color: 'var(--el7-text-muted)' }}>Risk score </span>
+                                {threatScore}
+                                <span style={{ color: 'var(--el7-text-muted)' }}> / 100</span>
+                            </p>
                         </div>
-                    </Surface>
+                        <BarTrack css={tw`mt-4`} aria-hidden={true}>
+                            <div
+                                css={tw`h-full rounded-full`}
+                                style={{ width: `${threatScore}%`, background: threatColor }}
+                            />
+                        </BarTrack>
+                        <div css={tw`mt-4`}>
+                            <Label>Reason codes</Label>
+                            {(overview.threat.reason_codes || []).length > 0 ? (
+                                <div css={tw`mt-2 space-y-1`}>
+                                    {(overview.threat.reason_codes || []).slice(0, 6).map((reason) => (
+                                        <div
+                                            key={reason}
+                                            css={tw`rounded-md border px-2 py-1 font-mono text-xs`}
+                                            style={{ borderColor: 'var(--el7-border-soft)', background: 'var(--el7-surface-strong)' }}
+                                        >
+                                            {reason}
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <Meta css={tw`mt-2`}>No active reason codes</Meta>
+                            )}
+                        </div>
+                    </Panel>
                 </div>
 
-                <div css={tw`grid gap-3 grid-cols-1 xl:grid-cols-3`}>
-                    <Surface css={tw`xl:col-span-2`} $delay={580}>
-                        <div css={tw`relative z-10`}>
-                            <div css={tw`flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-3`}>
-                                <Label>Most Targeted Paths</Label>
-                                <div css={tw`inline-flex rounded-lg border overflow-hidden self-start`} style={{ borderColor: 'rgba(242, 238, 230, 0.24)' }}>
-                                    <Segment type={'button'} $active={sortBy === 'count'} onClick={() => setSortBy('count')}>count</Segment>
-                                    <Segment type={'button'} $active={sortBy === 'denied_ratio'} onClick={() => setSortBy('denied_ratio')}>denied ratio</Segment>
-                                </div>
+                <div css={tw`grid grid-cols-1 gap-6 xl:grid-cols-3 items-start`}>
+                    <Panel css={tw`xl:col-span-2`} aria-label={'Most targeted paths'}>
+                        <PanelHeader>
+                            <div>
+                                <SectionTitle>Targeted paths</SectionTitle>
+                                <Meta css={tw`mt-1`}>{sortedPaths.length ? `${sortedPaths.length} paths in this window` : 'No paths in this window'}</Meta>
                             </div>
-                            <div css={tw`hidden overflow-auto sm:block`}>
-                                <table css={tw`w-full text-sm`}>
-                                    <thead>
-                                        <tr css={tw`text-left text-[11px] tracking-wide text-neutral-500`}>
-                                            <th css={tw`py-2 pr-3`}>Path</th>
-                                            <th css={tw`py-2 px-3`}>Requests</th>
-                                            <th css={tw`py-2 px-3`}>Denied</th>
-                                            <th css={tw`py-2 pl-3`}>Threat</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {sortedPaths.map((row: DanexCTargetPath, index) => (
-                                            <tr key={row.path} css={tw`border-t transition-colors duration-150`} style={{ borderColor: 'rgba(242, 238, 230, 0.14)', animation: `danex-fade-up 280ms var(--el7-ease) ${index * 35}ms both` }}>
-                                                <td css={tw`py-2 pr-3 font-mono text-[12px] text-neutral-200 break-all`}>{row.path || '/'}</td>
-                                                <td css={tw`py-2 px-3 text-neutral-200`}>{Number(row.count || 0).toLocaleString()}</td>
-                                                <td css={tw`py-2 px-3 text-neutral-300`}>{Number(row.denied || 0).toLocaleString()}</td>
-                                                <td css={tw`py-2 pl-3 min-w-[140px]`}>
-                                                    <BarTrack>
+                            <SortGroup aria-label={'Sort paths'}>
+                                <SortButton
+                                    type={'button'}
+                                    $active={sortBy === 'count'}
+                                    aria-pressed={sortBy === 'count'}
+                                    onClick={() => setSortBy('count')}
+                                >
+                                    Requests
+                                </SortButton>
+                                <SortButton
+                                    type={'button'}
+                                    $active={sortBy === 'denied_ratio'}
+                                    aria-pressed={sortBy === 'denied_ratio'}
+                                    onClick={() => setSortBy('denied_ratio')}
+                                >
+                                    Denied ratio
+                                </SortButton>
+                            </SortGroup>
+                        </PanelHeader>
+                        <div css={tw`hidden overflow-auto sm:block`}>
+                            <table css={tw`w-full text-sm`}>
+                                <thead>
+                                    <tr css={tw`border-b text-left`} style={{ borderColor: 'var(--el7-border-soft)' }}>
+                                        <th css={tw`pb-2 pr-3 text-xs font-medium`} style={{ color: 'var(--el7-text-muted)' }}>Path</th>
+                                        <th css={tw`pb-2 px-3 text-right text-xs font-medium`} style={{ color: 'var(--el7-text-muted)' }}>Requests</th>
+                                        <th css={tw`pb-2 px-3 text-right text-xs font-medium`} style={{ color: 'var(--el7-text-muted)' }}>Denied</th>
+                                        <th css={tw`pb-2 pl-3 text-xs font-medium`} style={{ color: 'var(--el7-text-muted)' }}>Denied ratio</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {sortedPaths.map((row: DanexCTargetPath) => (
+                                        <tr key={row.path} css={tw`border-b transition-colors duration-150`} style={{ borderColor: 'var(--el7-border-soft)' }}>
+                                            <td css={tw`py-2.5 pr-3 font-mono text-xs break-all`} style={{ color: 'var(--el7-text)' }}>{row.path || '/'}</td>
+                                            <td css={tw`py-2.5 px-3 text-right`} style={{ color: 'var(--el7-text)', fontVariantNumeric: 'tabular-nums' }}>{formatNumber(Number(row.count || 0))}</td>
+                                            <td css={tw`py-2.5 px-3 text-right`} style={{ color: 'var(--el7-text-muted)', fontVariantNumeric: 'tabular-nums' }}>{formatNumber(Number(row.denied || 0))}</td>
+                                            <td css={tw`py-2.5 pl-3`}>
+                                                <div css={tw`flex items-center gap-2`}>
+                                                    <BarTrack css={tw`w-[96px]`}>
                                                         <div
-                                                            css={tw`h-full transition-all duration-500`}
+                                                            css={tw`h-full rounded-full`}
                                                             style={{
-                                                                width: `${Math.min(100, row.denied_ratio)}%`,
-                                                                background: row.denied_ratio >= 70 ? '#d8c3b8' : row.denied_ratio >= 40 ? '#b0aaa0' : '#e8e2d6',
+                                                                width: `${Math.min(100, Number(row.denied_ratio || 0))}%`,
+                                                                background: Number(row.denied_ratio || 0) >= 70 ? DANGER : Number(row.denied_ratio || 0) >= 40 ? WARNING : SAFE,
                                                             }}
                                                         />
                                                     </BarTrack>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                        {sortedPaths.length === 0 && (
-                                            <tr>
-                                                <td colSpan={4} css={tw`py-5 text-center text-neutral-400`}>
-                                                    {loading ? 'Loading telemetry...' : 'No path data available.'}
-                                                </td>
-                                            </tr>
-                                        )}
-                                    </tbody>
-                                </table>
-                            </div>
-                            <div css={tw`space-y-2 sm:hidden`}>
-                                {sortedPaths.map((row: DanexCTargetPath) => (
-                                    <div key={row.path} css={tw`rounded-lg border p-3`} style={{ background: '#181613', borderColor: 'rgba(242, 238, 230, 0.16)' }}>
-                                        <p css={tw`font-mono text-xs text-neutral-100 break-all`}>{row.path || '/'}</p>
-                                        <div css={tw`mt-2 grid grid-cols-2 gap-2 text-xs`}>
-                                            <div>
-                                                <Label>Requests</Label>
-                                                <p css={tw`mt-1 font-semibold text-neutral-200`}>{Number(row.count || 0).toLocaleString()}</p>
-                                            </div>
-                                            <div>
-                                                <Label>Denied</Label>
-                                                <p css={tw`mt-1 font-semibold text-neutral-300`}>{Number(row.denied || 0).toLocaleString()}</p>
-                                            </div>
-                                        </div>
-                                        <BarTrack css={tw`mt-3`}>
-                                            <div
-                                                css={tw`h-full transition-all duration-500`}
-                                                style={{
-                                                    width: `${Math.min(100, row.denied_ratio)}%`,
-                                                    background: row.denied_ratio >= 70 ? '#d8c3b8' : row.denied_ratio >= 40 ? '#b0aaa0' : '#e8e2d6',
-                                                }}
-                                            />
-                                        </BarTrack>
-                                    </div>
-                                ))}
-                                {sortedPaths.length === 0 && (
-                                    <p css={tw`rounded-lg border px-3 py-4 text-center text-sm text-neutral-400`} style={{ background: '#181613', borderColor: 'rgba(242, 238, 230, 0.16)' }}>
-                                        {loading ? 'Loading telemetry...' : 'No path data available.'}
-                                    </p>
-                                )}
-                            </div>
+                                                    <span css={tw`text-xs`} style={{ color: 'var(--el7-text-muted)', fontVariantNumeric: 'tabular-nums' }}>
+                                                        {Number(row.denied_ratio || 0)}%
+                                                    </span>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                    {sortedPaths.length === 0 && (
+                                        <tr>
+                                            <td colSpan={4} css={tw`py-6 text-center text-sm`} style={{ color: 'var(--el7-text-muted)' }}>
+                                                {loading ? 'Loading paths' : 'No path data in this window'}
+                                            </td>
+                                        </tr>
+                                    )}
+                                </tbody>
+                            </table>
                         </div>
-                    </Surface>
+                        <div css={tw`space-y-0 sm:hidden`}>
+                            {sortedPaths.map((row: DanexCTargetPath) => (
+                                <div key={row.path} css={tw`border-b py-3`} style={{ borderColor: 'var(--el7-border-soft)' }}>
+                                    <p css={tw`font-mono text-xs break-all`} style={{ color: 'var(--el7-text)' }}>{row.path || '/'}</p>
+                                    <div css={tw`mt-2 flex items-center justify-between gap-4 text-xs`}>
+                                        <span style={{ color: 'var(--el7-text-muted)' }}>{formatNumber(Number(row.count || 0))} requests</span>
+                                        <span style={{ color: 'var(--el7-text-muted)' }}>{formatNumber(Number(row.denied || 0))} denied</span>
+                                        <span style={{ color: 'var(--el7-text-muted)', fontVariantNumeric: 'tabular-nums' }}>{Number(row.denied_ratio || 0)}%</span>
+                                    </div>
+                                    <BarTrack css={tw`mt-2`}>
+                                        <div
+                                            css={tw`h-full rounded-full`}
+                                            style={{
+                                                width: `${Math.min(100, Number(row.denied_ratio || 0))}%`,
+                                                background: Number(row.denied_ratio || 0) >= 70 ? DANGER : Number(row.denied_ratio || 0) >= 40 ? WARNING : SAFE,
+                                            }}
+                                        />
+                                    </BarTrack>
+                                </div>
+                            ))}
+                            {sortedPaths.length === 0 && (
+                                <p css={tw`py-4 text-center text-sm`} style={{ color: 'var(--el7-text-muted)' }}>
+                                    {loading ? 'Loading paths' : 'No path data in this window'}
+                                </p>
+                            )}
+                        </div>
+                    </Panel>
 
-                    <Surface $delay={660}>
-                        <div css={tw`relative z-10 space-y-3`}>
-                            <div css={tw`flex items-center justify-between`}>
-                                <Label>System Config</Label>
-                                <FontAwesomeIcon icon={faSlidersH} css={tw`text-neutral-300`} />
-                            </div>
+                    <Panel aria-label={'System configuration'}>
+                        <PanelHeader>
+                            <SectionTitle>Configuration</SectionTitle>
+                        </PanelHeader>
+                        <ConfigGrid>
                             {[
                                 ['Rate limit', overview.system_config.rate_limit],
                                 ['Active rules', String(overview.system_config.active_rules)],
@@ -640,46 +873,40 @@ export default () => {
                                 ['Blacklist', String(overview.system_config.blacklist_count)],
                                 ['Mode', overview.system_config.protection_mode],
                                 ['Uptime', overview.system_config.uptime],
-                            ].map(([k, v]) => (
-                                <div key={String(k)} css={tw`flex items-center justify-between gap-3 rounded border px-3 py-2 text-xs`} style={{ background: '#181613', borderColor: 'rgba(242, 238, 230, 0.16)' }}>
-                                    <span css={tw`text-neutral-500 tracking-wide`}>{k}</span>
-                                    <span css={tw`text-neutral-100 font-mono text-right`}>{v}</span>
-                                </div>
+                            ].map(([key, value]) => (
+                                <ConfigRow key={String(key)}>
+                                    <span style={{ color: 'var(--el7-text-muted)' }}>{key}</span>
+                                    <span css={tw`text-right font-mono`} style={{ color: 'var(--el7-text)' }}>{value}</span>
+                                </ConfigRow>
                             ))}
-                        </div>
-                    </Surface>
+                        </ConfigGrid>
+                    </Panel>
                 </div>
 
-                <Surface $delay={720}>
-                    <div css={tw`relative z-10`}>
-                        <div css={tw`flex items-center justify-between`}>
-                            <Label>Live Request Feed</Label>
-                            <div css={tw`flex items-center gap-2 text-[11px] tracking-wide text-neutral-500`}>
-                                <FontAwesomeIcon icon={faClock} />
-                                {lastUpdated ? lastUpdated.toLocaleTimeString() : 'waiting'}
-                            </div>
-                        </div>
-                        <div css={tw`mt-3 max-h-[230px] overflow-auto space-y-1`}>
-                            {feed.slice(0, 40).map((item, idx) => (
-                                <div key={`${item.timestamp}-${idx}`} css={tw`rounded border px-3 py-2 text-xs font-mono flex items-start gap-2`} style={{ background: '#181613', borderColor: 'rgba(242, 238, 230, 0.12)' }}>
-                                    <span css={tw`text-neutral-500 flex-shrink-0`}>{new Date(item.timestamp).toLocaleTimeString()}</span>
-                                    <span
-                                        css={tw`flex-shrink-0`}
-                                        style={{ color: item.severity === 'danger' ? '#d8c3b8' : item.severity === 'warning' ? '#b0aaa0' : '#e8e2d6' }}
-                                    >
-                                        [{item.severity.toUpperCase()}]
-                                    </span>
-                                    <span css={tw`text-neutral-200 break-all`}>{item.message}</span>
-                                </div>
-                            ))}
-                            {feed.length === 0 && (
-                                <p css={tw`rounded border px-3 py-3 text-sm text-neutral-400`} style={{ background: '#181613', borderColor: 'rgba(242, 238, 230, 0.12)' }}>
-                                    No live events available.
-                                </p>
-                            )}
-                        </div>
+                <Panel aria-label={'Live request feed'}>
+                    <PanelHeader>
+                        <SectionTitle>Live feed</SectionTitle>
+                        <Meta>{lastUpdated ? `Updated ${formatTime(lastUpdated)}` : 'Waiting for data'}</Meta>
+                    </PanelHeader>
+                    <div css={tw`max-h-[260px] overflow-auto`}>
+                        {feed.slice(0, 40).map((item, index) => (
+                            <FeedRow key={`${item.timestamp}-${index}`}>
+                                <span css={tw`w-[68px] flex-shrink-0 font-mono`} style={{ color: 'var(--el7-text-muted)', fontVariantNumeric: 'tabular-nums' }}>
+                                    {formatEventTime(item.timestamp)}
+                                </span>
+                                <span css={tw`w-[52px] flex-shrink-0 font-medium`} style={{ color: severityTone(item.severity) }}>
+                                    {severityLabel(item.severity)}
+                                </span>
+                                <span css={tw`break-all font-mono`} style={{ color: 'var(--el7-text)' }}>{item.message}</span>
+                            </FeedRow>
+                        ))}
+                        {feed.length === 0 && (
+                            <p css={tw`py-4 text-center text-sm`} style={{ color: 'var(--el7-text-muted)' }}>
+                                {loading ? 'Loading feed' : 'No events in this window'}
+                            </p>
+                        )}
                     </div>
-                </Surface>
+                </Panel>
             </div>
         </PageContentBlock>
     );

@@ -28,12 +28,11 @@
     .pp-theme .pp-rum-label {
         color: #b0aaa0;
         font-size: 12px;
-        text-transform: uppercase;
-        letter-spacing: .6px;
+        letter-spacing: 0;
     }
     .pp-theme .pp-rum-value {
         font-size: 30px;
-        font-weight: 700;
+        font-weight: 600;
         line-height: 1.2;
         margin-top: 6px;
     }

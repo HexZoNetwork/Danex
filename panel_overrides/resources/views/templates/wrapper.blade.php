@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html style="color-scheme: dark; background: #0a0908;">
     <head>
-        <title>{{ config('app.name', 'Pterodactyl') }}</title>
+        <title>Danex</title>
 
         @section('meta')
             <meta charset="utf-8">

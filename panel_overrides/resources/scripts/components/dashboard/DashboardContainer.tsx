@@ -58,50 +58,21 @@ export default () => {
 
     const serverList = servers?.items ?? [];
     const totalCount = serverList.length;
-    const readyCount = serverList.filter((server) => server.status === null).length;
-    const allReady = totalCount > 0 && readyCount === totalCount;
-    const heroHeadline = !servers ? 'Loading fleet.' : allReady ? 'Fleet ready.' : 'Attention needed.';
-    const heroDetail = !servers
-        ? 'Reading server telemetry.'
-        : totalCount === 0
-        ? 'No servers on this account.'
-        : allReady
-        ? 'Every server is responding.'
-        : `${readyCount} of ${totalCount} servers responding.`;
 
     return (
         <PageContentBlock title={'Dashboard'} showFlashKey={'dashboard'} className={'danex-page-home'}>
-            <section className={'danex-hero'}>
-                <div>
-                    <p className={'danex-eyebrow'}>Fleet / Overview</p>
-                    <h1>
-                        {heroHeadline}
-                        <br />
-                        <span>{heroDetail}</span>
-                    </h1>
-                    <p className={'danex-hero-lede'}>Live resource telemetry from every server on this account.</p>
-                </div>
-                <div className={'danex-hero-meta'} aria-label={'Fleet summary'}>
-                    <div>
-                        <span>Fleet</span>
-                        <strong>{servers ? String(totalCount).padStart(2, '0') : '—'}</strong>
-                    </div>
-                    <div>
-                        <span>Ready</span>
-                        <strong>{servers ? String(readyCount).padStart(2, '0') : '—'}</strong>
-                    </div>
-                    <div>
-                        <span>Scope</span>
-                        <strong>{rootAdmin && showOnlyAdmin ? 'ADMIN' : 'PERSONAL'}</strong>
-                    </div>
-                </div>
-            </section>
+            <header className={'mb-3 flex items-baseline justify-between gap-3'}>
+                <h1 className={'m-0 text-xl font-medium text-neutral-100'}>Servers</h1>
+                <p className={'m-0 text-xs text-neutral-400 tabular-nums'}>
+                    {!servers ? 'Loading' : `${totalCount} ${totalCount === 1 ? 'server' : 'servers'}`}
+                </p>
+            </header>
             <div css={tw`my-3 flex items-center justify-between gap-2 rounded-lg border px-2 py-2 sm:my-4 sm:flex-wrap sm:px-3`} style={{ background: 'var(--el7-surface)', borderColor: 'var(--el7-border-soft)' }}>
                 <div>
                     {rootAdmin && (
                         <button
                             type={'button'}
-                            css={tw`min-h-[2.4rem] max-w-[10.5rem] rounded-md border px-2.5 text-[10px] tracking-wide transition sm:h-9 sm:max-w-none sm:px-3 sm:text-xs`}
+                            css={tw`min-h-[2.4rem] max-w-[10.5rem] rounded-md border px-2.5 text-xs transition sm:h-9 sm:max-w-none sm:px-3`}
                             style={{
                                 background: showOnlyAdmin ? 'var(--el7-accent)' : 'transparent',
                                 color: showOnlyAdmin ? 'var(--el7-bg-1)' : 'var(--el7-text-muted)',

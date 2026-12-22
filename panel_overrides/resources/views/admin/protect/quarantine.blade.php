@@ -30,13 +30,12 @@
         border: 1px solid rgba(242, 238, 230, 0.28);
         border-radius: 12px;
         padding: 13px 14px;
-        box-shadow: 0 14px 34px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(242, 238, 230, 0.035);
-        transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+        box-shadow: none;
+        transition: border-color 180ms ease, box-shadow 180ms ease;
     }
     .qf-card:hover {
-        transform: translateY(-2px);
         border-color: rgba(242, 238, 230, 0.58);
-        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.34);
+        box-shadow: none;
     }
     .qf-card .label {
         display: block;
@@ -117,9 +116,8 @@
     .qf-table th {
         background: #181613 !important;
         color: #b0aaa0 !important;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-        font-size: 11px;
+        letter-spacing: 0;
+        font-size: 12px;
     }
     .qf-table.table-striped > tbody > tr:nth-of-type(odd) > td,
     .qf-table.table-striped > tbody > tr:nth-of-type(odd) > th {

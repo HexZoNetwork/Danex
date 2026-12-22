@@ -30,7 +30,7 @@ const ActionOverlay = ({ visible, message }: { visible: boolean; message: string
         <Portal>
             <div
                 css={tw`fixed inset-0 z-50 flex items-center justify-center p-4`}
-                style={{ background: 'rgba(0, 0, 0, 0.58)', backdropFilter: 'blur(8px)' }}
+                style={{ background: 'rgba(10, 9, 8, 0.82)' }}
             >
                 <div
                     css={tw`w-full max-w-xs rounded-xl border p-5 text-center shadow-2xl`}
@@ -196,7 +196,7 @@ const MassActionsBar = () => {
                             <p css={tw`mb-4 text-sm text-neutral-400`}>
                                 Move {selectedFiles.length} selected {selectedFiles.length === 1 ? 'item' : 'items'} into a folder relative to the current directory.
                             </p>
-                            <label css={tw`mb-1 block text-xs tracking-wide text-neutral-400`} htmlFor={'mass-move-destination'}>
+                            <label css={tw`mb-1 block text-xs text-neutral-400`} htmlFor={'mass-move-destination'}>
                                 Destination folder
                             </label>
                             <input
@@ -229,7 +229,7 @@ const MassActionsBar = () => {
                     <Fade timeout={75} in={selectedFiles.length > 0} unmountOnExit>
                         <div
                             css={tw`pointer-events-auto flex flex-wrap justify-center items-center gap-2 rounded-xl border p-3 shadow-2xl`}
-                            style={{ background: 'rgba(24, 22, 19, 0.94)', borderColor: 'rgba(242, 238, 230, 0.28)', backdropFilter: 'blur(10px)' }}
+                            style={{ background: '#181613', borderColor: 'rgba(242, 238, 230, 0.28)' }}
                         >
                             <Can action={'file.update'}>
                                 <Button disabled={loading} onClick={openMove}>Move</Button>

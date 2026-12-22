@@ -190,7 +190,7 @@ const Panel = styled.div.attrs({ className: 'hexai-panel' })`
     background: #0f0e0c;
     color: #f2eee6;
     font-family: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
-    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 `;
 
 const Head = styled.div.attrs({ className: 'hexai-head' })`
@@ -228,16 +228,16 @@ const Title = styled.div`
 const Name = styled.span`
     font-size: 13px;
     font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    letter-spacing: 0;
+    text-transform: none;
 `;
 
 const Sub = styled.span`
-    margin-top: 1px;
+    margin-top: 2px;
     overflow: hidden;
-    color: #857f75;
-    font-size: 10.5px;
-    letter-spacing: 0.02em;
+    color: #b0aaa0;
+    font-size: 12px;
+    letter-spacing: 0;
     text-overflow: ellipsis;
     white-space: nowrap;
 `;
@@ -284,10 +284,10 @@ const Tab = styled.button<{ active?: boolean }>`
     border-radius: 6px;
     background: ${(props) => (props.active ? 'rgba(232, 226, 214, 0.1)' : 'transparent')};
     color: ${(props) => (props.active ? '#f2eee6' : '#857f75')};
-    font-size: 10.5px;
-    font-weight: 600;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
     cursor: pointer;
 
     &:hover {
@@ -426,8 +426,8 @@ const BubbleText = styled.div<{ kind: ChatItem['kind'] }>`
     h4,
     h5,
     h6 {
-        font-size: 12.5px;
-        letter-spacing: 0.02em;
+        font-size: 13px;
+        letter-spacing: 0;
     }
 
     ul,
@@ -560,8 +560,8 @@ const ThinkingHead = styled.button`
     border: 0;
     background: transparent;
     color: #a9a399;
-    font-size: 11px;
-    letter-spacing: 0.03em;
+    font-size: 12px;
+    letter-spacing: 0;
     text-align: left;
     cursor: pointer;
 
@@ -686,8 +686,8 @@ const StepBar = styled.div`
     gap: 7px;
     margin-bottom: 7px;
     color: #857f75;
-    font-size: 10px;
-    letter-spacing: 0.04em;
+    font-size: 11px;
+    letter-spacing: 0;
 `;
 
 const Meter = styled.div`
@@ -827,10 +827,10 @@ const TextInput = styled.input`
 const SectionTitle = styled.div`
     margin: 14px 0 6px;
     color: #a9a296;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    letter-spacing: 0;
+    text-transform: none;
 `;
 
 const SkillStack = styled.div`
@@ -891,7 +891,7 @@ const Launcher = styled.button.attrs({ className: 'hexai-launcher' })<{ left: nu
     background: #12110f;
     color: #e8e2d6;
     font-size: 17px;
-    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
     cursor: grab;
     touch-action: none;
     user-select: none;
@@ -910,7 +910,7 @@ const LiveDot = styled.span`
     height: 8px;
     border-radius: 50%;
     background: #9ecf8b;
-    box-shadow: 0 0 0 3px rgba(158, 207, 139, 0.15);
+    box-shadow: none;
 `;
 
 const MD_ESCAPE = '\\`*_{}[]()#+-.!~>|';

@@ -16,12 +16,11 @@ const Panel = styled.div`
     background: var(--el7-surface);
     border-color: var(--el7-border-soft);
     box-shadow: var(--el7-shadow);
-    transition: transform 220ms cubic-bezier(0.4, 0, 0.2, 1), border-color 220ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 220ms cubic-bezier(0.4, 0, 0.2, 1);
+    transition: border-color 220ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 220ms cubic-bezier(0.4, 0, 0.2, 1);
 
     &:hover {
-        transform: translateY(-2px);
         border-color: var(--el7-border);
-        box-shadow: 0 22px 48px rgba(0, 0, 0, 0.38);
+        box-shadow: none;
     }
 `;
 const CasinoPanel = styled(Panel)`
@@ -293,40 +292,40 @@ export default () => {
                 <CasinoPanel>
                     <div css={tw`flex flex-wrap items-center justify-between gap-3`}>
                         <div>
-                            <p css={tw`text-xs tracking-wide text-neutral-300`}>DanexCoin Casino</p>
+                            <p css={tw`text-xs text-neutral-300`}>DanexCoin Casino</p>
                             <p css={tw`text-lg font-semibold text-neutral-100`}>High volatility slot table</p>
                             <p css={tw`text-xs text-neutral-400 mt-1`}>Mode {settings.house_edge_label} | fast spin table | private odds</p>
                         </div>
                         <div css={tw`text-right`}>
-                            <p css={tw`text-xs tracking-wide text-neutral-400`}>Balance</p>
-                            <p css={tw`text-2xl font-bold text-neutral-300`}>{balance}</p>
+                            <p css={tw`text-xs text-neutral-400`}>Balance</p>
+                            <p css={tw`text-2xl font-semibold text-neutral-300`}>{balance}</p>
                         </div>
                     </div>
                     <div css={tw`mt-4 grid grid-cols-2 md:grid-cols-4 gap-2`}>
                         <StatTile>
-                            <p css={tw`text-[10px] tracking-wide text-neutral-500`}>Hotness</p>
-                            <p css={tw`text-lg font-bold text-neutral-300`}>{summary.hotness}%</p>
+                            <p css={tw`text-xs text-neutral-400`}>Hotness</p>
+                            <p css={tw`text-lg font-semibold text-neutral-300`}>{summary.hotness}%</p>
                         </StatTile>
                         <StatTile>
-                            <p css={tw`text-[10px] tracking-wide text-neutral-500`}>Win Streak</p>
-                            <p css={tw`text-lg font-bold text-neutral-300`}>{summary.streak}</p>
+                            <p css={tw`text-xs text-neutral-400`}>Win Streak</p>
+                            <p css={tw`text-lg font-semibold text-neutral-300`}>{summary.streak}</p>
                         </StatTile>
                         <StatTile>
-                            <p css={tw`text-[10px] tracking-wide text-neutral-500`}>Jackpots</p>
-                            <p css={tw`text-lg font-bold text-neutral-300`}>{summary.jackpots}</p>
+                            <p css={tw`text-xs text-neutral-400`}>Jackpots</p>
+                            <p css={tw`text-lg font-semibold text-neutral-300`}>{summary.jackpots}</p>
                         </StatTile>
                         <StatTile>
-                            <p css={tw`text-[10px] tracking-wide text-neutral-500`}>Best Cashout</p>
-                            <p css={tw`text-lg font-bold text-neutral-300`}>{summary.biggest_payout}</p>
+                            <p css={tw`text-xs text-neutral-400`}>Best Cashout</p>
+                            <p css={tw`text-lg font-semibold text-neutral-300`}>{summary.biggest_payout}</p>
                         </StatTile>
                     </div>
                     <JackpotStrip>
                         <div>
-                            <p css={tw`text-[10px] tracking-wide text-neutral-300`}>Table Signal</p>
+                            <p css={tw`text-xs text-neutral-300`}>Table Signal</p>
                             <p css={tw`text-sm text-neutral-100`}>{summary.hotness >= 50 ? 'Hot table, cashouts are moving.' : 'Cold table, play tight.'}</p>
                         </div>
                         <div css={tw`text-right`}>
-                            <p css={tw`text-[10px] tracking-wide text-neutral-500`}>Session Spins</p>
+                            <p css={tw`text-xs text-neutral-400`}>Session Spins</p>
                             <p css={tw`text-sm font-semibold text-neutral-100`}>{summary.total_spins}</p>
                         </div>
                     </JackpotStrip>
@@ -400,7 +399,7 @@ export default () => {
                                         <code>{reelsForRow(row)[1]}</code>
                                         <code>{reelsForRow(row)[2]}</code>
                                         {row.is_jackpot && (
-                                            <span css={tw`text-[10px] px-2 py-0.5 rounded-full bg-neutral-600/30 text-neutral-300 border border-neutral-500/40`}>
+                                            <span css={tw`text-[11px] px-2 py-0.5 rounded-full bg-neutral-600/30 text-neutral-300 border border-neutral-500/40`}>
                                                 PRIME
                                             </span>
                                         )}

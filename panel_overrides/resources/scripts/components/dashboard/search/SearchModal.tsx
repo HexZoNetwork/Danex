@@ -23,16 +23,16 @@ interface Values {
 }
 
 const ServerResult = styled(Link)`
-    ${tw`flex items-center p-4 rounded border-l-4 no-underline transition-all duration-150 border`};
+    ${tw`flex items-center p-4 rounded border-l-4 no-underline transition-colors duration-150 border`};
     background: #12110f;
     border-color: rgba(242, 238, 230, 0.22);
     border-left-color: rgba(242, 238, 230, 0.42);
-    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.38);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
 
     &:hover {
         border-color: rgba(242, 238, 230, 0.62);
         border-left-color: #e8e2d6;
-        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
     }
 
     &:not(:last-of-type) {

@@ -29,7 +29,7 @@ export default () => {
             className={'mb-4 max-h-96 overflow-auto rounded-lg border'}
             style={{ background: '#12110f', borderColor: 'rgba(242, 238, 230, 0.22)' }}
         >
-            <div className={'flex items-center gap-2 border-b px-3 py-2 text-xs font-semibold uppercase tracking-wide text-neutral-200'}
+            <div className={'flex items-center gap-2 border-b px-3 py-2 text-xs font-medium text-neutral-200'}
                 style={{ borderColor: 'rgba(242, 238, 230, 0.14)' }}>
                 <FontAwesomeIcon icon={faCloudUploadAlt} className={'h-3.5 w-3.5 animate-pulse'} />
                 <span>Uploading {entries.length} file{entries.length === 1 ? '' : 's'}</span>
@@ -69,7 +69,7 @@ export default () => {
                             <div className={'h-1.5 overflow-hidden rounded-full bg-neutral-700/60'}>
                                 {total > 0 ? (
                                     <div
-                                        className={'h-full rounded-full bg-primary-500 transition-all duration-200 ease-out'}
+                                        className={'h-full rounded-full bg-primary-500 transition-[width] duration-200 ease-out'}
                                         style={{ width: `${Math.max(percent, percent === 0 && !done ? 2 : 0)}%` }}
                                     />
                                 ) : (

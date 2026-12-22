@@ -180,7 +180,7 @@ export default ({ uuid, directory, files, index, onClose, onNavigate }: Props) =
                     </button>
                     <div css={tw`min-w-0 flex-1 px-1`}>
                         <p css={tw`truncate text-sm font-semibold`} style={{ color: '#f2eee6' }}>{file.name}</p>
-                        <p css={tw`text-2xs tracking-wide`} style={{ color: '#8f897f' }}>
+                        <p css={tw`text-[11px] `} style={{ color: '#8f897f' }}>
                             {kindLabel[kind]} · {bytesToString(file.size)}
                         </p>
                     </div>
@@ -207,7 +207,7 @@ export default ({ uuid, directory, files, index, onClose, onNavigate }: Props) =
                 <div css={tw`flex min-h-0 flex-1 items-center justify-center overflow-auto p-2 sm:p-4`} style={{ background: '#0a0908' }}>
                     {media()}
                 </div>
-                <div css={tw`flex items-center justify-between border-t px-3 py-1.5 text-2xs tracking-wide`} style={{ borderColor: 'rgba(242, 238, 230, 0.12)', color: '#8f897f', background: '#181613' }}>
+                <div css={tw`flex items-center justify-between border-t px-3 py-1.5 text-[11px] `} style={{ borderColor: 'rgba(242, 238, 230, 0.12)', color: '#8f897f', background: '#181613' }}>
                     <span>{index + 1} / {files.length}</span>
                     <span>Use ← → to move · Esc to close</span>
                 </div>

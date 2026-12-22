@@ -25,10 +25,10 @@ const ToggleContainer = styled.div`
     }
 
     & > label {
-        ${tw`mb-0 block overflow-hidden cursor-pointer border rounded-full h-6 shadow-inner`};
+        ${tw`mb-0 block overflow-hidden cursor-pointer border rounded-full h-6`};
         background: #181613;
         border-color: rgba(242, 238, 230, 0.28);
-        transition: all 120ms linear;
+        transition: background-color 120ms linear, border-color 120ms linear;
 
         &::before {
             ${tw`absolute block border h-5 w-5 rounded-full`};
@@ -37,7 +37,7 @@ const ToggleContainer = styled.div`
             top: 0.125rem;
             right: calc(50% + 0.125rem);
             content: '';
-            transition: all 120ms ease-in;
+            transition: right 120ms ease-in, background-color 120ms ease-in, border-color 120ms ease-in;
         }
     }
 `;

@@ -8,7 +8,6 @@
     <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-    <div class="grain" aria-hidden="true"></div>
     <div class="scrim" id="scrim" aria-hidden="true"></div>
 
     <div class="shell">
@@ -62,7 +61,7 @@
                 <div class="top-actions">
                     <button class="command" id="commandOpen" type="button">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path></svg>
-                        <span>Search servers</span>
+                        <span>Search</span>
                         <kbd>⌘ K</kbd>
                     </button>
                     <span class="clock" id="clock">--:--</span>
@@ -73,8 +72,8 @@
             <main class="content">
                 <section class="masthead" style="--i:0">
                     <div class="mast-copy">
-                        <p class="eyebrow"><span class="rule"></span>Node SGP-04 / Production</p>
-                        <h1>All clear.<br><em>Three servers online.</em></h1>
+                        <p class="eyebrow"><span class="rule"></span>Node sgp-04 / Production</p>
+                        <h1>Overview<br><em>Three servers online</em></h1>
                         <p class="lede">No incidents in the last twenty-four hours. The next maintenance window opens in two days.</p>
                     </div>
                     <div class="mast-meta">
@@ -100,7 +99,6 @@
                                 </defs>
                                 <path class="spark-area" d="M0 88 L0 88 L40 86 L80 90 L120 78 L160 82 L200 66 L240 72 L280 60 L320 64 L360 50 L400 56 L440 44 L480 48 L520 36 L560 40 L600 30 L640 34 L640 150 L0 150 Z" fill="url(#fade)"></path>
                                 <path class="spark-line" pathLength="1" d="M0 88 L40 86 L80 90 L120 78 L160 82 L200 66 L240 72 L280 60 L320 64 L360 50 L400 56 L440 44 L480 48 L520 36 L560 40 L600 30 L640 34"></path>
-                                <circle class="spark-halo" cx="640" cy="34" r="8"></circle>
                                 <circle class="spark-end" cx="640" cy="34" r="2.6"></circle>
                                 <g class="spark-grid">
                                     <line x1="0" y1="50" x2="640" y2="50"></line>
@@ -141,7 +139,7 @@
 
                     <section class="panel servers" style="--i:3">
                         <header class="panel-head">
-                            <div><p class="kicker">Servers</p><h2>Three machines</h2></div>
+                            <div><p class="kicker">Servers</p><h2>Three online</h2></div>
                             <button class="ghost" type="button">Manage <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
                         </header>
                         <div class="server-list">
@@ -164,7 +162,7 @@
                             <a class="server" href="#">
                                 <span class="server-id">03</span>
                                 <div class="server-main"><div class="server-name"><span class="dot idle"></span>Relay</div><p>Velocity · 3.3.0 · sgp-04</p></div>
-                                <div class="server-stat"><span>CPU</span><strong><span class="count" data-count="7">07</span>%</strong></div>
+                                <div class="server-stat"><span>CPU</span><strong><span class="count" data-count="7">7</span>%</strong></div>
                                 <div class="server-stat"><span>Memory</span><strong>1.1 GB</strong></div>
                                 <div class="server-bar"><i style="--v:.07"></i></div>
                                 <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
@@ -184,7 +182,7 @@
                     </aside>
                 </div>
 
-                <footer class="foot"><span>DANEX X EL7</span><span>Control surface preview</span><span>No installation required</span></footer>
+                <footer class="foot"><span>DANEX × EL7</span><span>Preview build</span></footer>
             </main>
         </div>
     </div>
@@ -206,7 +204,7 @@
                 <button type="button" data-command="Toggle appearance"><span>Toggle appearance</span><small>Preference</small></button>
             </div>
             <p class="palette-empty" id="commandEmpty" hidden>No servers or commands match that search.</p>
-            <div class="palette-foot"><span>↑ ↓ to move</span><span>↵ to open</span><span>Monochrome preview</span></div>
+            <div class="palette-foot"><span>↑ ↓ to move</span><span>↵ to open</span></div>
         </div>
     </div>
 

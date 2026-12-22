@@ -10,30 +10,18 @@ interface Props extends Omit<CSSTransitionProps, 'timeout' | 'classNames'> {
     variant?: FadeVariant;
 }
 
-const variantDepth = (variant: FadeVariant) => {
+const variantShift = (variant: FadeVariant) => {
     switch (variant) {
         case 'server':
-            return {
-                enter: 'translate3d(20px, 18px, -34px) rotateX(1.6deg) rotateY(-1.2deg) scale(0.985)',
-                exit: 'translate3d(-12px, -8px, -24px) rotateX(-0.9deg) rotateY(0.8deg) scale(0.99)',
-            };
+            return { enter: 'translateY(8px)', exit: 'translateY(-4px)' };
         case 'dashboard':
-            return {
-                enter: 'translate3d(14px, 16px, -24px) rotateX(1deg) rotateY(-0.8deg) scale(0.988)',
-                exit: 'translate3d(-8px, -6px, -18px) rotateX(-0.6deg) rotateY(0.5deg) scale(0.992)',
-            };
+            return { enter: 'translateY(6px)', exit: 'translateY(-4px)' };
         case 'auth':
-            return {
-                enter: 'translate3d(0, 14px, -18px) rotateX(0.75deg) scale(0.99)',
-                exit: 'translate3d(0, -6px, -12px) rotateX(-0.45deg) scale(0.994)',
-            };
+            return { enter: 'translateY(6px)', exit: 'translateY(-2px)' };
         case 'none':
             return { enter: 'none', exit: 'none' };
         default:
-            return {
-                enter: 'translate3d(0, 10px, -16px) scale(0.992)',
-                exit: 'translate3d(0, 7px, -12px) scale(0.994)',
-            };
+            return { enter: 'translateY(6px)', exit: 'translateY(-4px)' };
     }
 };
 
@@ -42,29 +30,28 @@ const Container = styled.div<{ timeout: number; variant: FadeVariant }>`
     .fade-exit,
     .fade-appear {
         will-change: opacity, transform;
-        backface-visibility: hidden;
     }
 
     .fade-enter,
     .fade-appear {
         opacity: 0;
-        transform: ${({ variant }) => variantDepth(variant).enter};
+        transform: ${({ variant }) => variantShift(variant).enter};
 
         &.fade-enter-active,
         &.fade-appear-active {
             opacity: 1;
-            transform: translate3d(0, 0, 0) rotateX(0) rotateY(0) scale(1);
+            transform: translateY(0);
             transition: opacity ${(props) => props.timeout}ms var(--el7-ease-out), transform ${(props) => props.timeout}ms var(--el7-ease-out);
         }
     }
 
     .fade-exit {
         ${tw`opacity-100`};
-        transform: translate3d(0, 0, 0) rotateX(0) rotateY(0) scale(1);
+        transform: translateY(0);
 
         &.fade-exit-active {
             opacity: 0;
-            transform: ${({ variant }) => variantDepth(variant).exit};
+            transform: ${({ variant }) => variantShift(variant).exit};
             transition: opacity ${(props) => Math.max(120, props.timeout - 90)}ms var(--el7-ease), transform ${(props) => Math.max(120, props.timeout - 90)}ms var(--el7-ease);
         }
     }

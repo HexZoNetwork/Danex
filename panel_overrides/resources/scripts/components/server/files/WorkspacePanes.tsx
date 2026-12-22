@@ -148,7 +148,7 @@ export function SecondPane({ uuid, path, open, drop, drag, swap, sortKey, direct
             >
                 <span
                     className={
-                        'rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-neutral-400'
+                        'rounded px-1.5 py-0.5 text-[11px] font-medium text-neutral-400'
                     }
                     style={{ background: 'rgba(242, 238, 230, 0.06)' }}
                 >
@@ -174,7 +174,7 @@ export function SecondPane({ uuid, path, open, drop, drag, swap, sortKey, direct
                 <div className={'relative min-w-0 flex-1'}>
                     <FontAwesomeIcon
                         icon={faSearch}
-                        className={'pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[10px]'}
+                        className={'pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[11px]'}
                         style={{ color: '#8f897f' }}
                     />
                     <input
@@ -196,7 +196,7 @@ export function SecondPane({ uuid, path, open, drop, drag, swap, sortKey, direct
                         }}
                     />
                 </div>
-                <span className={'shrink-0 text-[10px] text-neutral-500'}>{rows.length} items</span>
+                <span className={'shrink-0 text-[11px] text-neutral-400'}>{rows.length} items</span>
             </div>
             <div className={'min-h-0 flex-1 overflow-y-auto p-1.5 sm:p-2'}>
                 {error ? (
@@ -213,7 +213,7 @@ export function SecondPane({ uuid, path, open, drop, drag, swap, sortKey, direct
                         </button>
                     </div>
                 ) : !data ? (
-                    <p className={'px-2 py-8 text-center text-xs text-neutral-500'}>Loading…</p>
+                    <p className={'px-2 py-8 text-center text-xs text-neutral-400'}>Loading…</p>
                 ) : !rows.length ? (
                     <div className={'flex min-h-[8rem] flex-col items-center justify-center gap-2 px-4 text-center'}>
                         <FontAwesomeIcon icon={faFolder} className={'text-lg'} style={{ color: '#8f897f' }} />
@@ -254,7 +254,7 @@ export function SecondPane({ uuid, path, open, drop, drag, swap, sortKey, direct
                                         {file.name}
                                     </span>
                                     <span
-                                        className={'mt-0.5 flex min-w-0 items-center gap-1 text-[10px] text-neutral-500'}
+                                        className={'mt-0.5 flex min-w-0 items-center gap-1 text-[11px] text-neutral-400'}
                                         title={file.modifiedAt.toString()}
                                     >
                                         <span className={'shrink-0'}>
@@ -268,7 +268,7 @@ export function SecondPane({ uuid, path, open, drop, drag, swap, sortKey, direct
                                 </button>
                                 <FontAwesomeIcon
                                     icon={isDir ? faChevronRight : faExternalLinkAlt}
-                                    className={'shrink-0 text-[10px] text-neutral-600 group-hover:text-neutral-400'}
+                                    className={'shrink-0 text-[11px] text-neutral-500 group-hover:text-neutral-400'}
                                 />
                             </div>
                         );

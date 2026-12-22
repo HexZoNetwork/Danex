@@ -31,8 +31,8 @@ const css = `
         --el7-danger: #d8c3b8;
         --el7-success: #e8e2d6;
         --el7-warning: #b0aaa0;
-        --el7-shadow: 0 18px 44px rgba(0, 0, 0, 0.32);
-        --el7-shadow-deck: 0 22px 54px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(242, 238, 230, 0.04);
+        --el7-shadow: none;
+        --el7-shadow-deck: none;
         --el7-glow: none;
         --el7-telemetry-cyan: #b0aaa0;
         --el7-telemetry-amber: #b0aaa0;
@@ -44,16 +44,6 @@ const css = `
         --el7-duration-slow: 360ms;
         --el7-ease: cubic-bezier(0.4, 0, 0.2, 1);
         --el7-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-    }
-
-    @keyframes danex-fade-up {
-        0% { opacity: 0; transform: translateY(10px); }
-        100% { opacity: 1; transform: translateY(0); }
-    }
-
-    @keyframes danex-deck-arrive {
-        0% { opacity: 0; transform: translateY(8px); }
-        100% { opacity: 1; transform: translateY(0); }
     }
 
     @keyframes danex-spinner-rotate {
@@ -82,26 +72,11 @@ const css = `
         font-family: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
         letter-spacing: 0;
         overflow-x: clip;
-        background:
-            radial-gradient(circle at 16% -12%, rgba(242, 238, 230, 0.055), transparent 34rem),
-            radial-gradient(circle at 88% 4%, rgba(242, 238, 230, 0.025), transparent 30rem),
-            var(--el7-bg-1);
-        background-attachment: fixed;
+        background: var(--el7-bg-1);
         min-height: 100vh;
         color: var(--el7-text);
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
-    }
-
-    body::before {
-        content: '';
-        position: fixed;
-        inset: 0;
-        pointer-events: none;
-        z-index: 0;
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.045'/%3E%3C/svg%3E");
-        opacity: 0.5;
-        mix-blend-mode: soft-light;
     }
 
     h1, h2, h3, h4, h5, h6 {
@@ -125,7 +100,7 @@ const css = `
     }
 
     a, button {
-        transition: color var(--el7-duration) var(--el7-ease), border-color var(--el7-duration) var(--el7-ease), background-color var(--el7-duration) var(--el7-ease), box-shadow var(--el7-duration) var(--el7-ease), transform var(--el7-duration) var(--el7-ease);
+        transition: color var(--el7-duration) var(--el7-ease), border-color var(--el7-duration) var(--el7-ease), background-color var(--el7-duration) var(--el7-ease);
     }
 
     button {
@@ -147,10 +122,6 @@ const css = `
         }
     }
 
-    button:hover {
-        transform: translateY(-1px);
-    }
-
     .el7-glass {
         background: var(--el7-surface);
         border: 1px solid var(--el7-border);
@@ -162,6 +133,21 @@ const css = `
         padding: 0;
     }
 
+    .el7-route-shell:has(a[href="https://pterodactyl.io"]) {
+        display: flex;
+        flex-direction: column;
+        min-height: calc(100vh - 8rem);
+    }
+
+    .el7-route-shell:has(a[href="https://pterodactyl.io"]) > div:last-child {
+        margin-top: auto;
+    }
+
+    .el7-route-shell:has(a[href="https://pterodactyl.io"]) > div:last-child p,
+    .el7-route-shell:has(a[href="https://pterodactyl.io"]) > div:last-child p a {
+        color: var(--el7-text-muted) !important;
+    }
+
     .el7-route-panel,
     .el7-ops-card,
     .el7-hero-panel {
@@ -170,27 +156,22 @@ const css = `
         background: var(--el7-surface);
         border: 1px solid var(--el7-border-soft);
         border-radius: 1.05rem;
-        box-shadow: var(--el7-shadow-deck);
     }
 
     .el7-ops-card,
     .el7-lift-3d {
-        transition: transform var(--el7-duration) var(--el7-ease-out), border-color var(--el7-duration) var(--el7-ease), box-shadow var(--el7-duration) var(--el7-ease);
+        transition: border-color var(--el7-duration) var(--el7-ease);
     }
 
     .el7-ops-card:hover,
     .el7-lift-3d:hover {
-        transform: translateY(-2px);
         border-color: var(--el7-border);
-        box-shadow: 0 24px 58px rgba(0, 0, 0, 0.42);
     }
 
     .el7-telemetry-kicker {
         color: var(--el7-text-muted);
-        font-size: 0.68rem;
-        font-weight: 700;
-        letter-spacing: 0.16em;
-        text-transform: uppercase;
+        font-size: 0.75rem;
+        font-weight: 500;
     }
 
     .danex-monitor-surface {
@@ -198,8 +179,6 @@ const css = `
         overflow: hidden;
         background: var(--el7-surface);
         border: 1px solid var(--el7-border-soft);
-        box-shadow: var(--el7-shadow);
-        animation: danex-fade-up 420ms var(--el7-ease-out) both;
     }
 
     .danex-monitor-surface:hover {
@@ -215,7 +194,6 @@ const css = `
         background: var(--el7-surface);
         border: 1px solid var(--el7-border-soft);
         border-radius: 0.875rem;
-        box-shadow: var(--el7-shadow);
     }
 
     .el7-panel > *,
@@ -228,10 +206,8 @@ const css = `
 
     .el7-kicker {
         color: var(--el7-text-muted);
-        font-size: 0.68rem;
-        font-weight: 700;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
+        font-size: 0.75rem;
+        font-weight: 500;
     }
 
     .el7-helper {
@@ -258,99 +234,6 @@ const css = `
         color: var(--el7-text-muted);
     }
 
-    .danex-eyebrow {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin: 0;
-        color: var(--el7-text-muted);
-        font-family: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', monospace;
-        font-size: 0.66rem;
-        letter-spacing: 0.16em;
-        text-transform: uppercase;
-    }
-
-    .danex-eyebrow::before {
-        content: '';
-        width: 26px;
-        height: 1px;
-        background: var(--el7-border);
-    }
-
-    .danex-hero {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 2.5rem;
-        padding: clamp(0.9rem, 2.4vw, 1.8rem) 0 1.4rem;
-        border-bottom: 1px solid var(--el7-border-soft);
-        animation: danex-fade-up 560ms var(--el7-ease-out) both;
-    }
-
-    .danex-hero h1 {
-        margin: 0.7rem 0 0;
-        color: var(--el7-text);
-        font-size: clamp(2.4rem, 4.6vw, 3.6rem);
-        font-weight: 500;
-        letter-spacing: -0.05em;
-        line-height: 0.98;
-        text-wrap: balance;
-    }
-
-    .danex-hero h1 span {
-        color: var(--el7-text-muted);
-        font-weight: 400;
-    }
-
-    .danex-hero .danex-hero-lede {
-        max-width: 40rem;
-        margin: 1rem 0 0;
-        color: var(--el7-text-muted);
-        font-size: 0.9rem;
-    }
-
-    .danex-hero-meta {
-        display: grid;
-        gap: 0.65rem;
-        min-width: 11.5rem;
-        padding: 0.95rem 1.05rem;
-        background: var(--el7-surface);
-        border: 1px solid var(--el7-border-soft);
-        border-radius: 0.9rem;
-        box-shadow: var(--el7-shadow);
-    }
-
-    .danex-hero-meta div {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 1rem;
-        padding-bottom: 0.55rem;
-        border-bottom: 1px solid var(--el7-border-soft);
-    }
-
-    .danex-hero-meta div:last-child {
-        padding-bottom: 0;
-        border-bottom: 0;
-    }
-
-    .danex-hero-meta span {
-        color: var(--el7-text-muted);
-        font-family: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', monospace;
-        font-size: 0.58rem;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-    }
-
-    .danex-hero-meta strong {
-        color: var(--el7-text);
-        font-family: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', monospace;
-        font-size: 0.65rem;
-        font-weight: 400;
-        letter-spacing: 0.06em;
-        font-variant-numeric: tabular-nums;
-    }
-
     .danex-view-toggle {
         color: var(--el7-text-muted);
         background: transparent;
@@ -367,61 +250,6 @@ const css = `
     }
 
     @media (max-width: 760px) {
-        .danex-hero {
-            flex-direction: column;
-            align-items: stretch;
-            gap: 0.85rem;
-            padding: 0.55rem 0 0.95rem;
-        }
-
-        .danex-hero h1 {
-            margin-top: 0.45rem;
-            font-size: 1.95rem;
-            line-height: 1.02;
-        }
-
-        .danex-hero .danex-hero-lede {
-            margin-top: 0.45rem;
-            font-size: 0.78rem;
-            line-height: 1.45;
-        }
-
-        .danex-hero-meta {
-            width: 100%;
-            min-width: 0;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 0;
-            padding: 0.55rem 0.65rem;
-            border-radius: 0.75rem;
-        }
-
-        .danex-hero-meta div {
-            flex-direction: column;
-            align-items: flex-start;
-            justify-content: flex-start;
-            gap: 0.2rem;
-            padding: 0 0.5rem;
-            border-bottom: 0;
-            border-right: 1px solid var(--el7-border-soft);
-        }
-
-        .danex-hero-meta div:first-child {
-            padding-left: 0;
-        }
-
-        .danex-hero-meta div:last-child {
-            padding-right: 0;
-            border-right: 0;
-        }
-
-        .danex-hero-meta span {
-            font-size: 0.52rem;
-        }
-
-        .danex-hero-meta strong {
-            font-size: 0.78rem;
-        }
-
         .danex-page-home,
         .danex-page-files,
         .danex-page-editor {
@@ -628,7 +456,7 @@ const css = `
         border: 1px solid var(--el7-border-soft) !important;
         border-radius: 0.625rem !important;
         color: var(--el7-text) !important;
-        box-shadow: inset 0 1px 0 rgba(242, 238, 230, 0.03);
+        box-shadow: none;
         transition: border-color var(--el7-duration-fast) var(--el7-ease), box-shadow var(--el7-duration-fast) var(--el7-ease), background-color var(--el7-duration-fast) var(--el7-ease);
     }
 
@@ -808,9 +636,7 @@ const css = `
 
     th {
         color: var(--el7-text-muted) !important;
-        font-size: 0.72rem;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
+        font-size: 0.75rem;
     }
 
     th,
@@ -820,7 +646,7 @@ const css = `
 
     tr,
     [role='row'] {
-        transition: background-color 220ms var(--el7-ease), box-shadow 220ms var(--el7-ease), transform 220ms var(--el7-ease);
+        transition: background-color 220ms var(--el7-ease);
     }
 
     tr:hover,
@@ -845,25 +671,21 @@ const css = `
     .fade-enter,
     .fade-appear {
         opacity: 0;
-        transform: translateY(6px);
     }
 
     .fade-enter-active,
     .fade-appear-active {
         opacity: 1;
-        transform: translateY(0);
-        transition: opacity 180ms var(--el7-ease), transform 180ms var(--el7-ease);
+        transition: opacity 160ms var(--el7-ease);
     }
 
     .fade-exit {
         opacity: 1;
-        transform: translateY(0);
     }
 
     .fade-exit-active {
         opacity: 0;
-        transform: translateY(4px);
-        transition: opacity 140ms var(--el7-ease), transform 140ms var(--el7-ease);
+        transition: opacity 120ms var(--el7-ease);
     }
 
     form {
@@ -943,12 +765,6 @@ const css = `
 
         html:focus-within {
             scroll-behavior: auto !important;
-        }
-
-        button:hover,
-        .el7-ops-card:hover,
-        .el7-lift-3d:hover {
-            transform: none !important;
         }
     }
 

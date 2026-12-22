@@ -178,15 +178,15 @@ export default ({
                     <FontAwesomeIcon icon={faCode} css={tw`text-sm`} style={{ color: '#b0aaa0' }} />
                     <div css={tw`min-w-0 flex-1`}>
                         <p css={tw`text-sm font-semibold`} style={{ color: '#f2eee6' }}>Review AI edit</p>
-                        <p css={tw`truncate text-2xs tracking-wide`} style={{ color: '#8f897f' }}>{filename || 'Open editor buffer'}</p>
+                        <p css={tw`truncate text-[11px] `} style={{ color: '#8f897f' }}>{filename || 'Open editor buffer'}</p>
                         {summary && (
-                            <p css={tw`mt-1 truncate text-2xs`} style={{ color: '#b0aaa0' }} title={summary}>
+                            <p css={tw`mt-1 truncate text-[11px]`} style={{ color: '#b0aaa0' }} title={summary}>
                                 {summary}
                             </p>
                         )}
                     </div>
-                    <span css={tw`rounded-full px-2 py-1 text-2xs font-semibold`} style={{ background: 'rgba(96, 170, 128, 0.18)', color: '#a7d8b7' }}>+{added}</span>
-                    <span css={tw`rounded-full px-2 py-1 text-2xs font-semibold`} style={{ background: 'rgba(200, 112, 104, 0.18)', color: '#e0aaa4' }}>-{removed}</span>
+                    <span css={tw`rounded-full px-2 py-1 text-[11px] font-semibold`} style={{ background: 'rgba(96, 170, 128, 0.18)', color: '#a7d8b7' }}>+{added}</span>
+                    <span css={tw`rounded-full px-2 py-1 text-[11px] font-semibold`} style={{ background: 'rgba(200, 112, 104, 0.18)', color: '#e0aaa4' }}>-{removed}</span>
                     <button
                         type={'button'}
                         aria-label={'Reject edit'}
@@ -201,7 +201,7 @@ export default ({
                     {rows.slice(0, MAX_RENDERED_ROWS).map(({ op, gap }, index) => (
                         <React.Fragment key={`${index}-${op.type}`}>
                             {gap && (
-                                <div css={tw`px-3 py-1 text-center text-2xs tracking-widest`} style={{ color: '#6f6a62', background: '#12110f' }}>
+                                <div css={tw`px-3 py-1 text-center text-[11px] `} style={{ color: '#6f6a62', background: '#12110f' }}>
                                     …
                                 </div>
                             )}
@@ -216,13 +216,13 @@ export default ({
                         </React.Fragment>
                     ))}
                     {rows.length > MAX_RENDERED_ROWS && (
-                        <div css={tw`px-3 py-2 text-center text-2xs`} style={{ color: '#b0aaa0', background: '#12110f' }}>
+                        <div css={tw`px-3 py-2 text-center text-[11px]`} style={{ color: '#b0aaa0', background: '#12110f' }}>
                             Diff truncated at {MAX_RENDERED_ROWS} lines.
                         </div>
                     )}
                 </div>
                 <div css={tw`flex flex-col gap-3 border-t px-3 py-3 sm:flex-row sm:items-center`} style={{ borderColor: 'rgba(242, 238, 230, 0.16)', background: '#181613' }}>
-                    <p css={tw`flex-1 text-2xs leading-relaxed tracking-wide`} style={{ color: '#8f897f' }}>
+                    <p css={tw`flex-1 text-[11px] leading-relaxed `} style={{ color: '#8f897f' }}>
                         This updates the editor buffer only. Nothing is written to the server until you save and approve the save.
                     </p>
                     <div css={tw`flex justify-end gap-2`}>

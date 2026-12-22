@@ -45,3 +45,6 @@ poc/
 
 # local idea/planning artifacts
 .ideas/
+
+# local generated codebase map (agent working memory)
+CODEBASE_MAP.md

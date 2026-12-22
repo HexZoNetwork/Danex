@@ -49,7 +49,7 @@ export default () => {
             ) : (
                 <div
                     className={'rounded-lg border overflow-hidden'}
-                    style={{ background: '#12110f', borderColor: 'rgba(242, 238, 230, 0.22)', boxShadow: '0 18px 48px rgba(0, 0, 0, 0.42)' }}
+                    style={{ background: '#12110f', borderColor: 'rgba(242, 238, 230, 0.22)', boxShadow: 'none' }}
                 >
                     {data?.items.map((activity) => (
                         <ActivityLogEntry key={activity.id} activity={activity}>

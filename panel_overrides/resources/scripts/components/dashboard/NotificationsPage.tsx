@@ -17,13 +17,12 @@ const Card = styled.div`
     ${tw`rounded-lg border p-3`};
     background: #12110f;
     border-color: rgba(242, 238, 230, 0.22);
-    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.38);
-    transition: border-color 180ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 180ms cubic-bezier(0.4, 0, 0.2, 1), transform 180ms cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: none;
+    transition: border-color 180ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 180ms cubic-bezier(0.4, 0, 0.2, 1);
 
     &:hover {
-        transform: translateY(-1px);
         border-color: rgba(242, 238, 230, 0.44);
-        box-shadow: 0 18px 42px rgba(0, 0, 0, 0.48), inset 2px 0 0 rgba(242, 238, 230, 0.56);
+        box-shadow: inset 2px 0 0 rgba(242, 238, 230, 0.56);
     }
 `;
 const Row = styled.div`
@@ -43,14 +42,14 @@ const AvatarFallback = styled.div`
     border-color: rgba(242, 238, 230, 0.26);
 `;
 const CountBadge = styled.span`
-    ${tw`inline-flex items-center justify-center rounded-full border px-2.5 py-1 text-xs font-bold`};
+    ${tw`inline-flex items-center justify-center rounded-full border px-2.5 py-1 text-xs font-semibold`};
     background: #d8c3b8;
     color: #0a0908;
     border-color: rgba(242, 238, 230, 0.18);
     box-shadow: none;
 `;
 const NewBadge = styled.span`
-    ${tw`text-[10px] px-2 py-0.5 rounded-full border font-bold`};
+    ${tw`text-[11px] px-2 py-0.5 rounded-full border font-medium`};
     background: #d8c3b8;
     color: #0a0908;
     border-color: rgba(242, 238, 230, 0.16);
@@ -169,7 +168,7 @@ export default () => {
         <PageContentBlock title={'Notifications'} showFlashKey={'dashboard'}>
             <div
                 css={tw`rounded-lg border p-3 mb-3`}
-                style={{ background: '#12110f', borderColor: 'rgba(242, 238, 230, 0.24)', boxShadow: '0 18px 48px rgba(0, 0, 0, 0.5)' }}
+                style={{ background: '#12110f', borderColor: 'rgba(242, 238, 230, 0.24)', boxShadow: 'none' }}
             >
                 <div css={tw`flex flex-col sm:flex-row sm:items-center justify-between gap-3`}>
                     <div>
@@ -235,7 +234,7 @@ export default () => {
                         return (
                             <Card
                                 key={`notif-${item.id}`}
-                                css={[!item.read ? undefined : tw`opacity-80`, tw`transition-all`]}
+                                css={[!item.read ? undefined : tw`opacity-80`, tw`transition-colors`]}
                                 style={!item.read ? { borderColor: 'rgba(242, 238, 230, 0.62)' } : undefined}
                             >
                                 <Row>

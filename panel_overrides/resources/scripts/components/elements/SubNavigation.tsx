@@ -5,10 +5,9 @@ import styled from 'styled-components/macro';
 const Wrapper = styled.div`
     ${tw`w-full overflow-x-auto px-2 sm:px-4 py-2`};
     position: relative;
-    background: rgba(10, 9, 8, 0.92);
+    background: #0a0908;
     border-top: 1px solid rgba(242, 238, 230, 0.06);
     border-bottom: 1px solid rgba(242, 238, 230, 0.12);
-    backdrop-filter: blur(12px);
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
 
@@ -41,8 +40,7 @@ const Inner = styled.div`
     a.active {
         color: #f2eee6;
         background: rgba(242, 238, 230, 0.08);
-        border-color: transparent;
-        box-shadow: inset 0 -2px 0 var(--el7-accent);
+        border-color: var(--el7-border-soft);
     }
 
     @media (max-width: 960px) {
@@ -65,7 +63,7 @@ const Inner = styled.div`
         }
 
         a {
-            ${tw`px-2 py-2 text-[11px]`};
+            ${tw`px-2 py-2 text-xs`};
             min-height: 2.5rem;
             display: inline-flex;
             align-items: center;

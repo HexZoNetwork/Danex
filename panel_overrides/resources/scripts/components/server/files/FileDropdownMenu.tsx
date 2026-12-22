@@ -30,7 +30,7 @@ const menuStyle: React.CSSProperties = {
     border: '1px solid rgba(242, 238, 230, 0.28)',
     borderRadius: '0.5rem',
     padding: '0.5rem',
-    boxShadow: '0 18px 48px rgba(0, 0, 0, 0.55)',
+    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.35)',
 };
 
 const rowStyle = (danger = false): React.CSSProperties => ({
@@ -306,7 +306,7 @@ const FileDropdownMenu = ({ file }: { file: FileObject }) => {
                                 border: '1px solid rgba(18, 17, 15, 0.18)',
                                 borderRadius: '0.5rem',
                                 padding: '1rem',
-                                boxShadow: '0 24px 70px rgba(0, 0, 0, 0.45)',
+                                boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
                                 boxSizing: 'border-box',
                             }}
                             onClick={(event) => event.stopPropagation()}
@@ -373,7 +373,7 @@ const FileDropdownMenu = ({ file }: { file: FileObject }) => {
                             onSubmit={submitEdit}
                         >
                             <h3 css={tw`mb-3 text-lg font-semibold text-neutral-100`}>{editTitle}</h3>
-                            <label css={tw`mb-1 block text-xs tracking-wide text-neutral-400`} htmlFor={`file-action-${file.key}`}>
+                            <label css={tw`mb-1 block text-xs text-neutral-400`} htmlFor={`file-action-${file.key}`}>
                                 {editLabel}
                             </label>
                             <input
@@ -427,7 +427,7 @@ const FileDropdownMenu = ({ file }: { file: FileObject }) => {
                                 borderRadius: '0.75rem',
                                 padding: '1.25rem',
                                 textAlign: 'center',
-                                boxShadow: '0 24px 70px rgba(0, 0, 0, 0.45)',
+                                boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
                                 boxSizing: 'border-box',
                             }}
                         >

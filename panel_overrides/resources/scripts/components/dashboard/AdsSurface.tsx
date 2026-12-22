@@ -219,9 +219,9 @@ export default () => {
                                 <BannerCard>
                                     {renderMedia(ad, true, !prefersReducedMotion)}
                                     <BannerBody>
-                                        <p css={tw`text-[10px] text-neutral-300 tracking-wide mb-1`}>{ad.sponsorLabel}</p>
+                                        <p css={tw`text-xs text-neutral-300 mb-1`}>{ad.sponsorLabel}</p>
                                         {ad.text && <p css={tw`text-xs text-neutral-200`} style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{ad.text}</p>}
-                                        {ad.linkUrl && <p css={tw`mt-1 text-[10px] text-neutral-300 tracking-wide`}>Open offer</p>}
+                                        {ad.linkUrl && <p css={tw`mt-1 text-xs text-neutral-300`}>Open offer</p>}
                                     </BannerBody>
                                 </BannerCard>,
                                 `ads-desktop-banner-${ad.id}`
@@ -235,7 +235,7 @@ export default () => {
                 <PopupBackdrop onClick={() => !closeLocked && setPopupOpen(false)}>
                     <PopupCard ref={popupCardRef} role={'dialog'} aria-modal={'true'} aria-label={'Sponsored content'} tabIndex={-1} onClick={(e) => e.stopPropagation()}>
                         <div css={tw`px-3 sm:px-4 py-2.5 border-b border-neutral-500/20 flex items-center justify-between gap-3`}>
-                            <p css={tw`text-xs text-neutral-200 tracking-wide truncate`}>{popup.sponsorLabel}</p>
+                            <p css={tw`text-xs text-neutral-200 truncate`}>{popup.sponsorLabel}</p>
                             <button ref={closeButtonRef} type={'button'} css={tw`rounded-md border border-neutral-500/30 px-2.5 py-1 text-xs text-neutral-300 hover:text-neutral-100 disabled:opacity-50`} disabled={closeLocked} onClick={() => setPopupOpen(false)}>
                                 {closeLocked ? `Close in ${closeCountdown}s` : 'Close'}
                             </button>

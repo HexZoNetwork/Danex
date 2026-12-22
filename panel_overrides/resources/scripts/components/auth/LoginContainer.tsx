@@ -70,22 +70,21 @@ const preloadCoreAssets = async (onProgress: (progress: number) => void): Promis
 const BootOverlay = ({ progress }: { progress: number }) => (
     <div
         css={tw`fixed inset-0 z-50 flex items-center justify-center px-6`}
-        style={{ background: 'rgba(10, 9, 8, 0.94)', backdropFilter: 'blur(16px)' }}
+        style={{ background: 'rgba(10, 9, 8, 0.96)' }}
     >
         <div
             css={tw`w-full max-w-md rounded-lg border p-6`}
             style={{
                 background: 'var(--el7-surface)',
                 borderColor: 'var(--el7-border-soft)',
-                boxShadow: 'var(--el7-shadow)',
             }}
         >
-            <p css={tw`text-[10px] tracking-wide text-neutral-500`}>DANEX</p>
+            <p css={tw`text-xs text-neutral-400`}>Danex</p>
             <h1 css={tw`mt-2 text-xl font-medium text-neutral-100`}>Preparing workspace</h1>
             <p css={tw`mt-2 text-sm text-neutral-400`}>Loading dashboard assets.</p>
             <div css={tw`mt-5 h-1 rounded-full overflow-hidden border`} style={{ background: 'var(--el7-surface-strong)', borderColor: 'var(--el7-border-soft)' }}>
                 <div
-                    css={tw`h-full transition-all duration-200`}
+                    css={tw`h-full transition-[width] duration-200`}
                     style={{
                         width: `${Math.max(8, progress)}%`,
                         background: 'var(--el7-accent)',
@@ -206,7 +205,7 @@ const LoginContainer = ({ history }: RouteComponentProps) => {
                     </div>
                     <div css={tw`mt-6`}>
                         <Button type={'submit'} size={'xlarge'} isLoading={isSubmitting || booting} disabled={isSubmitting || booting}>
-                            Login
+                            Sign In
                         </Button>
                     </div>
                     {recaptchaEnabled && (
@@ -243,7 +242,7 @@ const LoginContainer = ({ history }: RouteComponentProps) => {
                     <div css={tw`mt-6 text-center`}>
                         <Link
                             to={'/auth/password'}
-                            css={tw`text-xs text-neutral-400 tracking-wide no-underline uppercase hover:text-neutral-200 hover:underline`}
+                            css={tw`text-xs text-neutral-400 no-underline hover:text-neutral-200 hover:underline`}
                         >
                             Forgot password?
                         </Link>
@@ -251,7 +250,7 @@ const LoginContainer = ({ history }: RouteComponentProps) => {
                     <div css={tw`mt-4 text-center`}>
                         <Link
                             to={'/auth/register'}
-                            css={tw`inline-flex items-center justify-center px-5 py-2 rounded-md text-neutral-100 text-xs font-semibold tracking-wide uppercase no-underline transition-colors border border-neutral-600 bg-neutral-900 hover:border-neutral-400 hover:bg-neutral-800`}
+                            css={tw`inline-flex items-center justify-center px-5 py-2 rounded-md text-neutral-100 text-xs font-semibold no-underline transition-colors border border-neutral-600 bg-neutral-900 hover:border-neutral-400 hover:bg-neutral-800`}
                         >
                             Register
                         </Link>

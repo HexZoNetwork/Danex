@@ -19,7 +19,7 @@ const RightNavigation = styled.div`
     & > a,
     & > button,
     & > .navigation-link {
-        ${tw`relative flex items-center justify-center h-full no-underline text-neutral-300 px-3 sm:px-4 cursor-pointer transition-all duration-150`};
+        ${tw`relative flex items-center justify-center h-full no-underline text-neutral-300 px-3 sm:px-4 cursor-pointer transition-colors duration-150`};
         border-left: 1px solid rgba(242, 238, 230, 0.07);
         min-width: 3rem;
         min-height: 3rem;
@@ -31,7 +31,8 @@ const RightNavigation = styled.div`
         }
 
         &.active {
-            box-shadow: inset 0 -1px #e8e2d6;
+            ${tw`text-neutral-100`};
+            background: rgba(242, 238, 230, 0.07);
         }
     }
 
@@ -62,20 +63,14 @@ const Shell = styled.div`
     position: sticky;
     top: 0;
     z-index: 40;
-    background: rgba(10, 9, 8, 0.92);
+    background: rgba(10, 9, 8, 0.97);
     border-bottom: 1px solid rgba(242, 238, 230, 0.12);
-    backdrop-filter: blur(16px);
-    animation: danex-fade-up 300ms var(--el7-ease) both;
-
-    @media (prefers-reduced-motion: reduce) {
-        animation: none;
-    }
 `;
 
 const Brand = styled(Link)`
     ${tw`block truncate text-base sm:text-xl font-header font-semibold px-3 sm:px-4 no-underline transition-colors duration-150`};
     color: #f2eee6;
-    letter-spacing: 0.08em;
+    letter-spacing: 0;
 
     &:hover {
         color: #f2eee6;
@@ -95,7 +90,6 @@ const Brand = styled(Link)`
         font-size: 0.95rem;
         padding-left: 0.2rem;
         padding-right: 0.2rem;
-        letter-spacing: 0.04em;
     }
 
     @media (max-width: 340px) {
@@ -104,7 +98,7 @@ const Brand = styled(Link)`
 `;
 
 const NotificationBadge = styled.span`
-    ${tw`absolute flex items-center justify-center text-[10px] font-bold rounded-full`};
+    ${tw`absolute flex items-center justify-center text-[11px] font-medium rounded-full`};
     top: 0.68rem;
     right: 0.46rem;
     min-width: 1.1rem;

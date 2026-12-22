@@ -19,7 +19,6 @@
         background: #12110f;
         border: 1px solid rgba(242, 238, 230, 0.22);
         border-radius: 12px;
-        box-shadow: 0 12px 34px rgba(0, 0, 0, 0.22);
         scrollbar-width: thin;
     }
     .pp-theme .pp-tabs > li {
@@ -31,28 +30,21 @@
         border: 1px solid rgba(242, 238, 230, 0.2);
         color: #d8d2c7;
         margin-right: 0;
-        border-radius: 9px;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
+        border-radius: 8px;
         font-size: 12px;
         white-space: nowrap;
-        transition: transform 160ms ease, border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
+        transition: border-color 160ms ease, background 160ms ease, color 160ms ease;
     }
     .pp-theme .pp-tabs > li > a:hover,
     .pp-theme .pp-tabs > li > a:focus {
         background: rgba(242, 238, 230, 0.12);
         color: #f2eee6;
         border-color: rgba(242, 238, 230, 0.46);
-        transform: translateY(-1px);
     }
     @media (prefers-reduced-motion: reduce) {
         .pp-theme *::before,
         .pp-theme *::after {
             animation: none !important;
-        }
-        .pp-theme .pp-tabs > li > a:hover,
-        .pp-theme .pp-tabs > li > a:focus {
-            transform: none !important;
         }
     }
     .pp-theme .pp-tabs > li.active > a,
@@ -71,7 +63,6 @@
         background: #12110f !important;
         border: 1px solid rgba(242, 238, 230, 0.22) !important;
         border-radius: 12px !important;
-        box-shadow: 0 14px 38px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(242, 238, 230, 0.035) !important;
         color: #d8d2c7;
         overflow: hidden;
     }
@@ -87,7 +78,6 @@
     .pp-theme h3,
     .pp-theme h4 {
         color: #f2eee6 !important;
-        letter-spacing: 0.03em;
     }
     .pp-theme .box-footer,
     .pp-theme .panel-footer,
@@ -107,16 +97,15 @@
         background: #0d0c0a !important;
         border: 1px solid rgba(242, 238, 230, 0.28) !important;
         color: #f2eee6 !important;
-        border-radius: 9px !important;
-        box-shadow: inset 0 1px 0 rgba(242, 238, 230, 0.035) !important;
-        transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+        border-radius: 8px !important;
+        transition: border-color 160ms ease, background 160ms ease;
     }
     .pp-theme .form-control:focus,
     .pp-theme input:focus,
     .pp-theme select:focus,
     .pp-theme textarea:focus {
         border-color: #e8e2d6 !important;
-        box-shadow: 0 0 0 2px rgba(242, 238, 230, 0.22), inset 0 1px 0 rgba(242, 238, 230, 0.04) !important;
+        box-shadow: 0 0 0 2px rgba(242, 238, 230, 0.22) !important;
         background: #12110f !important;
         outline: none !important;
     }
@@ -133,11 +122,10 @@
         white-space: pre-wrap;
         background: #12110f;
         border: 1px solid rgba(242, 238, 230, 0.22);
-        border-radius: 6px;
+        border-radius: 8px;
         color: #d8d2c7;
         padding: 10px;
         margin-bottom: 10px;
-        box-shadow: inset 0 1px 0 rgba(242, 238, 230, 0.04);
     }
     .pp-theme .pp-table {
         background: #12110f;
@@ -153,9 +141,8 @@
         background: #181613 !important;
         color: #b0aaa0 !important;
         border-color: rgba(242, 238, 230, 0.22) !important;
-        text-transform: uppercase;
-        font-size: 11px;
-        letter-spacing: 0.08em;
+        font-size: 12px;
+        letter-spacing: 0;
     }
     .pp-theme .table:not(.pp-table) > tbody > tr > td {
         background: #12110f !important;
@@ -170,15 +157,13 @@
     .pp-theme .table-hover:not(.pp-table) > tbody > tr:hover > td,
     .pp-theme .table:not(.pp-table) > tbody > tr:hover > td {
         background: rgba(242, 238, 230, 0.11) !important;
-        box-shadow: inset 3px 0 0 #e8e2d6;
     }
     .pp-theme .pp-table > thead > tr > th {
         background: #181613 !important;
         color: #b0aaa0 !important;
         border-color: rgba(242, 238, 230, 0.22) !important;
-        text-transform: uppercase;
-        font-size: 11px;
-        letter-spacing: 0.08em;
+        font-size: 12px;
+        letter-spacing: 0;
     }
     .pp-theme .pp-table > tbody > tr > td,
     .pp-theme .pp-table > tbody > tr > th {
@@ -225,16 +210,12 @@
         border: 1px solid rgba(242, 238, 230, 0.28) !important;
         background: #181613 !important;
         color: #f2eee6 !important;
-        font-weight: 700;
-        letter-spacing: 0.02em;
-        transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease, background 160ms ease;
-        box-shadow: inset 0 1px 0 rgba(242, 238, 230, 0.04);
+        font-weight: 500;
+        transition: border-color 160ms ease, background 160ms ease, color 160ms ease;
     }
     .pp-theme .btn:hover,
     .pp-theme .btn:focus {
-        transform: translateY(-1px);
         border-color: #e8e2d6 !important;
-        box-shadow: none;
         outline: none !important;
     }
     .pp-theme .btn-primary,
@@ -268,7 +249,7 @@
         border: 1px solid rgba(242, 238, 230, 0.22);
         background: #1e1c18;
         color: #d8d2c7;
-        font-weight: 700;
+        font-weight: 500;
     }
     .pp-theme .label-success,
     .pp-theme .badge-success {
@@ -292,22 +273,20 @@
     .pp-theme .callout {
         background: #12110f !important;
         border: 1px solid rgba(242, 238, 230, 0.22) !important;
-        border-left-width: 3px !important;
         color: #d8d2c7 !important;
         border-radius: 10px !important;
-        box-shadow: 0 10px 30px rgba(0,0,0,0.22);
     }
     .pp-theme .alert-danger,
     .pp-theme .callout-danger {
-        border-left-color: #d8c3b8 !important;
+        border-color: #d8c3b8 !important;
     }
     .pp-theme .alert-warning,
     .pp-theme .callout-warning {
-        border-left-color: #b0aaa0 !important;
+        border-color: #b0aaa0 !important;
     }
     .pp-theme .alert-success,
     .pp-theme .callout-success {
-        border-left-color: #e8e2d6 !important;
+        border-color: #e8e2d6 !important;
     }
     .pp-theme .progress {
         background: #0d0c0a !important;
@@ -367,14 +346,11 @@
     }
     .pp-theme .box {
         position: relative;
-        transform: translateZ(0);
-        animation: pp-card-in 260ms cubic-bezier(0.4, 0, 0.2, 1) both;
     }
     .pp-theme .box:hover,
     .pp-theme .panel:hover,
     .pp-theme .well:hover {
         border-color: rgba(242, 238, 230, 0.28) !important;
-        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.36) !important;
     }
     .pp-theme .form-inline {
         display: flex;
@@ -425,7 +401,6 @@
         border: 1px solid rgba(242, 238, 230, 0.24) !important;
         border-radius: 12px !important;
         color: #d8d2c7 !important;
-        box-shadow: inset 0 1px 0 rgba(242, 238, 230, 0.035), 0 12px 34px rgba(0, 0, 0, 0.24) !important;
     }
     .pp-theme .qf-card {
         padding: 12px;
@@ -442,8 +417,7 @@
     }
     .pp-theme .pp-rum-value {
         font-size: 30px;
-        font-weight: 800;
-
+        font-weight: 500;
     }
     .pp-theme .pp-pill.good { background: rgba(232, 226, 214, 0.18) !important; color: #d8d2c7 !important; border: 1px solid rgba(232, 226, 214, 0.42); }
     .pp-theme .pp-pill.ni { background: rgba(176, 170, 160, 0.18) !important; color: #d8d2c7 !important; border: 1px solid rgba(176, 170, 160, 0.42); }
@@ -466,10 +440,6 @@
     .pp-theme .qf-group .panel-title > a {
         color: #f2eee6 !important;
     }
-    @keyframes pp-card-in {
-        from { opacity: 0; transform: translateY(8px); }
-        to { opacity: 1; transform: translateY(0); }
-    }
     .pp-theme input[type="checkbox"] {
         -webkit-appearance: none;
         appearance: none;
@@ -483,7 +453,7 @@
         vertical-align: middle;
         position: relative;
         cursor: pointer;
-        transition: all 120ms ease;
+        transition: border-color 120ms ease, background-color 120ms ease;
     }
     .pp-theme input[type="checkbox"]:hover {
         border-color: #e8e2d6;
@@ -531,14 +501,12 @@
         border-radius: 14px;
         cursor: pointer;
         user-select: none;
-        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
-        transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease, background 160ms ease;
+        transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
     }
     .pp-theme .pp-text-toggle:hover,
     .pp-theme .pp-text-toggle:focus-within {
         border-color: rgba(242, 238, 230, 0.62);
-        box-shadow: 0 0 0 2px rgba(242, 238, 230, 0.18), 0 18px 40px rgba(0, 0, 0, 0.3);
-        transform: translateY(-1px);
+        box-shadow: 0 0 0 2px rgba(242, 238, 230, 0.18);
     }
     .pp-theme .pp-text-toggle-input {
         position: absolute !important;
@@ -583,10 +551,8 @@
         z-index: 1;
         text-align: center;
         color: #d8d2c7;
-        font-size: 11px;
-        font-weight: 900;
-        letter-spacing: 0.12em;
-
+        font-size: 12px;
+        font-weight: 500;
     }
     .pp-theme .pp-text-toggle-input:checked + .pp-text-toggle-frame {
         border-color: rgba(232, 226, 214, 0.58);
@@ -605,14 +571,11 @@
     }
     .pp-theme .pp-toggle-title {
         color: #f2eee6;
-        font-weight: 800;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
+        font-weight: 500;
     }
     .pp-theme .pp-toggle-state {
         font-size: 12px;
-        font-weight: 700;
-        letter-spacing: 0.03em;
+        font-weight: 500;
     }
     .pp-theme .pp-toggle-state-on {
         display: none;
@@ -663,8 +626,8 @@
             max-width: 100%;
         }
         .pp-theme .pp-tabs > li > a {
-            padding: 7px 10px;
-            font-size: 10px;
+            padding: 8px 10px;
+            font-size: 12px;
         }
         .pp-theme .pp-table {
             min-width: 620px;
@@ -678,7 +641,6 @@
             border: 1px solid rgba(242, 238, 230, 0.3);
             border-radius: 14px;
             padding: 12px;
-            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.28);
         }
         .pp-theme .pp-ad-head,
         .pp-theme .pp-ad-actions {
@@ -699,15 +661,13 @@
         }
         .pp-theme .pp-ad-meta {
             color: #b0aaa0;
-            font-size: 11px;
-            letter-spacing: 0.06em;
-            text-transform: uppercase;
+            font-size: 12px;
         }
         .pp-theme .pp-ad-id {
             border: 1px solid rgba(242, 238, 230, 0.26);
             border-radius: 999px;
             color: #b0aaa0;
-            font-weight: 800;
+            font-weight: 500;
             padding: 3px 8px;
         }
         .pp-theme .pp-ad-enabled {
@@ -727,10 +687,8 @@
         }
         .pp-theme .pp-ad-field label {
             display: block;
-            margin-bottom: 3px;
-            font-size: 10px;
-            letter-spacing: 0.08em;
-            text-transform: uppercase;
+            margin-bottom: 4px;
+            font-size: 12px;
         }
         .pp-theme .pp-ad-wide {
             grid-column: 1 / -1;
@@ -769,10 +727,8 @@
             margin-right: 0;
         }
         .pp-theme .box-info .box-body > .row > [class*="col-sm-3"] > p {
-            margin-bottom: 3px;
-            font-size: 11px;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
+            margin-bottom: 4px;
+            font-size: 12px;
         }
         .pp-theme .box-info .box-body > .row > [class*="col-sm-3"] > h4 {
             margin-top: 0;

@@ -432,7 +432,7 @@ function Workspace({ storageKey }: { storageKey: string }) {
                                 >
                                     {prefs.bookmarks.includes(directory) ? 'Bookmarked' : 'Bookmark'}
                                 </ToolButton>
-                                <details className={'ml-auto text-2xs text-neutral-400'}>
+                                <details className={'ml-auto text-[11px] text-neutral-400'}>
                                     <summary className={'cursor-pointer select-none px-1 py-1 hover:text-neutral-300'}>Shortcuts</summary>
                                     <p className={'absolute right-2 z-20 mt-1 max-w-xs rounded-md border p-2'}
                                         style={{ background: '#181613', borderColor: 'rgba(242, 238, 230, 0.18)' }}>
@@ -495,7 +495,7 @@ function Workspace({ storageKey }: { storageKey: string }) {
                         >
                             {isMobile && (
                                 <div className="mb-3 flex items-center justify-between">
-                                    <span className="text-[11px] uppercase tracking-wider text-neutral-400">Navigation</span>
+                                    <span className="text-xs text-neutral-400">Navigation</span>
                                     <button
                                         type="button"
                                         className="rounded-md border px-3 py-2 text-xs text-neutral-200"
@@ -513,7 +513,7 @@ function Workspace({ storageKey }: { storageKey: string }) {
                         ) : (
                             savedSections.map((key) => (
                                 <div className="mb-4" key={key}>
-                                    <h3 className="uppercase tracking-wider text-[10px] text-neutral-500 mb-1.5">{key}</h3>
+                                    <h3 className="text-xs text-neutral-400 mb-1.5">{key}</h3>
                                     {prefs[key].map((path) => (
                                         <div key={path} className="flex items-center gap-1 rounded hover:bg-white/5">
                                             <button
@@ -542,7 +542,7 @@ function Workspace({ storageKey }: { storageKey: string }) {
                                 </div>
                             ))
                         )}
-                        <h3 className="uppercase tracking-wider text-[10px] text-neutral-500">Folders</h3>
+                        <h3 className="text-xs text-neutral-400">Folders</h3>
                         <DirectoryTree
                             path="/"
                             current={directory}
@@ -604,7 +604,7 @@ function Workspace({ storageKey }: { storageKey: string }) {
                                                 >
                                                     <span
                                                         className={
-                                                            'rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider'
+                                                            'rounded px-1.5 py-0.5 text-[11px] font-medium'
                                                         }
                                                         style={{ background: 'rgba(242, 238, 230, 0.06)' }}
                                                     >
@@ -621,7 +621,7 @@ function Workspace({ storageKey }: { storageKey: string }) {
                                                     {canMove && (
                                                         <span
                                                             className={
-                                                                'hidden shrink-0 text-[10px] text-neutral-500 md:inline'
+                                                                'hidden shrink-0 text-xs text-neutral-400 md:inline'
                                                             }
                                                         >
                                                             Drag between panes
@@ -630,7 +630,7 @@ function Workspace({ storageKey }: { storageKey: string }) {
                                                 </div>
                                             )}
                                             <div
-                                                className={'flex flex-shrink-0 flex-wrap items-center gap-2 border-b py-2 pl-[22px] pr-3 text-2xs'}
+                                                className={'flex flex-shrink-0 flex-wrap items-center gap-2 border-b py-2 pl-[22px] pr-3 text-[11px]'}
                                                 style={{ borderColor: 'rgba(242, 238, 230, 0.12)', background: '#181613' }}
                                             >
                                                 <FileActionCheckbox

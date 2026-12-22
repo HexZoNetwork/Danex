@@ -19,7 +19,7 @@ const TitledGreyBox = ({ icon, title, children, className }: Props) => (
     >
         <div css={tw`rounded-t p-3 border-b`} style={{ background: '#181613', borderColor: 'rgba(242, 238, 230, 0.18)' }}>
             {typeof title === 'string' ? (
-                <p css={tw`text-sm tracking-wide text-neutral-200`}>
+                <p css={tw`text-sm text-neutral-200`}>
                     {icon && <FontAwesomeIcon icon={icon} css={tw`mr-2 text-neutral-300`} />}
                     {title}
                 </p>

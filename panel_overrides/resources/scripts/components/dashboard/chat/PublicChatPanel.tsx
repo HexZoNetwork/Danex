@@ -162,7 +162,7 @@ const Bubble = styled.div`
 `;
 const Meta = tw.div`mt-1 text-[11px] text-neutral-400 flex items-center gap-2 flex-wrap`;
 const Tag = styled.span`
-    ${tw`px-1.5 py-0.5 rounded text-[10px] text-neutral-200 border`};
+    ${tw`px-1.5 py-0.5 rounded text-[11px] text-neutral-200 border`};
     background: #181613;
     border-color: rgba(242, 238, 230, 0.14);
 `;
@@ -179,7 +179,7 @@ const PulseMetric = styled.div`
 
 const AvatarImage = tw.img`w-full h-full object-cover`;
 const AvatarFallback = styled.div`
-    ${tw`w-full h-full text-[10px] font-bold text-neutral-100 flex items-center justify-center`};
+    ${tw`w-full h-full text-[11px] font-semibold text-neutral-100 flex items-center justify-center`};
     background: #1e1c18;
 `;
 const OnlineDot = styled.span`
@@ -190,7 +190,6 @@ const OnlineDot = styled.span`
 
 const VoiceStatusPill = styled.div<{ $active: boolean; $state: 'idle' | 'connecting' | 'connected' | 'recovering' }>`
     ${tw`hidden sm:inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[11px] font-semibold`};
-    letter-spacing: 0.01em;
     color: ${({ $active }) => ($active ? '#e8e2d6' : '#b0aaa0')};
     background: #12110f;
     border-color: ${({ $active }) => ($active ? 'rgba(232, 226, 214, 0.34)' : 'rgba(242, 238, 230, 0.12)')};
@@ -208,8 +207,8 @@ const ChatKeyframes = styled.div`
     display: none;
 
     @keyframes chat-message-in {
-        0% { opacity: 0; transform: translateY(6px); }
-        100% { opacity: 1; transform: translateY(0); }
+        0% { opacity: 0; }
+        100% { opacity: 1; }
     }
 `;
 
@@ -2622,7 +2621,7 @@ export default () => {
                                         {isPollImage && (
                                             <button
                                                 type={'button'}
-                                                css={tw`absolute top-2 right-2 text-[10px] px-2 py-1 rounded border text-neutral-200`}
+                                                css={tw`absolute top-2 right-2 text-[11px] px-2 py-1 rounded border text-neutral-200`}
                                                 style={chipButtonStyle}
                                                 onClick={() => setPreviewImageUrl(item.mediaUrl!)}
                                             >
@@ -2654,7 +2653,7 @@ export default () => {
                                             </div>
                                             <div css={tw`leading-tight min-w-0`}>
                                                 <div css={tw`text-[11px] font-semibold opacity-90 truncate`}>{item.displayName}</div>
-                                                <div css={tw`text-[10px] opacity-60 truncate`}>@{item.username}</div>
+                                                <div css={tw`text-[11px] opacity-60 truncate`}>@{item.username}</div>
                                             </div>
                                         </button>
 
@@ -2709,7 +2708,7 @@ export default () => {
                                                         css={tw`mt-2 block rounded-md border p-2`}
                                                         style={{ background: '#181613', borderColor: 'rgba(242, 238, 230, 0.18)' }}
                                                     >
-                                                        <p css={tw`text-[11px] text-neutral-400 tracking-wide`}>Link preview</p>
+                                                        <p css={tw`text-[11px] text-neutral-400 `}>Link preview</p>
                                                         <p css={tw`text-sm text-neutral-200 break-all`}>{formatLinkLabel(previewLink)}</p>
                                                     </a>
                                                 )}
@@ -2772,7 +2771,7 @@ export default () => {
                                                         type={'button'}
                                                         onClick={() => reactToMessage(item.id, emoji)}
                                                         css={[
-                                                            tw`text-[10px] px-1.5 py-0.5 rounded border`,
+                                                            tw`text-[11px] px-1.5 py-0.5 rounded border`,
                                                         ]}
                                                         style={{
                                                             background: mine ? 'rgba(242, 238, 230, 0.18)' : '#181613',
@@ -3063,7 +3062,7 @@ export default () => {
                     onKeyDown={(e) => {
                         if (e.key === 'Escape') respondIncomingCall('ignore');
                     }}
-                    style={{ background: 'rgba(0, 0, 0, 0.68)', backdropFilter: 'blur(10px)' }}
+                    style={{ background: 'rgba(10, 9, 8, 0.86)' }}
                     onClick={() => respondIncomingCall('ignore')}
                 >
                     <div css={tw`w-full max-w-sm rounded-lg border p-4`} style={panelStyle} onClick={(e) => e.stopPropagation()}>
@@ -3125,7 +3124,7 @@ export default () => {
                                                     <AvatarFallback>{avatarForName(participant.displayName || participant.username)}</AvatarFallback>
                                                 )}
                                             </div>
-                                            <p css={tw`mt-1 text-[10px] text-neutral-100 truncate w-full`}>
+                                            <p css={tw`mt-1 text-[11px] text-neutral-100 truncate w-full`}>
                                                 {participant.displayName}
                                             </p>
                                         </div>
@@ -3133,7 +3132,7 @@ export default () => {
                                 })}
                             </div>
                             {callParticipants.length > callMaxVisible && (
-                                <div css={tw`text-[10px] text-neutral-400 ml-2 mt-1`}>+{callParticipants.length - callMaxVisible}</div>
+                                <div css={tw`text-[11px] text-neutral-400 ml-2 mt-1`}>+{callParticipants.length - callMaxVisible}</div>
                             )}
                         </div>
                         <div css={tw`mt-3 flex items-center justify-between gap-2`}>
@@ -3193,7 +3192,7 @@ export default () => {
                     onKeyDown={(e) => {
                         if (e.key === 'Escape') setProfilePopup(null);
                     }}
-                    style={{ background: 'rgba(0, 0, 0, 0.75)', backdropFilter: 'blur(10px)' }}
+                    style={{ background: 'rgba(10, 9, 8, 0.9)' }}
                     onClick={() => setProfilePopup(null)}
                 >
                     <div css={tw`w-full max-w-md rounded-lg border overflow-hidden`} style={panelStyle} onClick={(e) => e.stopPropagation()}>

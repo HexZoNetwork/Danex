@@ -315,7 +315,7 @@ const DockTabButton = styled.button<{ active?: boolean }>`
     padding: 0;
     background: ${({ active }) => active ? 'var(--el7-accent)' : 'var(--el7-surface-strong)'};
     color: ${({ active }) => active ? '#0a0908' : '#d8d2c7'};
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
     cursor: grab;
     transition: transform 140ms ease, border-color 140ms ease, background 140ms ease;
 
@@ -347,7 +347,7 @@ const NavPill = ({ active, children, onClick }: { active: boolean; children: Rea
     <button
         type={'button'}
         className={'editor-dock-pill'}
-        css={tw`relative rounded-md px-3 py-1 text-2xs font-semibold tracking-wide transition-colors duration-150 focus:outline-none`}
+        css={tw`relative rounded-md px-3 py-1 text-[11px] font-semibold transition-colors duration-150 focus:outline-none`}
         style={{
             background: active ? 'rgba(242, 238, 230, 0.22)' : 'rgba(24, 22, 19, 0.86)',
             border: `1px solid ${active ? 'rgba(176, 170, 160, 0.58)' : 'rgba(242, 238, 230, 0.18)'}`,
@@ -372,7 +372,7 @@ const Panel = ({
     compact?: boolean;
 }) => (
     <div
-        css={tw`flex min-h-0 flex-col overflow-hidden rounded-lg border transition-all duration-150 ease-out`}
+        css={tw`flex min-h-0 flex-col overflow-hidden rounded-lg border transition-colors duration-150 ease-out`}
         style={{
             height: compact ? '100%' : 'calc(100vh - 15.5rem)',
             maxHeight: compact ? undefined : '42rem',
@@ -381,7 +381,7 @@ const Panel = ({
         }}
     >
         <div css={tw`flex items-center justify-between border-b px-3 py-2`} style={{ borderColor: 'rgba(242, 238, 230, 0.14)', background: '#181613' }}>
-            <p css={tw`text-2xs font-semibold tracking-wide`} style={{ color: '#b0aaa0' }}>{title}</p>
+            <p css={tw`text-[11px] font-semibold `} style={{ color: '#b0aaa0' }}>{title}</p>
             {actions || <span css={tw`h-1.5 w-1.5 rounded-full`} style={{ background: '#e8e2d6' }} />}
         </div>
         {children}
@@ -529,7 +529,7 @@ const QuickExplorer = ({
                                     event.preventDefault();
                                     moveFileToFolder(event.dataTransfer.getData('text/plain'), path);
                                 }}
-                                css={tw`flex items-center gap-1 rounded-full px-2 py-1.5 text-xs transition-all duration-200 hover:translate-x-1 hover:bg-neutral-900 hover:text-neutral-100`}
+                                css={tw`flex items-center gap-1 rounded-full px-2 py-1.5 text-xs transition-colors duration-200 hover:bg-neutral-900 hover:text-neutral-100`}
                                 style={{
                                     paddingLeft: `${10 + indent}px`,
                                     color: isCurrent ? '#d8d2c7' : '#b0aaa0',
@@ -552,7 +552,7 @@ const QuickExplorer = ({
                                 )}
                                 <button
                                     type={'button'}
-                                    css={tw`flex-shrink-0 rounded-full px-2 py-1 text-neutral-500 opacity-0 transition-all duration-150 hover:bg-black hover:bg-opacity-30 hover:text-neutral-100 group-hover:opacity-100 focus:opacity-100 focus:outline-none`}
+                                    css={tw`flex-shrink-0 rounded-full px-2 py-1 text-neutral-500 opacity-0 transition-colors duration-150 hover:bg-black hover:bg-opacity-30 hover:text-neutral-100 group-hover:opacity-100 focus:opacity-100 focus:outline-none`}
                                     onClick={(event) => {
                                         event.preventDefault();
                                         event.stopPropagation();
@@ -576,7 +576,7 @@ const QuickExplorer = ({
         <Panel title={'Explorer'} actions={actions} compact>
             <button
                 type={'button'}
-                css={tw`mx-3 mt-3 rounded-full border px-3 py-2 text-left text-2xs text-neutral-400 transition hover:text-neutral-100`}
+                css={tw`mx-3 mt-3 rounded-full border px-3 py-2 text-left text-[11px] text-neutral-400 transition hover:text-neutral-100`}
                 style={{ background: '#0a0908', borderColor: 'rgba(242, 238, 230, 0.18)' }}
                 onClick={() => toggleDirectory(rootDirectory)}
             >
@@ -587,7 +587,7 @@ const QuickExplorer = ({
                 {rootDirectory !== '/' && (
                     <button
                         type={'button'}
-                        css={tw`mb-1 flex w-full items-center gap-2 rounded-full px-3 py-2 text-left text-xs text-neutral-400 transition-all duration-200 hover:bg-neutral-900 hover:text-neutral-100`}
+                        css={tw`mb-1 flex w-full items-center gap-2 rounded-full px-3 py-2 text-left text-xs text-neutral-400 transition-colors duration-200 hover:bg-neutral-900 hover:text-neutral-100`}
                         onClick={() => setRootDirectory(dirname(rootDirectory))}
                     >
                         <span css={tw`text-neutral-600`}>└</span>
@@ -626,7 +626,7 @@ const ProblemList = ({ problems, onProblemClick }: { problems: Problem[]; onProb
                     <button
                         key={`${problem.file}:${problem.line}:${index}`}
                         type={'button'}
-                        css={tw`flex w-full items-start gap-3 rounded-2xl px-3 py-2 text-left text-xs transition-all duration-150 hover:bg-neutral-900 hover:text-neutral-100 focus:outline-none`}
+                        css={tw`flex w-full items-start gap-3 rounded-2xl px-3 py-2 text-left text-xs transition-colors duration-150 hover:bg-neutral-900 hover:text-neutral-100 focus:outline-none`}
                         style={{ color: problem.severity === 'error' ? '#d8d2c7' : problem.severity === 'warning' ? '#d8d2c7' : '#d8d2c7' }}
                         onClick={() => onProblemClick(problem)}
                     >
@@ -1021,7 +1021,7 @@ const Workspace = ({ uuid }: { uuid: string }) => {
             {isDesktop && (
                 <button
                     type={'button'}
-                    css={tw`relative rounded-full px-2 py-1 text-2xs font-bold tracking-wide transition hover:bg-primary-800 hover:bg-opacity-20 focus:outline-none`}
+                    css={tw`relative rounded-full px-2 py-1 text-[11px] font-semibold transition hover:bg-primary-800 hover:bg-opacity-20 focus:outline-none`}
                     style={{ color: '#b0aaa0' }}
                     onClick={() => minimizePane(target)}
                 >
@@ -1042,7 +1042,7 @@ const Workspace = ({ uuid }: { uuid: string }) => {
                 >
                     <div css={tw`min-w-0 flex-1`}>
                         <p css={tw`text-sm text-neutral-200`}>An unsaved draft of this file was found on this device.</p>
-                        <p css={tw`mt-0.5 text-2xs text-neutral-500`}>
+                        <p css={tw`mt-0.5 text-[11px] text-neutral-500`}>
                             Saved {new Date(draftOffer.savedAt).toLocaleString()}
                         </p>
                     </div>
@@ -1130,7 +1130,7 @@ const Workspace = ({ uuid }: { uuid: string }) => {
                     >
                         <div className={'editor-toolbar'} css={tw`flex flex-wrap items-center gap-2 border-b px-2 py-2`} style={{ borderColor: 'var(--el7-border-soft)', background: 'var(--el7-surface-strong)' }}>
                             <div className={'editor-tabs'} css={tw`flex min-w-0 flex-1 items-center gap-1 overflow-x-auto`}>
-                                <span css={tw`mr-1 hidden flex-shrink-0 text-2xs uppercase tracking-wider text-neutral-500 sm:inline`}>
+                                <span css={tw`mr-1 hidden flex-shrink-0 text-xs text-neutral-400 sm:inline`}>
                                     Editor
                                 </span>
                                 {tabs.items.map((item) => (
@@ -1295,7 +1295,7 @@ const Workspace = ({ uuid }: { uuid: string }) => {
                             css={tw`mx-2 mb-2 flex min-h-0 flex-col`}
                         >
                             <div
-                                css={tw`flex flex-wrap items-center gap-2 border-t px-1 py-1.5 text-2xs`}
+                                css={tw`flex flex-wrap items-center gap-2 border-t px-1 py-1.5 text-[11px]`}
                                 style={{ borderColor: 'var(--el7-border-soft)' }}
                             >
                                 <NavPill
