@@ -706,10 +706,28 @@ class FragValidator
         }
     }
 
+    private function phpLintBinary(): ?string
+    {
+        if (PHP_SAPI === 'cli' && PHP_BINARY !== '') {
+            return PHP_BINARY;
+        }
+        foreach ([
+            PHP_BINDIR . '/php' . PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION,
+            PHP_BINDIR . '/php',
+        ] as $candidate) {
+            if (is_file($candidate) && is_executable($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
     private function lintPhp(string $root, array $manifest, array &$errors, array &$warnings): void
     {
-        if (!function_exists('exec') || PHP_BINARY === '') {
-            $warnings[] = 'PHP lint was skipped because exec() is unavailable.';
+        $php = $this->phpLintBinary();
+        if (!function_exists('exec') || $php === null) {
+            $warnings[] = 'PHP lint was skipped because the PHP CLI binary is unavailable.';
 
             return;
         }
@@ -733,7 +751,7 @@ class FragValidator
         foreach ($files as $file) {
             $output = [];
             $code = 0;
-            @exec(escapeshellarg(PHP_BINARY) . ' -l ' . escapeshellarg($file) . ' 2>&1', $output, $code);
+            @exec(escapeshellarg($php) . ' -l ' . escapeshellarg($file) . ' 2>&1', $output, $code);
             if ($code !== 0) {
                 $errors[] = 'PHP syntax error in ' . substr($file, strlen($root) + 1) . ': ' . trim(implode(' ', $output));
             }
