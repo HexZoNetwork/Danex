@@ -69,6 +69,7 @@ WINGS_DOCKER_NETWORK_NAME="${PTEROPROTECT_WINGS_DOCKER_NETWORK_NAME:-}"
 GUARD_HOME="${HEXGR_HOME:-/pteroprotect}"
 CONFIG_PATH="${GUARD_HOME}/config.json"
 UNBLOCK_PORTAL_PORT="${PTEROPROTECT_UNBLOCK_PORTAL_PORT:-}"
+EMERGENCY_CONTROL_PORT="${PTEROPROTECT_EMERGENCY_CONTROL_PORT:-}"
 WINGS_API_PORT="${PTEROPROTECT_WINGS_API_PORT:-}"
 WINGS_SFTP_PORT="${PTEROPROTECT_WINGS_SFTP_PORT:-}"
 WINGS_API_RESTRICTED_SOURCE="${PTEROPROTECT_WINGS_API_RESTRICTED_SOURCE:-127.0.0.1/32}"
@@ -77,7 +78,7 @@ WINGS_GUARD_NEW_CONN_RATE="${PTEROPROTECT_WINGS_GUARD_NEW_CONN_RATE:-10}"
 WINGS_GUARD_NEW_CONN_BURST="${PTEROPROTECT_WINGS_GUARD_NEW_CONN_BURST:-20}"
 SSH_GUARD_PORTS="${PTEROPROTECT_SSH_GUARD_PORTS:-22,2022}"
 INFRA_GUARD_PORTS="${PTEROPROTECT_INFRA_GUARD_PORTS:-22,2022,8080,3306,5432,6379}"
-PUBLIC_TCP_PORTS="${PTEROPROTECT_PUBLIC_TCP_PORTS:-80,443,8080,18443}"
+PUBLIC_TCP_PORTS="${PTEROPROTECT_PUBLIC_TCP_PORTS:-80,443,8080,18443,18447}"
 PROTECTED_TCP_PORTS=""
 INFRA_CONNLIMIT_PER_IP="${PTEROPROTECT_INFRA_CONNLIMIT_PER_IP:-12}"
 INFRA_NEW_CONN_RATE="${PTEROPROTECT_INFRA_NEW_CONN_RATE:-8}"
@@ -188,16 +189,18 @@ merge_ports() {
     printf '%s' "${merged}"
 }
 
-read_unblock_portal_port() {
-    local port="${UNBLOCK_PORTAL_PORT}"
+read_control_plane_port() {
+    local port="$1"
+    local key="$2"
+    local default="$3"
     if [[ -z "${port}" && -f "${CONFIG_PATH}" ]] && have_cmd python3; then
-        port="$(python3 - <<'PY' "${CONFIG_PATH}" 2>/dev/null || true
+        port="$(python3 - <<'PY' "${CONFIG_PATH}" "${key}" "${default}" 2>/dev/null || true
 import json,sys
-p=sys.argv[1]
+p,key,default=sys.argv[1],sys.argv[2],sys.argv[3]
 try:
     with open(p,'r',encoding='utf-8') as f:
         d=json.load(f)
-    v=(d.get('network') or {}).get('unblock_portal_port',18443)
+    v=(d.get('network') or {}).get(key, default)
     print(v)
 except Exception:
     pass
@@ -205,9 +208,17 @@ PY
 )"
     fi
     if [[ ! "${port}" =~ ^[0-9]+$ ]]; then
-        port="18443"
+        port="${default}"
     fi
     printf '%s' "${port}"
+}
+
+read_unblock_portal_port() {
+    read_control_plane_port "${UNBLOCK_PORTAL_PORT}" unblock_portal_port 18443
+}
+
+read_emergency_control_port() {
+    read_control_plane_port "${EMERGENCY_CONTROL_PORT}" emergency_control_port 18447
 }
 
 read_wings_api_port() {
@@ -551,20 +562,22 @@ prune_synproxy_jump_rules_v4() {
 
 prune_unblock_portal_accept_rule_v4() {
     local port="$1"
+    local name="${2:-pteroprotect_unblock_v4}"
     while iptables -C INPUT -p tcp --dport "${port}" -j ACCEPT >/dev/null 2>&1; do
         iptables -D INPUT -p tcp --dport "${port}" -j ACCEPT >/dev/null 2>&1 || break
     done
-    while iptables -C INPUT -p tcp --dport "${port}" -m conntrack --ctstate NEW -m hashlimit --hashlimit-name pteroprotect_unblock_v4 --hashlimit-above "${UNBLOCK_PORTAL_NEW_PER_IP_PER_MIN}"/minute --hashlimit-burst "${UNBLOCK_PORTAL_NEW_PER_IP_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 32 -j DROP >/dev/null 2>&1; do
-        iptables -D INPUT -p tcp --dport "${port}" -m conntrack --ctstate NEW -m hashlimit --hashlimit-name pteroprotect_unblock_v4 --hashlimit-above "${UNBLOCK_PORTAL_NEW_PER_IP_PER_MIN}"/minute --hashlimit-burst "${UNBLOCK_PORTAL_NEW_PER_IP_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 32 -j DROP >/dev/null 2>&1 || break
+    while iptables -C INPUT -p tcp --dport "${port}" -m conntrack --ctstate NEW -m hashlimit --hashlimit-name "${name}" --hashlimit-above "${UNBLOCK_PORTAL_NEW_PER_IP_PER_MIN}"/minute --hashlimit-burst "${UNBLOCK_PORTAL_NEW_PER_IP_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 32 -j DROP >/dev/null 2>&1; do
+        iptables -D INPUT -p tcp --dport "${port}" -m conntrack --ctstate NEW -m hashlimit --hashlimit-name "${name}" --hashlimit-above "${UNBLOCK_PORTAL_NEW_PER_IP_PER_MIN}"/minute --hashlimit-burst "${UNBLOCK_PORTAL_NEW_PER_IP_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 32 -j DROP >/dev/null 2>&1 || break
     done
 }
 
 ensure_unblock_portal_accept_rule_v4() {
     local port="$1"
-    prune_unblock_portal_accept_rule_v4 "${port}"
+    local name="${2:-pteroprotect_unblock_v4}"
+    prune_unblock_portal_accept_rule_v4 "${port}" "${name}"
     iptables -I INPUT 1 -p tcp --dport "${port}" -j ACCEPT
     iptables -I INPUT 1 -p tcp --dport "${port}" -m conntrack --ctstate NEW -m hashlimit \
-        --hashlimit-name pteroprotect_unblock_v4 --hashlimit-above "${UNBLOCK_PORTAL_NEW_PER_IP_PER_MIN}"/minute \
+        --hashlimit-name "${name}" --hashlimit-above "${UNBLOCK_PORTAL_NEW_PER_IP_PER_MIN}"/minute \
         --hashlimit-burst "${UNBLOCK_PORTAL_NEW_PER_IP_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 32 -j DROP
 }
 
@@ -790,6 +803,7 @@ INFRA_GUARD_PORTS="$(sanitize_ports "${INFRA_GUARD_PORTS}")"
 PROTECTED_TCP_PORTS="$(merge_ports "${PUBLIC_TCP_PORTS}" "${SSH_GUARD_PORTS}")"
 PROTECTED_TCP_PORTS="$(merge_ports "${PROTECTED_TCP_PORTS}" "${INFRA_GUARD_PORTS}")"
 UNBLOCK_PORTAL_PORT="$(read_unblock_portal_port)"
+EMERGENCY_CONTROL_PORT="$(read_emergency_control_port)"
 WINGS_API_PORT="$(read_wings_api_port)"
 WINGS_SFTP_PORT="$(read_wings_sftp_port)"
 WINGS_GUARD_PORTS="$(build_wings_guard_ports "${WINGS_API_PORT}" "${WINGS_SFTP_PORT}")"
@@ -891,6 +905,7 @@ prune_infra_guard_jump_rules_v4 "${INFRA_GUARD_PORTS}"
 prune_bw_jump_rules_v4
 prune_synproxy_jump_rules_v4
 ensure_unblock_portal_accept_rule_v4 "${UNBLOCK_PORTAL_PORT}"
+ensure_unblock_portal_accept_rule_v4 "${EMERGENCY_CONTROL_PORT}" "pteroprotect_emergency_v4"
 ensure_loopback_web_access_rules_v4
 ensure_local_wings_access_rules_v4 "${WINGS_API_PORT}"
 init_ipset_runtime
@@ -1387,3 +1402,4 @@ fi
 # Keep unblock portal reachable even when source IP is currently blocked.
 # Token verification is enforced by the portal app itself.
 ensure_unblock_portal_accept_rule_v4 "${UNBLOCK_PORTAL_PORT}"
+ensure_unblock_portal_accept_rule_v4 "${EMERGENCY_CONTROL_PORT}" "pteroprotect_emergency_v4"

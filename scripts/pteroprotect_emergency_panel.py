@@ -134,7 +134,7 @@ def read_config():
     net = cfg.get("network", {}) if isinstance(cfg, dict) else {}
     return {
         "enabled": config_bool(net.get("emergency_control_enabled", False), False),
-        "bind": str(net.get("emergency_control_bind", "127.0.0.1")),
+        "bind": str(net.get("emergency_control_bind", "0.0.0.0")),
         "port": int(net.get("emergency_control_port", 18447)),
         "token": str(net.get("emergency_control_token", "")),
         "session_ttl": int(net.get("emergency_control_session_ttl_sec", SESSION_TTL_DEFAULT) or SESSION_TTL_DEFAULT),

@@ -26,6 +26,8 @@ Options:
   --panel-dir PATH     Pterodactyl panel path (default: /var/www/pterodactyl)
   --systemd-dir PATH   systemd unit path (default: /etc/systemd/system)
   --nginx-dir PATH     nginx config root (default: /etc/nginx)
+  --config             Run the interactive config wizard before install
+  --config-only        Run the interactive config wizard and exit
   -h, --help           Show this help
 EOF
 }
@@ -34,9 +36,20 @@ INSTALL_DIR="${DEFAULT_INSTALL_DIR}"
 PANEL_DIR="${DEFAULT_PANEL_DIR}"
 SYSTEMD_DIR="${DEFAULT_SYSTEMD_DIR}"
 NGINX_DIR="${DEFAULT_NGINX_DIR}"
+CONFIG_WIZARD=0
+CONFIG_ONLY=0
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
+        --config)
+            CONFIG_WIZARD=1
+            shift
+            ;;
+        --config-only)
+            CONFIG_WIZARD=1
+            CONFIG_ONLY=1
+            shift
+            ;;
         --install-dir)
             [[ $# -ge 2 ]] || { echo "[setup] --install-dir requires a value" >&2; exit 1; }
             INSTALL_DIR="$2"
@@ -1046,6 +1059,12 @@ copy_tree() {
     fi
 }
 
+panel_config_version() {
+    local file="$1"
+    [[ -f "${file}" ]] || return 0
+    sed -n "s/^[[:space:]]*'version'[[:space:]]*=>[[:space:]]*'\([^']*\)'.*/\1/p" "${file}" | head -n 1
+}
+
 install_terminal_assets() {
     local panel_dir="$1"
     local override_source="${2:-}"
@@ -1127,6 +1146,7 @@ stage_runtime_bundle() {
         pteroprotect_control_plane.py \
         pteroprotect_emergency_panel.py \
         pteroprotect_firewall_manager.sh \
+        pteroprotect_site_blacklist.py \
         pteroprotect_node_agent.py \
         pteroprotect_terminal_helper.py \
         render_provider_gate.py \
@@ -1138,6 +1158,9 @@ stage_runtime_bundle() {
         security_log_watch.py \
         security_startup_policy.py \
         self_heal_monitor.py \
+        setup_config_wizard.py \
+        access_log_window.py \
+        pteroprotect_nginx_normalize.py \
         setup_ai.sh \
         smoke_l7_defense.sh \
         smoke_nodefs_abuse.sh \
@@ -1587,6 +1610,23 @@ export UCF_FORCE_CONFFOLD=1
 
 echo "[setup] non-interactive mode enabled (DEBIAN_FRONTEND=${DEBIAN_FRONTEND})..."
 
+if (( CONFIG_WIZARD == 1 )); then
+    if ! command -v python3 >/dev/null 2>&1; then
+        echo "[setup] python3 is required for --config; installing it now..."
+        apt_update_resilient
+        apt-get install -y --no-install-recommends python3
+    fi
+    echo "[setup] starting interactive config wizard..."
+    python3 "${PROJECT_DIR}/scripts/setup_config_wizard.py" \
+        --project-dir "${PROJECT_DIR}" \
+        --install-dir "${INSTALL_DIR}" \
+        --panel-env-file "${PANEL_ENV_FILE}"
+    if (( CONFIG_ONLY == 1 )); then
+        echo "[setup] config-only complete; run bash setup.sh to apply it."
+        exit 0
+    fi
+fi
+
 if [[ -f "${PROJECT_DIR}/config.json" ]]; then
     if ! validate_json_config_file "${PROJECT_DIR}/config.json"; then
         fail "config.json tidak valid JSON. Perbaiki dulu sebelum setup."
@@ -1639,6 +1679,21 @@ fi
 sync_config_database_from_panel_env "${INSTALL_DIR}/config.json" "${PANEL_ENV_FILE}"
 if [[ -f "${PROJECT_DIR}/config.json" && "${PROJECT_DIR}" != "${INSTALL_DIR}" ]]; then
     sync_config_database_from_panel_env "${PROJECT_DIR}/config.json" "${PANEL_ENV_FILE}"
+fi
+
+if [[ -f "${INSTALL_DIR}/scripts/setup_config_wizard.py" && -f "${INSTALL_DIR}/config.json" ]]; then
+    CF_MIRROR_PATH=""
+    if [[ -f "${PROJECT_DIR}/config.json" && "$(readlink -f "${PROJECT_DIR}/config.json")" != "$(readlink -f "${INSTALL_DIR}/config.json")" ]]; then
+        CF_MIRROR_PATH="${PROJECT_DIR}/config.json"
+    fi
+    echo "[setup] auto-detecting optional Cloudflare proxy real-IP setup..."
+    python3 "${INSTALL_DIR}/scripts/setup_config_wizard.py" \
+        --auto-cloudflare \
+        --config-path "${INSTALL_DIR}/config.json" \
+        --mirror-config-path "${CF_MIRROR_PATH}" \
+        --example-path "${INSTALL_DIR}/config.example.json" \
+        --panel-env-file "${PANEL_ENV_FILE}" || \
+        warn "Cloudflare auto-config skipped; continuing with existing real-IP settings."
 fi
 
 if [[ -f "${INSTALL_DIR}/scripts/bootstrap_provider_cache.py" && -f "${INSTALL_DIR}/config.json" ]]; then
@@ -1798,10 +1853,10 @@ if [[ -f "${INSTALL_DIR}/config.json" ]]; then
         my @ordered = sort { $a <=> $b } keys %seen;
         $j->{network}{public_tcp_ports} = join(",", @ordered);
 
-        $j->{network}{unblock_portal_bind} = "127.0.0.1" if !defined($j->{network}{unblock_portal_bind}) || $j->{network}{unblock_portal_bind} eq "";
+        $j->{network}{unblock_portal_bind} = "0.0.0.0" if !defined($j->{network}{unblock_portal_bind}) || $j->{network}{unblock_portal_bind} eq "" || $j->{network}{unblock_portal_bind} eq "127.0.0.1" || $j->{network}{unblock_portal_bind} eq "::1";
         $j->{network}{unblock_portal_port} = 18443 if !defined($j->{network}{unblock_portal_port}) || $j->{network}{unblock_portal_port} !~ /^\d+$/;
         $j->{network}{emergency_control_enabled} = JSON::PP::true if !defined($j->{network}{emergency_control_enabled});
-        $j->{network}{emergency_control_bind} = "127.0.0.1" if !defined($j->{network}{emergency_control_bind}) || $j->{network}{emergency_control_bind} eq "";
+        $j->{network}{emergency_control_bind} = "0.0.0.0" if !defined($j->{network}{emergency_control_bind}) || $j->{network}{emergency_control_bind} eq "" || $j->{network}{emergency_control_bind} eq "127.0.0.1" || $j->{network}{emergency_control_bind} eq "::1";
         $j->{network}{emergency_control_query_bootstrap_enabled} = JSON::PP::false if !defined($j->{network}{emergency_control_query_bootstrap_enabled});
         $j->{network}{emergency_control_port} = 18447 if !defined($j->{network}{emergency_control_port}) || $j->{network}{emergency_control_port} !~ /^\d+$/;
         $j->{network}{emergency_control_session_ttl_sec} = 900 if !defined($j->{network}{emergency_control_session_ttl_sec}) || $j->{network}{emergency_control_session_ttl_sec} !~ /^\d+$/;
@@ -2133,6 +2188,10 @@ if [[ -f "${PROJECT_DIR}/challenge_guard" ]]; then
     install -m 755 "${PROJECT_DIR}/challenge_guard" "${INSTALL_DIR}/challenge_guard.new"
     mv -f "${INSTALL_DIR}/challenge_guard.new" "${INSTALL_DIR}/challenge_guard"
 fi
+if [[ -f "${PROJECT_DIR}/access_log_window" ]]; then
+    install -m 755 "${PROJECT_DIR}/access_log_window" "${INSTALL_DIR}/access_log_window.new"
+    mv -f "${INSTALL_DIR}/access_log_window.new" "${INSTALL_DIR}/access_log_window"
+fi
 if [[ ! -x "${INSTALL_DIR}/hexgr" ]]; then
     echo "[setup] error: hexgr binary is missing after build/install." >&2
     exit 1
@@ -2226,6 +2285,9 @@ chmod 755 "${INSTALL_DIR}/hexgr"
 if [[ -f "${INSTALL_DIR}/challenge_guard" ]]; then
     chmod 755 "${INSTALL_DIR}/challenge_guard"
 fi
+if [[ -f "${INSTALL_DIR}/access_log_window" ]]; then
+    chmod 755 "${INSTALL_DIR}/access_log_window"
+fi
 if [[ -f "${INSTALL_DIR}/config.json" ]]; then
     # Panel reads config.json; writes go through the root-owned adminctl helper.
     # Keep secrets unreadable to unrelated users and non-writable by PHP-FPM.
@@ -2246,7 +2308,7 @@ if [[ -f "${INSTALL_DIR}/config.json" ]]; then
     chmod 640 "${INSTALL_DIR}/config.json"
     chmod 2750 "${INSTALL_DIR}" >/dev/null 2>&1 || true
 fi
-if [[ -f "${PROJECT_DIR}/config.json" ]]; then
+if [[ -f "${PROJECT_DIR}/config.json" && "$(readlink -f "${PROJECT_DIR}/config.json")" != "${INSTALL_DIR}/config.json" ]]; then
     chown root:root "${PROJECT_DIR}/config.json" >/dev/null 2>&1 || true
     chmod 600 "${PROJECT_DIR}/config.json"
 fi
@@ -2339,6 +2401,9 @@ if [[ -f "${INSTALL_DIR}/scripts/pteroprotect_firewall_manager.sh" ]]; then
         warn "pteroprotect firewall dry-run failed; existing rules left unchanged"
     fi
 fi
+if [[ -f "${INSTALL_DIR}/scripts/pteroprotect_site_blacklist.py" ]]; then
+    chmod 755 "${INSTALL_DIR}/scripts/pteroprotect_site_blacklist.py"
+fi
 if [[ -f "${INSTALL_DIR}/scripts/watch_panel_overrides.sh" ]]; then
     chmod 755 "${INSTALL_DIR}/scripts/watch_panel_overrides.sh"
 fi
@@ -2351,7 +2416,13 @@ fi
 
 # PHP-FPM capacity hardening for high-traffic/attack windows.
 PHP_FPM_POOL_CONF=""
-for _pool in /etc/php/8.3/fpm/pool.d/www.conf /etc/php/8.2/fpm/pool.d/www.conf /etc/php/8.1/fpm/pool.d/www.conf; do
+for _pool in \
+    /etc/php/8.3/fpm/pool.d/www.conf \
+    /etc/php/8.3/fpm/pool.d/default.conf \
+    /etc/php/8.2/fpm/pool.d/www.conf \
+    /etc/php/8.2/fpm/pool.d/default.conf \
+    /etc/php/8.1/fpm/pool.d/www.conf \
+    /etc/php/8.1/fpm/pool.d/default.conf; do
     if [[ -f "${_pool}" ]]; then
         PHP_FPM_POOL_CONF="${_pool}"
         break
@@ -2422,6 +2493,7 @@ if [[ -n "${PANEL_DB_HOST_EFFECTIVE}" ]]; then
 [mysqld]
 local_infile=0
 skip_name_resolve=1
+max_connections=512
 EOF
         mkdir -p /etc/systemd/system/mariadb.service.d
         cat > /etc/systemd/system/mariadb.service.d/pteroprotect-resilience.conf <<'EOF'
@@ -2588,7 +2660,11 @@ if [[ -d "${PANEL_DIR}" && -n "${PANEL_OVERRIDE_SOURCE}" ]]; then
     ensure_panel_runtime_dirs "${PANEL_DIR}"
     PANEL_OVERRIDE_BACKUP_DIR="${BACKUP_DIR}/panel_overrides_$(date -u +%Y%m%d_%H%M%S)"
     backup_panel_override_targets "${PANEL_OVERRIDE_SOURCE}" "${PANEL_DIR}" "${PANEL_OVERRIDE_BACKUP_DIR}"
+    PANEL_VERSION_BEFORE="$(panel_config_version "${PANEL_DIR}/config/app.php")"
     copy_tree "${PANEL_OVERRIDE_SOURCE}" "${PANEL_DIR}"
+    if [[ -n "${PANEL_VERSION_BEFORE}" && "${PANEL_VERSION_BEFORE}" != "canary" && -f "${PANEL_DIR}/config/app.php" ]]; then
+        sed -i "s/^\([[:space:]]*'version'[[:space:]]*=>[[:space:]]*\)'[^']*',/\1'${PANEL_VERSION_BEFORE}',/" "${PANEL_DIR}/config/app.php"
+    fi
     install_terminal_assets "${PANEL_DIR}" "${PANEL_OVERRIDE_SOURCE}" "${INSTALL_DIR}"
     ensure_panel_autoconfigure_defaults "${PANEL_DIR}" "${PANEL_ENV_FILE}"
 
@@ -2981,6 +3057,16 @@ PY
     cp "${INSTALL_DIR}/host_overrides/nginx/conf.d/pteroprotect_http_zones.conf" "${NGINX_DIR}/conf.d/pteroprotect_http_zones.conf"
     cp "${INSTALL_DIR}/host_overrides/nginx/conf.d/pteroprotect_realip.conf" "${NGINX_DIR}/conf.d/pteroprotect_realip.conf"
     cp "${INSTALL_DIR}/host_overrides/nginx/conf.d/pteroprotect_provider_gate.conf" "${NGINX_DIR}/conf.d/pteroprotect_provider_gate.conf"
+    cp "${INSTALL_DIR}/host_overrides/nginx/conf.d/pteroprotect_site_blacklist.conf" "${NGINX_DIR}/conf.d/pteroprotect_site_blacklist.conf"
+    mkdir -p "${NGINX_DIR}/pteroprotect"
+    if [[ ! -f "${NGINX_DIR}/pteroprotect/site_blacklist.inc" ]]; then
+        : > "${NGINX_DIR}/pteroprotect/site_blacklist.inc"
+        chmod 644 "${NGINX_DIR}/pteroprotect/site_blacklist.inc"
+    fi
+    if [[ -f "${INSTALL_DIR}/scripts/pteroprotect_site_blacklist.py" ]]; then
+        PTEROPROTECT_SITE_BLACKLIST_INCLUDE="${NGINX_DIR}/pteroprotect/site_blacklist.inc" \
+            python3 "${INSTALL_DIR}/scripts/pteroprotect_site_blacklist.py" sync --no-reload >/dev/null 2>&1 || true
+    fi
     cp "${INSTALL_DIR}/host_overrides/nginx/snippets/pteroprotect_server.conf" "${NGINX_DIR}/snippets/pteroprotect_server.conf"
     if [[ "${MODSEC_RUNTIME_ENABLED}" != "1" ]]; then
         echo "[setup] removing modsecurity directives from nginx config (module not available)..."
@@ -3067,10 +3153,40 @@ PY
     fi
     HTTP_AUTH_REQ_RATE_PER_MIN="$(min_rps_rate "${HTTP_AUTH_REQ_RATE_PER_MIN}" 5)"
     HTTP_REQ_RATE="$(min_rps_rate "${HTTP_REQ_RATE}" 10)"
-    RATE_API_CLIENT_RATE="$(min_rps_rate "${RATE_API_CLIENT_RATE}" 60)"
-    RATE_API_APPLICATION_RATE="$(min_rps_rate "${RATE_API_APPLICATION_RATE}" 120)"
+    RATE_API_CLIENT_RATE="$(min_rps_rate "${RATE_API_CLIENT_RATE}" 10)"
+    RATE_API_APPLICATION_RATE="$(min_rps_rate "${RATE_API_APPLICATION_RATE}" 20)"
     RATE_STATIC_RATE="$(min_rps_rate "${RATE_STATIC_RATE}" 30)"
     perl -0pi -e "s#(zone=pteroprotect_req:\\d+m rate=)\\d+r/s;#\${1}${HTTP_REQ_RATE};#g; s#(zone=pteroprotect_auth:\\d+m rate=)\\d+r/[sm];#\${1}${HTTP_AUTH_REQ_RATE_PER_MIN};#g; s#(zone=pteroprotect_api_key_req:\\d+m rate=)\\d+r/s;#\${1}${RATE_API_CLIENT_RATE};#g; s#(zone=pteroprotect_api_global_req:\\d+m rate=)\\d+r/s;#\${1}${RATE_API_APPLICATION_RATE};#g; s#(zone=pteroprotect_global_req:\\d+m rate=)\\d+r/s;#\${1}${RATE_STATIC_RATE};#g;" "${NGINX_DIR}/conf.d/pteroprotect_http_zones.conf"
+    if [[ ( "${REAL_IP_ENABLED_RAW,,}" == "true" || "${REAL_IP_ENABLED_RAW}" == "1" ) && -n "${TRUSTED_PROXY_IPV4_CIDRS}${TRUSTED_PROXY_IPV6_CIDRS}" ]]; then
+        python3 - "${NGINX_DIR}/nginx.conf" <<'PY'
+import pathlib
+import re
+import shutil
+import sys
+
+path = pathlib.Path(sys.argv[1])
+if not path.is_file():
+    raise SystemExit(0)
+text = path.read_text(encoding="utf-8", errors="replace")
+pattern = re.compile(r"^([ \t]*)(real_ip_(?:header|recursive)\s+[^;\n]+;.*)$", re.M)
+
+
+def comment(match):
+    line = match.group(0).lstrip()
+    if line.startswith("#"):
+        return match.group(0)
+    return f"{match.group(1)}# {match.group(2)}  # managed by pteroprotect realip"
+
+
+updated = pattern.sub(comment, text)
+if updated != text:
+    backup = path.with_name(path.name + ".bak-pteroprotect-realip")
+    if not backup.exists():
+        shutil.copy2(path, backup)
+    path.write_text(updated, encoding="utf-8")
+    print("[setup] commented conflicting global real_ip directives in nginx.conf")
+PY
+    fi
     python3 "${INSTALL_DIR}/scripts/render_realip.py" \
         "${NGINX_DIR}/conf.d/pteroprotect_realip.conf" \
         "${REAL_IP_ENABLED_RAW}" \
@@ -3161,7 +3277,7 @@ for block in ("location = /auth/login", "location ^~ /auth/"):
         "    auth_request /__pteroprotect/challenge/check_web;\n"
         "    error_page 401 = @pteroprotect_challenge_redirect;\n"
         f"    limit_conn pteroprotect_conn {auth_conn_limit};\n"
-        "    limit_conn pteroprotect_auth_global_conn 100;\n"
+        "    limit_conn pteroprotect_auth_global_conn 30;\n"
         "    limit_req zone=pteroprotect_auth_global_req burst=30 nodelay;\n"
         f"    limit_req zone=pteroprotect_auth burst={auth_burst} nodelay;\n"
         "    try_files $uri $uri/ /index.php?$query_string;\n"
@@ -3186,7 +3302,7 @@ sanctum_replacement = (
     "    auth_request /__pteroprotect/challenge/check_web;\n"
     "    error_page 401 = @pteroprotect_challenge_redirect;\n"
     f"    limit_conn pteroprotect_conn {auth_conn_limit};\n"
-    "    limit_conn pteroprotect_auth_global_conn 100;\n"
+    "    limit_conn pteroprotect_auth_global_conn 30;\n"
     "    limit_req zone=pteroprotect_auth_global_req burst=30 nodelay;\n"
     f"    limit_req zone=pteroprotect_auth burst={auth_burst} nodelay;\n"
     "    try_files $uri $uri/ /index.php?$query_string;\n"
@@ -3231,7 +3347,7 @@ api_pattern = re.compile(
 api_replacement = (
     "location /api/client/ {\n"
     "    limit_conn pteroprotect_conn 120;\n"
-    "    limit_conn pteroprotect_api_global_conn 800;\n"
+    "    limit_conn pteroprotect_api_global_conn 240;\n"
     "    limit_req zone=pteroprotect_api_global_req burst=240 nodelay;\n"
     "    try_files $uri $uri/ /index.php?$query_string;\n"
     "}\n"
@@ -3251,7 +3367,7 @@ api_generic_pattern = re.compile(
 api_generic_replacement = (
     "location /api/ {\n"
     "    limit_conn pteroprotect_conn 120;\n"
-    "    limit_conn pteroprotect_api_global_conn 800;\n"
+    "    limit_conn pteroprotect_api_global_conn 240;\n"
     "    limit_req zone=pteroprotect_api_global_req burst=240 nodelay;\n"
     "    try_files $uri $uri/ /index.php?$query_string;\n"
     "}\n"
@@ -3634,6 +3750,11 @@ for path in targets:
     if changed:
         path.write_text("".join(out))
 PY
+
+    if [[ -f "${INSTALL_DIR}/scripts/pteroprotect_nginx_normalize.py" ]]; then
+        python3 "${INSTALL_DIR}/scripts/pteroprotect_nginx_normalize.py" --nginx-dir "${NGINX_DIR}" --apply || \
+            echo "[setup] warning: nginx vhost normalization failed; check nginx -t." >&2
+    fi
 
     WINGS_GUARD_PREPARED=0
     WINGS_CONFIG_BACKUP=""
@@ -4328,7 +4449,7 @@ if [[ -x "${INSTALL_DIR}/scripts/install_host_protection.sh" ]]; then
     HOST_RECENT_WINDOW="$(read_network_setting host_recent_window_sec 5)"
     HOST_BLACKHOLE_TTL="$(read_network_setting blackhole_ttl_sec 600)"
     HOST_IPV6_ENABLED="$(read_network_setting ipv6_enabled true)"
-    HOST_PUBLIC_TCP_PORTS="$(read_config_path_value firewall.allowed_ports "$(read_network_setting public_tcp_ports 80,443,8080,18443)")"
+    HOST_PUBLIC_TCP_PORTS="$(read_config_path_value firewall.allowed_ports "$(read_network_setting public_tcp_ports 80,443,8080,18443,18447)")"
     HOST_WINGS_RESTRICTED_SOURCE="$(read_config_path_value firewall.restricted_sources.wings_api 127.0.0.1/32)"
     HOST_EGRESS_GUARD_ENABLED="$(read_network_setting egress_guard_enabled true)"
     HOST_DOCKER_STRICT_ISOLATION_ENABLED="$(read_network_setting docker_strict_isolation_enabled true)"

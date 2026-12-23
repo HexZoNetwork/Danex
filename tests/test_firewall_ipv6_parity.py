@@ -39,12 +39,19 @@ def main() -> int:
     assert_contains(manager, 'nft add rule inet "${NFT_TABLE}" "${chain}" iif lo accept', "live nft rule builder must exempt loopback")
     assert_contains(manager, 'iptables -I "${CHAIN}" 1 -i lo -j RETURN', "IPv4 iptables chain must exempt loopback")
     assert_contains(manager, 'ip6tables -I "${CHAIN6}" 1 -i lo -j RETURN', "IPv6 iptables chain must exempt loopback")
+    assert_contains(manager, 'meter pteroprotect_unblock4 { ip saddr', "nft unblock portal IPv4 exemption missing")
+    assert_contains(manager, 'meter pteroprotect_unblock6 { ip6 saddr', "nft unblock portal IPv6 exemption missing")
+    assert_contains(manager, 'meter pteroprotect_unblock_emerg4 { ip saddr', "nft emergency panel IPv4 exemption missing")
+    assert_contains(manager, 'meter pteroprotect_unblock_emerg6 { ip6 saddr', "nft emergency panel IPv6 exemption missing")
+    assert_contains(manager, 'tcp dport "${port}" accept', "nft control plane accept rule missing")
+    assert_contains(manager, 'ensure_iptables_control_plane ip6tables "${CHAIN6}" 128', "iptables IPv6 control plane exemption missing")
+    assert_contains(manager, '--hashlimit-srcmask "${mask}"', "iptables control plane rate limit must stay family-specific")
 
     assert_regex(installer, r'IPSET4="pteroprotect_block_v4".*IPSET6="pteroprotect_block_v6"', "installer must define both dynamic block sets")
     assert_contains(installer, 'BLOCK_CHAIN6="PTEROPROTECT-HOST-V6-BLOCK"', "installer must define IPv6 host block chain")
     assert_contains(installer, 'ipset create "${IPSET6}" hash:ip family inet6 timeout "${BLACKHOLE_TTL}" counters', "installer IPv6 dynamic set must use counters")
     assert_contains(installer, 'ip6tables -A "${BLOCK_CHAIN6}" -m set --match-set "${IPSET6}" src -j DROP', "installer IPv6 chain must drop dynamic block set")
-    assert_contains(installer, '--hashlimit-name pteroprotect_unblock_v4', "unblock portal must be rate-limited before ACCEPT")
+    assert_contains(installer, '--hashlimit-name "${name}"', "control-plane portals must be rate-limited before ACCEPT")
     if "SET --add-set" in installer:
         raise AssertionError("installer must not promote kernel rate-limit hits into long dynamic blackhole sets")
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import json
 import pathlib
 import re
 import sys
@@ -48,6 +49,21 @@ def main() -> int:
     for name in ("watch_panel_overrides.sh", "sync_panel_overrides.sh"):
         assert name in chmods, f"{name} must be installed executable"
 
+    example = json.loads((ROOT / "config.example.json").read_text(encoding="utf-8"))
+    network = example["network"]
+    assert network["unblock_portal_bind"] == "0.0.0.0", "unblock portal must listen publicly"
+    assert network["emergency_control_bind"] == "0.0.0.0", "emergency panel must listen publicly"
+    ports = {part.strip() for part in network["public_tcp_ports"].split(",")}
+    assert {"18443", "18447"} <= ports, "public firewall ports must include both token portals"
+    assert '$j->{network}{unblock_portal_bind} = "0.0.0.0"' in SETUP, "setup must default unblock portal public"
+    assert '$j->{network}{emergency_control_bind} = "0.0.0.0"' in SETUP, "setup must default emergency panel public"
+    host_guard = (ROOT / "scripts/install_host_protection.sh").read_text(encoding="utf-8")
+    assert 'ensure_unblock_portal_accept_rule_v4 "${EMERGENCY_CONTROL_PORT}" "pteroprotect_emergency_v4"' in host_guard, \
+        "host firewall must accept token emergency port before bans"
+    ddos_logger = (ROOT / "scripts/ddos_host_logger.sh").read_text(encoding="utf-8")
+    assert 'ensure_unblock_portal_accept_rule_v4 "${emergency_port}" "pteroprotect_emergency_v4"' in ddos_logger, \
+        "ddos blocker must exempt token emergency port from bans"
+
     assert 'copy_tree "${PROJECT_DIR}/panel_overrides" "${INSTALL_DIR}/panel_overrides"' in SETUP, \
         "setup must install the panel_overrides mirror used by panel-sync"
 
@@ -64,6 +80,14 @@ def main() -> int:
         "control plane unit must be installed"
     assert "systemctl enable pteroprotect-control-plane" in SETUP, \
         "control plane unit must be enabled"
+
+    assert 'if [[ -f "${PROJECT_DIR}/config.json" && "$(readlink -f "${PROJECT_DIR}/config.json")" != "${INSTALL_DIR}/config.json" ]]; then' in SETUP, \
+        "setup must not chmod the installed runtime config back to 600 when run in place"
+
+    assert "'version' => 'canary'" not in (ROOT / "panel_overrides/config/app.php").read_text(encoding="utf-8"), \
+        "override config must not force the panel version to canary"
+    assert "panel_config_version" in SETUP and "PANEL_VERSION_BEFORE" in SETUP, \
+        "setup must preserve the installed panel version when copying config/app.php"
 
     print("PASS test_setup_wiring")
     return 0

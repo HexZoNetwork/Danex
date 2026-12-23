@@ -65,8 +65,18 @@ ADAPTIVE_SYN_RECV_BASE=0
 ADAPTIVE_HTTP_BASE=0
 ADAPTIVE_SERVICE_BASE=0
 ADAPTIVE_SAMPLES=0
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ACCESS_WINDOW_HELPER="${SCRIPT_DIR}/access_log_window.py"
+ACCESS_WINDOW_BIN="${GUARD_HOME}/access_log_window"
+ACCESS_WINDOW_DIR="${RUNTIME_DIR}/access_window"
+ACCESS_WINDOW_STATE_FILE="${RUNTIME_DIR}/access_window_state.json"
+HOST_LOG_WINDOW_SEC=60
+HTTP_OVERLOAD_TOTAL_WINDOW=0
+HTTP_GLOBAL_OVERLOAD_PER_WINDOW=6000
+HTTP_OVERLOAD_PER_IP_THRESHOLD=45
 
 mkdir -p "${RUNTIME_DIR}"
+mkdir -p "${ACCESS_WINDOW_DIR}"
 mkdir -p "${PANEL_RUNTIME_DIR}"
 chown root:www-data "${RUNTIME_DIR}" "${PANEL_RUNTIME_DIR}" >/dev/null 2>&1 || true
 chmod 3775 "${RUNTIME_DIR}" "${PANEL_RUNTIME_DIR}" >/dev/null 2>&1 || true
@@ -107,7 +117,7 @@ dynamic_firewall_ban() {
     local timeout="$2"
     local manager
     if manager="$(firewall_manager_cmd)"; then
-        "${manager}" ban "${ip}" "${timeout}" >/dev/null 2>&1 && return 0
+        PTEROPROTECT_SITE_BLACKLIST_DEFER_SYNC=1 "${manager}" ban "${ip}" "${timeout}" >/dev/null 2>&1 && return 0
     fi
     command -v ipset >/dev/null 2>&1 || return 1
     if [[ "${ip}" == *:* ]]; then
@@ -121,7 +131,7 @@ dynamic_firewall_unban() {
     local ip="$1"
     local manager
     if manager="$(firewall_manager_cmd)"; then
-        "${manager}" unban "${ip}" >/dev/null 2>&1 || true
+        PTEROPROTECT_SITE_BLACKLIST_DEFER_SYNC=1 "${manager}" unban "${ip}" >/dev/null 2>&1 || true
     fi
     command -v ipset >/dev/null 2>&1 || return 0
     if [[ "${ip}" == *:* ]]; then
@@ -236,6 +246,16 @@ read_unblock_portal_port() {
         printf '%s' "${value}"
     else
         printf '18443'
+    fi
+}
+
+read_emergency_control_port() {
+    local value
+    value="$(read_network_setting emergency_control_port 18447)"
+    if [[ "${value}" =~ ^[0-9]+$ ]] && (( value >= 1 && value <= 65535 )); then
+        printf '%s' "${value}"
+    else
+        printf '18447'
     fi
 }
 
@@ -1020,7 +1040,7 @@ default_confidence_score() {
         clear-threshold:*) printf '78' ;;
         *-hard:*) printf '74' ;;
         nginx-limiter:*|access-limiter:*) printf '68' ;;
-        *overload-fast:*) printf '58' ;;
+        *overload-fast:*) printf '76' ;;
         *) printf '60' ;;
     esac
 }
@@ -1095,7 +1115,7 @@ block_confirmation_required() {
     local reason="$1"
     [[ "${BLOCK_CONFIRM_ENABLED:-1}" == "1" ]] || return 1
     is_high_confidence_block_reason "${reason}" && return 1
-    is_overload_block_reason "${reason}" && return 0
+    is_overload_block_reason "${reason}" && return 1
     return 1
 }
 
@@ -1507,40 +1527,44 @@ ensure_whitelist_not_blocked() {
 
 prune_unblock_portal_accept_rule_v4() {
     local port="$1"
+    local name="${2:-pteroprotect_unblock_v4}"
     while iptables -C INPUT -p tcp --dport "${port}" -j ACCEPT >/dev/null 2>&1; do
         iptables -D INPUT -p tcp --dport "${port}" -j ACCEPT >/dev/null 2>&1 || break
     done
-    while iptables -C INPUT -p tcp --dport "${port}" -m conntrack --ctstate NEW -m hashlimit --hashlimit-name pteroprotect_unblock_v4 --hashlimit-above "${UNBLOCK_PORTAL_NEW_PER_IP_PER_MIN:-12}"/minute --hashlimit-burst "${UNBLOCK_PORTAL_NEW_PER_IP_BURST:-24}" --hashlimit-mode srcip --hashlimit-srcmask 32 -j DROP >/dev/null 2>&1; do
-        iptables -D INPUT -p tcp --dport "${port}" -m conntrack --ctstate NEW -m hashlimit --hashlimit-name pteroprotect_unblock_v4 --hashlimit-above "${UNBLOCK_PORTAL_NEW_PER_IP_PER_MIN:-12}"/minute --hashlimit-burst "${UNBLOCK_PORTAL_NEW_PER_IP_BURST:-24}" --hashlimit-mode srcip --hashlimit-srcmask 32 -j DROP >/dev/null 2>&1 || break
+    while iptables -C INPUT -p tcp --dport "${port}" -m conntrack --ctstate NEW -m hashlimit --hashlimit-name "${name}" --hashlimit-above "${UNBLOCK_PORTAL_NEW_PER_IP_PER_MIN:-12}"/minute --hashlimit-burst "${UNBLOCK_PORTAL_NEW_PER_IP_BURST:-24}" --hashlimit-mode srcip --hashlimit-srcmask 32 -j DROP >/dev/null 2>&1; do
+        iptables -D INPUT -p tcp --dport "${port}" -m conntrack --ctstate NEW -m hashlimit --hashlimit-name "${name}" --hashlimit-above "${UNBLOCK_PORTAL_NEW_PER_IP_PER_MIN:-12}"/minute --hashlimit-burst "${UNBLOCK_PORTAL_NEW_PER_IP_BURST:-24}" --hashlimit-mode srcip --hashlimit-srcmask 32 -j DROP >/dev/null 2>&1 || break
     done
 }
 
 ensure_unblock_portal_accept_rule_v4() {
     local port="$1"
-    prune_unblock_portal_accept_rule_v4 "${port}"
+    local name="${2:-pteroprotect_unblock_v4}"
+    prune_unblock_portal_accept_rule_v4 "${port}" "${name}"
     iptables -I INPUT 1 -p tcp --dport "${port}" -j ACCEPT
     iptables -I INPUT 1 -p tcp --dport "${port}" -m conntrack --ctstate NEW -m hashlimit \
-        --hashlimit-name pteroprotect_unblock_v4 --hashlimit-above "${UNBLOCK_PORTAL_NEW_PER_IP_PER_MIN:-12}"/minute \
+        --hashlimit-name "${name}" --hashlimit-above "${UNBLOCK_PORTAL_NEW_PER_IP_PER_MIN:-12}"/minute \
         --hashlimit-burst "${UNBLOCK_PORTAL_NEW_PER_IP_BURST:-24}" --hashlimit-mode srcip --hashlimit-srcmask 32 -j DROP
 }
 
 prune_unblock_portal_accept_rule_v6() {
     local port="$1"
+    local name="${2:-pteroprotect_unblock_v6}"
     while ip6tables -C INPUT -p tcp --dport "${port}" -j ACCEPT >/dev/null 2>&1; do
         ip6tables -D INPUT -p tcp --dport "${port}" -j ACCEPT >/dev/null 2>&1 || break
     done
-    while ip6tables -C INPUT -p tcp --dport "${port}" -m conntrack --ctstate NEW -m hashlimit --hashlimit-name pteroprotect_unblock_v6 --hashlimit-above "${UNBLOCK_PORTAL_NEW_PER_IP_PER_MIN:-12}"/minute --hashlimit-burst "${UNBLOCK_PORTAL_NEW_PER_IP_BURST:-24}" --hashlimit-mode srcip --hashlimit-srcmask 128 -j DROP >/dev/null 2>&1; do
-        ip6tables -D INPUT -p tcp --dport "${port}" -m conntrack --ctstate NEW -m hashlimit --hashlimit-name pteroprotect_unblock_v6 --hashlimit-above "${UNBLOCK_PORTAL_NEW_PER_IP_PER_MIN:-12}"/minute --hashlimit-burst "${UNBLOCK_PORTAL_NEW_PER_IP_BURST:-24}" --hashlimit-mode srcip --hashlimit-srcmask 128 -j DROP >/dev/null 2>&1 || break
+    while ip6tables -C INPUT -p tcp --dport "${port}" -m conntrack --ctstate NEW -m hashlimit --hashlimit-name "${name}" --hashlimit-above "${UNBLOCK_PORTAL_NEW_PER_IP_PER_MIN:-12}"/minute --hashlimit-burst "${UNBLOCK_PORTAL_NEW_PER_IP_BURST:-24}" --hashlimit-mode srcip --hashlimit-srcmask 128 -j DROP >/dev/null 2>&1; do
+        ip6tables -D INPUT -p tcp --dport "${port}" -m conntrack --ctstate NEW -m hashlimit --hashlimit-name "${name}" --hashlimit-above "${UNBLOCK_PORTAL_NEW_PER_IP_PER_MIN:-12}"/minute --hashlimit-burst "${UNBLOCK_PORTAL_NEW_PER_IP_BURST:-24}" --hashlimit-mode srcip --hashlimit-srcmask 128 -j DROP >/dev/null 2>&1 || break
     done
 }
 
 ensure_unblock_portal_accept_rule_v6() {
     local port="$1"
+    local name="${2:-pteroprotect_unblock_v6}"
     command -v ip6tables >/dev/null 2>&1 || return 0
-    prune_unblock_portal_accept_rule_v6 "${port}"
+    prune_unblock_portal_accept_rule_v6 "${port}" "${name}"
     ip6tables -I INPUT 1 -p tcp --dport "${port}" -j ACCEPT
     ip6tables -I INPUT 1 -p tcp --dport "${port}" -m conntrack --ctstate NEW -m hashlimit \
-        --hashlimit-name pteroprotect_unblock_v6 --hashlimit-above "${UNBLOCK_PORTAL_NEW_PER_IP_PER_MIN:-12}"/minute \
+        --hashlimit-name "${name}" --hashlimit-above "${UNBLOCK_PORTAL_NEW_PER_IP_PER_MIN:-12}"/minute \
         --hashlimit-burst "${UNBLOCK_PORTAL_NEW_PER_IP_BURST:-24}" --hashlimit-mode srcip --hashlimit-srcmask 128 -j DROP
 }
 
@@ -1556,12 +1580,16 @@ ensure_fail2ban_unblock_bypass_v4() {
 ensure_lightweight_block_hooks() {
     local ip
     local unblock_port
+    local emergency_port
     unblock_port="$(read_unblock_portal_port)"
+    emergency_port="$(read_emergency_control_port)"
     command -v iptables >/dev/null 2>&1 || return 0
     command -v ipset >/dev/null 2>&1 || return 0
 
     ensure_unblock_portal_accept_rule_v4 "${unblock_port}"
+    ensure_unblock_portal_accept_rule_v4 "${emergency_port}" "pteroprotect_emergency_v4"
     ensure_fail2ban_unblock_bypass_v4 "${unblock_port}"
+    ensure_fail2ban_unblock_bypass_v4 "${emergency_port}"
 
     ipset create "${IPSET4}" hash:ip family inet timeout "${BLOCK_TTL}" -exist >/dev/null 2>&1 || true
     iptables -N "${BLOCK_ONLY_CHAIN4}" >/dev/null 2>&1 || true
@@ -1572,6 +1600,7 @@ ensure_lightweight_block_hooks() {
     iptables -A "${BLOCK_ONLY_CHAIN4}" -s 172.16.0.0/12 -j RETURN
     iptables -A "${BLOCK_ONLY_CHAIN4}" -s 192.168.0.0/16 -j RETURN
     iptables -A "${BLOCK_ONLY_CHAIN4}" -p tcp --dport "${unblock_port}" -j RETURN
+    iptables -A "${BLOCK_ONLY_CHAIN4}" -p tcp --dport "${emergency_port}" -j RETURN
 
     for ip in ${HOST_IPS}; do
         ip="$(normalize_ip "${ip}")"
@@ -1639,6 +1668,7 @@ ensure_lightweight_block_hooks() {
 
     if command -v ip6tables >/dev/null 2>&1; then
         ensure_unblock_portal_accept_rule_v6 "${unblock_port}"
+        ensure_unblock_portal_accept_rule_v6 "${emergency_port}" "pteroprotect_emergency_v6"
         ipset create "${IPSET6}" hash:ip family inet6 timeout "${BLOCK_TTL}" -exist >/dev/null 2>&1 || true
         ip6tables -N "${BLOCK_ONLY_CHAIN6}" >/dev/null 2>&1 || true
         ip6tables -F "${BLOCK_ONLY_CHAIN6}" >/dev/null 2>&1 || true
@@ -1647,6 +1677,7 @@ ensure_lightweight_block_hooks() {
         ip6tables -A "${BLOCK_ONLY_CHAIN6}" -s fe80::/10 -j RETURN
         ip6tables -A "${BLOCK_ONLY_CHAIN6}" -s fc00::/7 -j RETURN
         ip6tables -A "${BLOCK_ONLY_CHAIN6}" -p tcp --dport "${unblock_port}" -j RETURN
+        ip6tables -A "${BLOCK_ONLY_CHAIN6}" -p tcp --dport "${emergency_port}" -j RETURN
 
         for ip in ${HOST_IPS}; do
             ip="$(normalize_ip "${ip}")"
@@ -2426,6 +2457,7 @@ detect_and_block_offenders() {
     local syn_hits_file est_hits_file http_hits_file
     local top_est top_http overload_fast_enabled overload_fast_factor overload_fast_bot_factor overload_state
     local fast_syn_threshold fast_est_threshold fast_http_threshold
+    local global_http_overload normal_http_threshold
 
     if [[ "${DYNAMIC_BLOCK_ENABLED}" != "1" ]]; then
         return 0
@@ -2441,14 +2473,20 @@ detect_and_block_offenders() {
     if (( overload_fast_bot_factor < 10 )); then overload_fast_bot_factor=10; fi
     if (( overload_fast_bot_factor > 100 )); then overload_fast_bot_factor=100; fi
     overload_state=0
+    global_http_overload=0
+    normal_http_threshold="${access_per_window_threshold}"
     top_est="$(awk 'NF >= 1 {print $1; exit}' <<< "${est_counts}" 2>/dev/null || true)"
     top_http="$(awk 'NF >= 1 {print $1; exit}' <<< "${access_counts}" 2>/dev/null || true)"
     [[ "${top_est}" =~ ^[0-9]+$ ]] || top_est=0
     [[ "${top_http}" =~ ^[0-9]+$ ]] || top_http=0
     if [[ "${overload_fast_enabled}" == "1" ]]; then
+        if [[ "${HTTP_OVERLOAD_TOTAL_WINDOW:-0}" =~ ^[0-9]+$ ]] && (( HTTP_OVERLOAD_TOTAL_WINDOW >= ${HTTP_GLOBAL_OVERLOAD_PER_WINDOW:-6000} )); then
+            global_http_overload=1
+        fi
         if (( syn_global >= global_threshold )) ||
            (( top_est >= established_per_ip_threshold * 2 )) ||
-           (( top_http >= access_per_window_threshold * 2 )); then
+           (( top_http >= access_per_window_threshold * 2 )) ||
+           (( global_http_overload == 1 )); then
             overload_state=1
         fi
     fi
@@ -2581,7 +2619,10 @@ detect_and_block_offenders() {
         fi
         trust_mul="$(ip_trust_threshold_multiplier "${ip}")"
         [[ "${trust_mul}" =~ ^[0-9]+$ ]] || trust_mul=1
-        access_threshold="${access_per_window_threshold}"
+        access_threshold="${normal_http_threshold}"
+        if (( global_http_overload == 1 )) && [[ "${HTTP_OVERLOAD_PER_IP_THRESHOLD:-45}" =~ ^[0-9]+$ ]]; then
+            access_threshold="${HTTP_OVERLOAD_PER_IP_THRESHOLD:-45}"
+        fi
         access_threshold=$(( access_threshold * trust_mul ))
         hard_http_local=$(( hard_http * trust_mul ))
         if (( human_nav == 1 )); then
@@ -3104,7 +3145,7 @@ while true; do
     TRAFFIC_PROFILE="$(trim "$(printf '%s' "$(read_network_setting traffic_profile mixed)" | tr '[:upper:]' '[:lower:]')")"
     MONITOR_TCP_PORTS="$(sanitize_ports_csv "${PTEROPROTECT_MONITOR_TCP_PORTS:-${PTEROPROTECT_INFRA_GUARD_PORTS:-22,2022,8080,3306,5432,6379}}")"
     PORTS_REGEX="$(build_ports_regex "${MONITOR_TCP_PORTS}")"
-    PROTECTED_TCP_PORTS="$(sanitize_ports_csv "$(read_network_setting public_tcp_ports "22,80,443,2022,8080,18443")")"
+    PROTECTED_TCP_PORTS="$(sanitize_ports_csv "$(read_network_setting public_tcp_ports "22,80,443,2022,8080,18443,18447")")"
 
     HOST_FIREWALL_ENABLED="$(normalize_bool "$(read_network_setting host_firewall_enabled 0)")"
     DYNAMIC_BLOCK_ENABLED="$(normalize_bool "$(read_network_setting dynamic_block_enabled 0)")"
@@ -3114,6 +3155,10 @@ while true; do
     ESTABLISHED_PER_IP_THRESHOLD="$(clamp_min_int "$(read_network_setting host_established_per_ip 80)" 5)"
     HTTP_ACCESS_PER_WINDOW_THRESHOLD="$(clamp_min_int "$(read_network_setting host_http_access_per_window 240)" 10)"
     LOG_TAIL_LINES="$(clamp_min_int "$(read_network_setting host_log_tail_lines 800)" 50)"
+    HOST_LOG_WINDOW_SEC="$(clamp_min_int "$(read_network_setting host_log_window_sec 60)" 10)"
+    if (( HOST_LOG_WINDOW_SEC > 600 )); then HOST_LOG_WINDOW_SEC=600; fi
+    HTTP_GLOBAL_OVERLOAD_PER_WINDOW="$(clamp_min_int "$(read_network_setting host_http_global_overload_per_window 6000)" 100)"
+    HTTP_OVERLOAD_PER_IP_THRESHOLD="$(clamp_min_int "$(read_network_setting host_http_overload_per_ip_per_window 45)" 10)"
     SAMPLE_INTERVAL_SEC="$(clamp_min_int "$(read_network_setting host_sample_interval_sec 2)" 1)"
     TRUSTED_LOGIN_TTL_SEC="$(clamp_min_int "$(read_network_setting trusted_login_ttl_sec 2592000)" 60)"
     TRUSTED_LOGIN_THRESHOLD_MULTIPLIER="$(clamp_min_int "$(read_network_setting trusted_login_threshold_multiplier 4)" 1)"
@@ -3123,6 +3168,8 @@ while true; do
     SELF_UNBLOCK_ESSENTIALS="$(normalize_bool "$(read_network_setting self_unblock_essentials 1)")"
     HTTP_IGNORE_PATH_REGEX="$(read_network_setting host_http_ignore_path_regex '^/__pteroprotect/challenge(/|$)|^/locales/|^/assets/|^/favicon\\.ico$|^/robots\\.txt$|^/api/client/servers/.+/(websocket|resources|activity)$|^/api/client/chat(/|$)|^/api/client/rum(/|$)|^/api/remote/')"
     HTTP_IGNORE_PATH_REGEX="$(sanitize_shell_single_quoted "${HTTP_IGNORE_PATH_REGEX}")"
+    HTTP_OVERLOAD_IGNORE_PATH_REGEX="$(read_network_setting host_http_overload_ignore_path_regex '^/locales/|^/assets/|^/favicon\.ico$|^/robots\.txt$|^/favicons/|^/storage/')"
+    HTTP_OVERLOAD_IGNORE_PATH_REGEX="$(sanitize_shell_single_quoted "${HTTP_OVERLOAD_IGNORE_PATH_REGEX}")"
     SELF_DDOS_IGNORE_PATH_REGEX="$(read_network_setting self_ddos_ignore_path_regex '^$')"
     if [[ -z "${SELF_DDOS_IGNORE_PATH_REGEX}" || "${SELF_DDOS_IGNORE_PATH_REGEX}" == "^$" ]]; then
         SELF_DDOS_IGNORE_PATH_REGEX='^/api/client/servers/.+/websocket$|^/api/client/servers/.+/resources$|^/api/client/servers/.+/power$|^/api/client/servers/.+/activity$|^/api/client/servers/.+/console$|^/api/client/servers/.+/settings/reinstall$|^/api/client/servers/.+/files/list$|^/api/remote/'
@@ -3145,7 +3192,7 @@ while true; do
     SELF_DDOS_RATE_LIMIT_BURST="$(clamp_min_int "$(read_network_setting self_ddos_rate_limit_burst 20)" 1)"
     SELF_DDOS_RATE_LIMIT_TTL_SEC="$(clamp_min_int "$(read_network_setting self_ddos_rate_limit_ttl_sec 900)" 30)"
     ACCESS_LIMITER_REQ_THRESHOLD="$(clamp_min_int "$(read_network_setting access_limiter_req_threshold 6)" 2)"
-    ACCESS_LIMITER_IGNORE_PATH_REGEX="$(read_network_setting access_limiter_ignore_path_regex '^/__pteroprotect/challenge(/|$)|^/locales/|^/assets/|^/favicon\.ico$|^/robots\.txt$')"
+    ACCESS_LIMITER_IGNORE_PATH_REGEX="$(read_network_setting access_limiter_ignore_path_regex '^/locales/|^/assets/|^/favicon\.ico$|^/robots\.txt$')"
     ACCESS_LIMITER_IGNORE_PATH_REGEX="$(sanitize_shell_single_quoted "${ACCESS_LIMITER_IGNORE_PATH_REGEX}")"
     SELF_DDOS_FLOW_WATCH_ENABLED="$(normalize_bool "$(read_network_setting self_ddos_flow_watch_enabled 1)")"
     UNBLOCK_PORTAL_NEW_PER_IP_PER_MIN="$(clamp_min_int "$(read_network_setting unblock_portal_new_per_ip_per_min 12)" 2)"
@@ -3437,14 +3484,39 @@ while true; do
     established_ip_counts="$(extract_remote_ip_counts established)"
     top_established="$(sed -n '1,10p' <<< "${established_ip_counts}")"
     top_syn="$(sed -n '1,10p' <<< "${syn_ip_counts}")"
+    if [[ -x "${ACCESS_WINDOW_BIN}" || -f "${ACCESS_WINDOW_HELPER}" ]]; then
+        access_window_ran=0
+        if [[ "${PTEROPROTECT_ACCESS_WINDOW_RUST:-1}" != "0" && -x "${ACCESS_WINDOW_BIN}" ]]; then
+            access_window_timeout="${SAFE_CMD_TIMEOUT_SEC:-${PTEROPROTECT_SAFE_CMD_TIMEOUT_SEC:-8}}"
+            [[ "${access_window_timeout}" =~ ^[0-9]+$ ]] || access_window_timeout=8
+            if command -v timeout >/dev/null 2>&1; then
+                timeout "${access_window_timeout}s" "${ACCESS_WINDOW_BIN}" --log "${PANEL_ACCESS_LOG}" --state "${ACCESS_WINDOW_STATE_FILE}" --out-dir "${ACCESS_WINDOW_DIR}" --window "${HOST_LOG_WINDOW_SEC}" --accepted-ignore-regex "${HTTP_IGNORE_PATH_REGEX}" --overload-ignore-regex "${HTTP_OVERLOAD_IGNORE_PATH_REGEX}" --limiter-ignore-regex "${ACCESS_LIMITER_IGNORE_PATH_REGEX}" --max-ips 8000 --top 500 >/dev/null 2>&1 && access_window_ran=1 || true
+            else
+                "${ACCESS_WINDOW_BIN}" --log "${PANEL_ACCESS_LOG}" --state "${ACCESS_WINDOW_STATE_FILE}" --out-dir "${ACCESS_WINDOW_DIR}" --window "${HOST_LOG_WINDOW_SEC}" --accepted-ignore-regex "${HTTP_IGNORE_PATH_REGEX}" --overload-ignore-regex "${HTTP_OVERLOAD_IGNORE_PATH_REGEX}" --limiter-ignore-regex "${ACCESS_LIMITER_IGNORE_PATH_REGEX}" --max-ips 8000 --top 500 >/dev/null 2>&1 && access_window_ran=1 || true
+            fi
+        fi
+        if [[ "${access_window_ran}" != "1" && -f "${ACCESS_WINDOW_HELPER}" ]]; then
+            safe_cmd "python3 '${ACCESS_WINDOW_HELPER}' --log '${PANEL_ACCESS_LOG}' --state '${ACCESS_WINDOW_STATE_FILE}' --out-dir '${ACCESS_WINDOW_DIR}' --window '${HOST_LOG_WINDOW_SEC}' --accepted-ignore-regex '${HTTP_IGNORE_PATH_REGEX}' --overload-ignore-regex '${HTTP_OVERLOAD_IGNORE_PATH_REGEX}' --limiter-ignore-regex '${ACCESS_LIMITER_IGNORE_PATH_REGEX}' --max-ips 8000 --top 500" >/dev/null
+        fi
+        access_ip_counts_raw="$(safe_cmd "cat '${ACCESS_WINDOW_DIR}/accepted.txt' 2>/dev/null")"
+        http_overload_counts_raw="$(safe_cmd "cat '${ACCESS_WINDOW_DIR}/overload.txt' 2>/dev/null")"
+        limiter_access_ip_counts="$(safe_cmd "cat '${ACCESS_WINDOW_DIR}/limiter.txt' 2>/dev/null")"
+        HTTP_OVERLOAD_TOTAL_WINDOW="$(read_runtime_json_value "${ACCESS_WINDOW_DIR}/summary.json" overload_total 0)"
+    else
     access_ip_counts_raw="$(safe_cmd "tail -n ${LOG_TAIL_LINES} ${PANEL_ACCESS_LOG} 2>/dev/null | awk -v ignore_re='${HTTP_IGNORE_PATH_REGEX}' 'NF >= 9 { path=\$7; status=\$9; gsub(/\\/+/, \"/\", path); if (path ~ ignore_re) next; if (status !~ /^[23][0-9][0-9]$/) next; print \$1 }' | sed 's/,.*//; s/\\[//g; s/\\]//g' | sed '/^$/d' | sort | uniq -c | sort -nr")"
+        http_overload_counts_raw=""
+        limiter_access_ip_counts="$(extract_access_limiter_ip_counts "${LIMITER_LOG_TAIL_LINES}" "${ACCESS_LIMITER_IGNORE_PATH_REGEX}")"
+        HTTP_OVERLOAD_TOTAL_WINDOW=0
+    fi
+    [[ "${HTTP_OVERLOAD_TOTAL_WINDOW}" =~ ^[0-9]+$ ]] || HTTP_OVERLOAD_TOTAL_WINDOW=0
     access_ip_counts="$(filter_whitelist_ip_counts "${access_ip_counts_raw}")"
+    http_overload_counts="$(filter_whitelist_ip_counts "${http_overload_counts_raw}")"
+    combined_http_counts_raw="$(printf '%s\n%s\n' "${access_ip_counts_raw}" "${http_overload_counts_raw}" | merge_ip_count_sets)"
     server_identifier_counts="$(extract_server_identifier_counts "${LOG_TAIL_LINES}" "${SELF_DDOS_IGNORE_PATH_REGEX}")"
     server_identifier_ip_stats="$(extract_server_identifier_ip_stats "${LOG_TAIL_LINES}" "${SELF_DDOS_IGNORE_PATH_REGEX}")"
     probe_ip_counts="$(extract_probe_ip_counts "${LOG_TAIL_LINES}" "${PROBE_PATH_REGEX}")"
     sqli_probe_ip_counts="$(extract_sqli_probe_ip_counts "${LOG_TAIL_LINES}")"
     limiter_error_ip_counts="$(extract_limiter_ip_counts "${LIMITER_LOG_TAIL_LINES}")"
-    limiter_access_ip_counts="$(extract_access_limiter_ip_counts "${LIMITER_LOG_TAIL_LINES}" "${ACCESS_LIMITER_IGNORE_PATH_REGEX}")"
     limiter_ip_counts="$(printf '%s\n%s\n' "${limiter_error_ip_counts}" "${limiter_access_ip_counts}" | merge_ip_count_sets)"
     bad_token_ip_counts="$(extract_bad_token_ip_counts "${BAD_TOKEN_LOG_TAIL_LINES}" "${BAD_TOKEN_PATH_REGEX}" "${BAD_TOKEN_STATUS_REGEX}")"
     behavior_ip_stats="$(extract_behavior_ip_stats "${LOG_TAIL_LINES}" "${HTTP_IGNORE_PATH_REGEX}")"
@@ -3454,14 +3526,14 @@ while true; do
     fingerprint_stats="$(extract_l7_fingerprint_stats "${LOG_TAIL_LINES}" "${HTTP_IGNORE_PATH_REGEX}")"
     update_heavy_hitter_state "syn" "${syn_ip_counts}"
     update_heavy_hitter_state "established" "${established_ip_counts}"
-    update_heavy_hitter_state "http" "${access_ip_counts_raw}"
+    update_heavy_hitter_state "http" "${combined_http_counts_raw}"
     update_heavy_hitter_state "probe" "${probe_ip_counts}"
     update_heavy_hitter_state "sqli" "${sqli_probe_ip_counts}"
     update_path_heavy_hitter_state "${path_swarm_stats}"
     detect_l7_fingerprint_floods "${fingerprint_stats}"
     update_fingerprint_baseline "${fingerprint_stats}"
-    top_http_access="$(sed -n '1,10p' <<< "${access_ip_counts}")"
-    top_http_access_raw="$(sed -n '1,10p' <<< "${access_ip_counts_raw}")"
+    top_http_access="$(sed -n '1,10p' <<< "${http_overload_counts}")"
+    top_http_access_raw="$(sed -n '1,10p' <<< "${http_overload_counts_raw}")"
     top_server_identifiers="$(sed -n '1,10p' <<< "${server_identifier_counts}")"
     top_probe_ips="$(sed -n '1,10p' <<< "${probe_ip_counts}")"
     top_sqli_probe_ips="$(sed -n '1,10p' <<< "${sqli_probe_ip_counts}")"
@@ -3483,7 +3555,7 @@ while true; do
     ipset_v6_dump="$(safe_cmd "ipset list pteroprotect_block_v6")"
     conntrack_summary="$(safe_cmd "conntrack -S | tail -n 20")"
 
-    detect_and_block_offenders "${syn_recv}" "${syn_ip_counts}" "${established_ip_counts}" "${access_ip_counts}" \
+    detect_and_block_offenders "${syn_recv}" "${syn_ip_counts}" "${established_ip_counts}" "${http_overload_counts}" \
         "${BLOCK_TTL}" "${SYN_RECV_GLOBAL_THRESHOLD}" "${SYN_RECV_PER_IP_THRESHOLD}" \
         "${ESTABLISHED_PER_IP_THRESHOLD}" "${HTTP_ACCESS_PER_WINDOW_THRESHOLD}"
     detect_self_ddos_tenants "${server_identifier_counts}" "${server_identifier_ip_stats}"
@@ -3512,7 +3584,7 @@ while true; do
 
     top_http_count_raw="$(awk 'NF >= 1 {print $1; exit}' <<< "${access_ip_counts_raw}" 2>/dev/null || true)"
     [[ "${top_http_count_raw}" =~ ^[0-9]+$ ]] || top_http_count_raw=0
-    top_http_count="$(awk 'NF >= 1 {print $1; exit}' <<< "${access_ip_counts}" 2>/dev/null || true)"
+    top_http_count="$(awk 'NF >= 1 {print $1; exit}' <<< "${http_overload_counts}" 2>/dev/null || true)"
     [[ "${top_http_count}" =~ ^[0-9]+$ ]] || top_http_count=0
 
     health_gate_degraded=1
@@ -3781,5 +3853,8 @@ while true; do
     } > "${LATEST_FILE}"
 
     trim_lines "${LOG_FILE}" 4000
+    if [[ -f "${GUARD_HOME}/scripts/pteroprotect_site_blacklist.py" ]]; then
+        python3 "${GUARD_HOME}/scripts/pteroprotect_site_blacklist.py" sync >/dev/null 2>&1 || true
+    fi
     sleep "${SAMPLE_INTERVAL_SEC}"
 done

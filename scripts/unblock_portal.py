@@ -31,6 +31,7 @@ CONFIG_PATH = Path(GUARD_HOME) / "config.json"
 RUNTIME_LOG = Path("/dev/shm/pteroprotect/ddos_host.log")
 BLACKLIST_FILE = Path("/dev/shm/pteroprotect/unblock_blacklist.json")
 FIREWALL_MANAGER = os.environ.get("PTEROPROTECT_FIREWALL_MANAGER", str(Path(GUARD_HOME) / "scripts/pteroprotect_firewall_manager.sh"))
+SITE_BLACKLIST_HELPER = os.environ.get("PTEROPROTECT_SITE_BLACKLIST_HELPER", str(Path(GUARD_HOME) / "scripts/pteroprotect_site_blacklist.py"))
 NFT_TABLE = os.environ.get("PTEROPROTECT_FW_NFT_TABLE", "pteroprotect")
 NFT_BAN_SETS = (("nft_tmp_v4", "tmp_ban4"), ("nft_tmp_v6", "tmp_ban6"), ("nft_perm_v4", "perm_ban4"), ("nft_perm_v6", "perm_ban6"), ("nft_dyn_v4", "dyn_block4"), ("nft_dyn_v6", "dyn_block6"))
 TOKEN_FAIL_MAX = 3
@@ -66,7 +67,7 @@ def read_config():
         cfg = {}
     network = cfg.get("network", {}) if isinstance(cfg, dict) else {}
     return {
-        "bind": str(network.get("unblock_portal_bind", "127.0.0.1")),
+        "bind": str(network.get("unblock_portal_bind", "0.0.0.0")),
         "port": _positive_int(network.get("unblock_portal_port", 18443), 18443),
         "token": str(network.get("unblock_portal_token", "")),
         "rate_per_min": _positive_int(network.get("unblock_portal_new_per_ip_per_min", 12), 12),
@@ -102,6 +103,16 @@ def firewall_action(action, ip, ttl=None):
     cmd = [str(manager), action, ip]
     if ttl is not None:
         cmd.append(str(ttl))
+    return run_rc(cmd) == 0
+
+
+def site_blacklist_action(action, ip=None):
+    helper = Path(SITE_BLACKLIST_HELPER)
+    if not helper.exists():
+        return False
+    cmd = ["python3", str(helper), action]
+    if ip is not None:
+        cmd.append(ip)
     return run_rc(cmd) == 0
 
 
@@ -494,6 +505,7 @@ def unblock_ip(ip):
     if not is_ip_or_cidr(ip):
         return {"ok": False, "error": "invalid_ip"}
     removed_fw = firewall_action("unban", ip)
+    removed_site = site_blacklist_action("unban", ip)
     removed_nft = delete_nft_ban_members(ip) if not removed_fw else False
     removed_v4 = subprocess.call(["ipset", "del", "pteroprotect_block_v4", ip], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0
     removed_v6 = subprocess.call(["ipset", "del", "pteroprotect_block_v6", ip], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0
@@ -507,7 +519,7 @@ def unblock_ip(ip):
                 rc = subprocess.call(["fail2ban-client", "set", jail, "unbanip", ip], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 if rc == 0:
                     removed_f2b = True
-    return {"ok": True, "removed_fw": removed_fw, "removed_nft": removed_nft, "removed_v4": removed_v4, "removed_v6": removed_v6, "removed_f2b": removed_f2b}
+    return {"ok": True, "removed_fw": removed_fw, "removed_site": removed_site, "removed_nft": removed_nft, "removed_v4": removed_v4, "removed_v6": removed_v6, "removed_f2b": removed_f2b}
 
 
 def get_essential_allowlist():
@@ -557,6 +569,7 @@ def add_essential_allowlist(ips):
         spec = normalize_ip_or_cidr(ip)
         if is_safe_allowlist_spec(spec):
             apply_runtime_allow_rule(spec)
+            site_blacklist_action("unban", spec)
     return changed
 
 
@@ -872,6 +885,7 @@ def remove_essential_allowlist(ips):
         spec = normalize_ip_or_cidr(ip)
         if is_safe_allowlist_spec(spec):
             remove_runtime_allow_rule(spec)
+    site_blacklist_action("sync")
     return removed
 
 def main():
