@@ -20,7 +20,7 @@ Native host guard&nbsp;·&nbsp;HTTP challenge daemon&nbsp;·&nbsp;nginx &amp; fa
 </p>
 
 <p>
-<a href="#about-the-project"><strong>Explore the docs »</strong></a>
+<a href="#getting-started"><strong>Get started »</strong></a>
 &nbsp;·&nbsp;
 <a href="https://github.com/HexZoNetwork/Danex/issues/new">Report bug</a>
 &nbsp;·&nbsp;
@@ -31,48 +31,6 @@ Native host guard&nbsp;·&nbsp;HTTP challenge daemon&nbsp;·&nbsp;nginx &amp; fa
 
 ---
 
-<details>
-  <summary><strong>Table of contents</strong></summary>
-
-  <ol>
-    <li>
-      <a href="#about-the-project">About the project</a>
-      <ul>
-        <li><a href="#protection-layers">Protection layers</a></li>
-        <li><a href="#built-with">Built with</a></li>
-      </ul>
-    </li>
-    <li>
-      <a href="#getting-started">Getting started</a>
-      <ul>
-        <li><a href="#quick-start">Quick start</a></li>
-        <li><a href="#prerequisites">Prerequisites</a></li>
-        <li><a href="#installation">Installation</a></li>
-      </ul>
-    </li>
-    <li><a href="#configuration">Configuration</a></li>
-    <li>
-      <a href="#usage">Usage</a>
-      <ul>
-        <li><a href="#architecture">Architecture</a></li>
-        <li><a href="#documentation">Documentation</a></li>
-      </ul>
-    </li>
-    <li>
-      <a href="#development">Development</a>
-      <ul>
-        <li><a href="#repository-layout">Repository layout</a></li>
-      </ul>
-    </li>
-    <li><a href="#roadmap">Roadmap</a></li>
-    <li><a href="#contributing">Contributing</a></li>
-    <li><a href="#license">License</a></li>
-    <li><a href="#contact">Contact</a></li>
-    <li><a href="#acknowledgments">Acknowledgments</a></li>
-  </ol>
-
-</details>
-
 ## About the project
 
 Danex protects a Pterodactyl host at three layers: HTTP edge policy, the host
@@ -80,8 +38,6 @@ and game servers, and the panel itself. The v2 release is a security and design
 upgrade: the panel and challenge pages use a restrained monochrome interface,
 the `Freesir` role replaces the old `name_last` entitlement, and the repository
 no longer ships lab, bypass, or test-login tooling.
-
-### At a glance
 
 | Component | Role |
 | :-- | :-- |
@@ -91,54 +47,11 @@ no longer ships lab, bypass, or test-login tooling.
 | **Edge** | nginx, ModSecurity/CRS, rate limits, real-IP policy, fail2ban |
 | **Panel** | Laravel middleware plus a React/Blade override bundle |
 
-## Protection layers
-
-### 01 · Edge and HTTP
-
-- nginx WAF, rate limiting, real-IP handling, and ModSecurity/CRS rules.
-- A proof-of-work and browser challenge before suspicious clients reach the
-  panel or the server WebSocket endpoints.
-- Provider-token gating for cloud source ranges and an unblock portal for
-  legitimate users.
-- IPv4 and IPv6 parity for firewall, fail2ban, and rate-limit rules.
-
-### 02 · Host and game servers
-
-- `hexgr` watches disk, file-flood, CPU, RAM, and network abuse against
-  Pterodactyl volumes, maps UUIDs to panel users and servers, logs violations,
-  and can suspend a server through the panel database.
-- `challenge_guard` is the standalone challenge and token service used by nginx
-  `auth_request` flows.
-- Runtime abuse, self-heal, resilience, node-agent, terminal-helper, and
-  emergency-panel services run under systemd.
-- Quarantine and destructive actions require repeated evidence; a single noisy
-  signal does not suspend or delete a tenant.
-
-### 03 · Panel
-
-- Laravel middleware for session binding, restricted admin scope, client-server
-  authorization, node file shielding, avatar upload limits, and security headers.
-- A bundled React/Blade override set with the Danex monochrome design system.
-- The `Freesir` role: a built-in role carrying the `free_panel.receive`
-  permission, which grants the one-time create-panel entitlement. The same
-  permission can be added to custom roles from Admin → Roles. It is not a
-  surname and cannot be self-assigned through the profile API.
-- The `Administrator` role is delegated: it manages only the servers it creates
-  and the users it created, plus its own account. It can open Application API
-  and mint keys, but the key resources stay capped by the role. The built-in
-  `Co-Owner` role carries full admin access across the panel; host Protect and
-  the root-admin flag stay primary-owner-only. Co-Owner is assignable by the
-  Owner only.
-- Application and client API transformers expose the role without exposing
-  credentials or internal ownership data.
-
-> [!NOTE]
-> Supporting services: `pteroprotect-control-plane`, `pteroprotect-node-agent`,
-> `pteroprotect-selfheal`, `pteroprotect-resilience`, `pteroprotect-abuse-guard`,
-> `pteroprotect-log-watch`, `pteroprotect-unblock-portal`, and
-> `pteroprotect-terminal`.
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+Protection is layered across nginx/fail2ban/WAF and real-IP policy, native
+`hexgr`/`challenge_guard` services plus systemd runtime guards, and Laravel
+authorization/middleware with the Danex panel theme. The `Freesir` role carries
+the `free_panel.receive` permission and cannot be self-assigned. Detailed
+topology and controls are in [docs/architecture.md](docs/architecture.md).
 
 ## Built with
 
@@ -152,8 +65,6 @@ no longer ships lab, bypass, or test-login tooling.
 <img src="https://img.shields.io/badge/systemd-1e1c18?style=flat-square&labelColor=0a0908&logo=systemd&logoColor=f2eee6" alt="systemd">
 </p>
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
 ## Getting started
 
 Danex runs against an existing Pterodactyl installation. It does not install
@@ -164,10 +75,14 @@ Pterodactyl itself — install the panel first, then run Danex against it.
 ```sh
 git clone https://github.com/HexZoNetwork/Danex.git
 cd Danex
-cp config.example.json config.json   # set database + Telegram (or disable)
 make -j2
-sudo make install
+sudo bash setup.sh --config
 ```
+
+`setup.sh --config` asks for the panel URL, external keys, database credentials
+when needed, and every internal/shared secret. Press Enter to keep an existing
+secret or auto-generate a strong value. Use `--h` or `field=--h` at any prompt
+for help, or `--config-only` to write configuration without installing.
 
 ### Prerequisites
 
@@ -179,97 +94,33 @@ sudo make install
 | Node.js ≥ 22 | Only when rebuilding panel assets or using the preview. |
 | Root access | Required for installation and service management. |
 
-### Installation
+Full installation steps, wizard details, secret generation, and deployment
+defaults are in [docs/installation.md](docs/installation.md).
 
-**1. Clone the repository**
+### Cloudflare proxy (optional)
 
-```sh
-git clone https://github.com/HexZoNetwork/Danex.git
-cd Danex
-cp config.example.json config.json
-```
+Cloudflare is optional. Danex runs directly against the origin without it.
+Choose `cloudflare_proxy` = `no` for a direct-origin install; `auto` detects
+and configures Cloudflare each run, while `yes` forces it. When Cloudflare's
+proxy is enabled, nginx trusts `CF-Connecting-IP` only from configured
+Cloudflare ranges and the panel refreshes the visitor IP with ipify every 30
+seconds. Cloudflare Turnstile is separate and also optional.
 
-**2. Edit `config.json` before installing.** At minimum, set the database
-credentials and Telegram values (or leave Telegram disabled).
-
-The installer runs `security_startup_policy.py --generate-missing`, which
-replaces missing or placeholder control secrets with unique random values:
-
-- `network.waf_challenge_secret`
-- `network.rce_control_key`
-- `network.node_auth_key`
-- `network.emergency_control_token`
-- `resilience.replay.hmac_secret`
-
-`network.unblock_portal_token` is exempt from the 24-character minimum. Set
-it to any non-empty value you can remember. The portal is public on port
-`18443` by default and applies a per-IP request limit plus a bad-token ban,
-so a short token is not treated as a startup-policy failure. It also
-replaces the template `network.node_id` value (`node-local`) with the short
-hostname so each node has a stable, unique identity.
-
-> [!WARNING]
-> Do not reuse the panel database password or a panel API key. The challenge
-> secret must not be a plain hex string shorter than the startup policy
-> accepts; prefix it with mixed-case letters, digits, and a symbol, for
-> example `Aa1!` plus a 32-byte random hex value.
-
-**3. Build and install**
-
-```sh
-make -j2
-sudo make install
-```
-
-`make install` runs `setup.sh` with these defaults:
-
-| Setting | Default |
-| :-- | :-- |
-| Install prefix | `/pteroprotect` |
-| Panel directory | `/var/www/pterodactyl` |
-| systemd units | `/etc/systemd/system` |
-| nginx config | `/etc/nginx` |
-
-Override them when needed:
-
-```sh
-sudo make install PREFIX=/opt/danex PANEL_DIR=/srv/pterodactyl
-```
-
-The installer copies binaries and runtime files, applies nginx/fail2ban/sysctl
-overrides, writes and enables systemd units, applies panel overrides, runs
-panel migrations, and builds frontend assets when Node is available.
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+Local firewall bans (`fail2ban` / `iptables` / `ipset`) cannot block a visitor
+behind Cloudflare because the TCP source is a Cloudflare edge IP. Danex also
+enforces an L7 site blacklist in nginx keyed on the real visitor IP, returning
+an empty `470` response for banned IPv4 `/32` and IPv6 `/64` entries; see
+[docs/installation.md](docs/installation.md) for configuration and management
+details.
 
 ## Configuration
 
 `config.json` is read from `/pteroprotect/config.json` by default. Set
-`HEXGR_HOME` or `PTEROPROTECT_CONFIG_PATH` to use another location.
-
-| Section | Purpose |
-| :-- | :-- |
-| `database` | Panel database connection used for UUID lookup, logging, and suspension. |
-| `telegram` | Startup and incident notifications. Empty token disables delivery. |
-| `paths.volumes` | Pterodactyl server volume root. |
-| `runtime` | State and quarantine directories. |
-| `limits` | Disk, file, CPU, and RAM thresholds. |
-| `network` | Challenge, WAF, rate limit, provider gate, admin control plane, and theme settings. |
-
-Challenge theme keys:
-
-```json
-"waf_challenge_theme_custom_enabled": false,
-"waf_challenge_theme_gradient_start": "#08080a",
-"waf_challenge_theme_gradient_end": "#111113",
-"waf_challenge_theme_accent": "#f2f0ea"
-```
-
-> [!TIP]
-> Leave custom theming disabled to use the built-in monochrome page. If enabled,
-> the values are sanitized before they are inserted into the page CSS.
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+`HEXGR_HOME` or `PTEROPROTECT_CONFIG_PATH` to use another location. It holds
+`database`, `telegram`, `paths.volumes`, `runtime`, `limits`, and `network`
+settings (challenge, WAF, rate limits, provider gate, control plane, and theme).
+See [docs/configuration.md](docs/configuration.md) for keys and challenge theme
+options.
 
 ## Usage
 
@@ -293,149 +144,54 @@ sudo bash scripts/validate_all.sh --live
 bash scripts/validate_all.sh --build
 ```
 
-### Architecture
+## Development
 
-```text
-client
-  │
-  ▼
-nginx  ──►  ModSecurity / CRS, rate limits, real-IP policy
-  │  ╲
-  │   ╲──►  challenge_guard  (PoW, browser proof, clearance cookie)
-  │
-  ▼
-Pterodactyl panel (PHP-FPM)  ◄──►  MariaDB / MySQL
-  │                                   ▲
-  │                                   │
-  └──►  Wings / game servers          │
-                                      │
-hexgr  ───────────────────────────────┘
-  disk, file, CPU, RAM, network, Telegram alerts
+```sh
+make -j2                    # build native daemons
+make clean
+for f in tests/test_*.py; do python3 "$f"; done
+cd panel_overrides && corepack yarn build:production
+npm run dev                 # preview at http://127.0.0.1:5177
 ```
 
-### Documentation
+See [docs/development.md](docs/development.md) for tests, panel override build
+steps, and the repository layout. Recent changes are tracked in
+[changelog.md](changelog.md).
+
+## Documentation
 
 | Document | Use it for |
 | :-- | :-- |
-| [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md) | Assets, trust boundaries, and attacker model. |
-| [`docs/SECRET_POLICY.md`](docs/SECRET_POLICY.md) | Secret handling and startup requirements. |
-| [`docs/SECRET_ROTATION.md`](docs/SECRET_ROTATION.md) | Rotation procedure. |
-| [`docs/incident-response.md`](docs/incident-response.md) | Containment and recovery. |
-| [`docs/resilience-operations.md`](docs/resilience-operations.md) | Overload and resilience controls. |
-| [`docs/waf-architecture.md`](docs/waf-architecture.md) | WAF, challenge, and rate-limit wiring. |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Build, review, and contribution rules. |
-| [`SECURITY.md`](SECURITY.md) | Vulnerability reporting. |
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-## Development
-
-Native build:
-
-```sh
-make -j2
-make clean
-```
-
-Python regression tests are plain scripts:
-
-```sh
-for f in tests/test_*.py; do python3 "$f"; done
-python3 tests/test_challenge_guard_session.py
-```
-
-Panel override build:
-
-```sh
-cd panel_overrides
-corepack yarn install --frozen-lockfile
-corepack yarn build:production
-corepack yarn tsc
-corepack yarn lint
-corepack yarn test
-```
-
-Dependency-free panel preview, without installing Pterodactyl:
-
-```sh
-npm run dev
-# http://127.0.0.1:5177
-```
-
-> [!NOTE]
-> The preview lives in `panel_overrides/dev/` and is excluded from deployment.
-> It mirrors the production tokens and motion so layout changes can be reviewed
-> before a full panel build.
-
-### Repository layout
-
-```text
-src/, include/          C++ guard and challenge daemons
-scripts/                installers, sidecars, validators, host tooling
-systemd/                service units
-host_overrides/         nginx, fail2ban, sysctl, ModSecurity overlays
-panel_overrides/        Laravel + React/Blade panel bundle
-panel_overrides/dev/    design preview (not deployed)
-tests/                  Python regression tests and fake fixtures
-patches/                upstream panel patches applied by setup
-docs/                   threat model, secrets, and operations runbooks
-```
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-## Roadmap
-
-- [x] Redesigned monochrome challenge page and panel theme
-- [x] `Freesir` role replacing the legacy `name_last` entitlement
-- [x] Delegated-admin ownership scoping for create, transfer, mounts, and runtime
-- [x] Removed test-login, bypass, and lab harness tooling
-- [x] Undo — append-only action ledger with safe quarantine restore
-- [x] Rule Test — offline replay of recorded traffic against two WAF rule sets
-- [x] Action Guard — reason, typed phrase, rate limit, and break-glass
-- [x] Node Check — Wings fingerprint, version, and identity verifier
-- [x] Panel Bridge — Pterodactyl 1.x/2.x detection and capability page
-- [x] Feature Pack — 64 plan-first operator commands and Freeze support
-
-See the [open issues](https://github.com/HexZoNetwork/Danex/issues) for a full
-list of proposed features and known issues.
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+| [docs/installation.md](docs/installation.md) | Install, wizard, secrets, Cloudflare, control-plane ports. |
+| [docs/configuration.md](docs/configuration.md) | Config sections, paths, and theme keys. |
+| [docs/architecture.md](docs/architecture.md) | Services, request flow, and protection layers. |
+| [docs/development.md](docs/development.md) | Build, panel assets, preview, and layout. |
+| [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) | Assets, trust boundaries, and attacker model. |
+| [docs/SECRET_POLICY.md](docs/SECRET_POLICY.md) | Secret handling and startup requirements. |
+| [docs/SECRET_ROTATION.md](docs/SECRET_ROTATION.md) | Rotation procedure. |
+| [docs/incident-response.md](docs/incident-response.md) | Containment and recovery. |
+| [docs/resilience-operations.md](docs/resilience-operations.md) | Overload and resilience controls. |
+| [docs/waf-architecture.md](docs/waf-architecture.md) | WAF, challenge, and rate-limit wiring. |
+| [changelog.md](changelog.md) | Roadmap and recent changes. |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Build, review, and contribution rules. |
+| [SECURITY.md](SECURITY.md) | Vulnerability reporting. |
 
 ## Contributing
 
-Contributions are what make the open source community an amazing place to
-learn, inspire, and create. Any contributions you make are **greatly
-appreciated**.
-
-If you have a suggestion that would make this better, please fork the repo and
-create a pull request. You can also open an issue with the tag "enhancement".
-
-1. Fork the project
-2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a pull request
-
-Read [`CONTRIBUTING.md`](CONTRIBUTING.md) for the build, review, and security
-boundaries this project expects, and [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
-for community expectations.
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+Contributions are welcome. Fork the repository, create a feature branch, commit
+your changes, and open a pull request. Read [CONTRIBUTING.md](CONTRIBUTING.md)
+for the build, review, and security boundaries this project expects, and
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for community expectations.
 
 ## License
 
-Distributed under the MIT License. See [`LICENSE`](LICENSE) for more
-information.
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+Distributed under the MIT License. See [LICENSE](LICENSE) for more information.
 
 ## Contact
 
 Project link: [https://github.com/HexZoNetwork/Danex](https://github.com/HexZoNetwork/Danex)
 
-Report vulnerabilities privately as described in [`SECURITY.md`](SECURITY.md).
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 ## Acknowledgments
 
