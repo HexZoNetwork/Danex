@@ -20,7 +20,7 @@
                     <div class="box-body">
                         <div class="form-group">
                             <label for="settings">Settings JSON</label>
-                            <textarea id="settings" name="settings" class="form-control" rows="14" spellcheck="false">{{ $settings }}</textarea>
+                            <textarea id="settings" name="settings" class="form-control" rows="14" spellcheck="false">{{ old('settings', $settings) }}</textarea>
                             <p class="help-block">The Frag reads this object through <code>$frag-&gt;setting('key')</code>.</p>
                         </div>
                     </div>

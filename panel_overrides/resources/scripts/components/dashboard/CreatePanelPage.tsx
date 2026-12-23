@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import tw from 'twin.macro';
 import PageContentBlock from '@/components/elements/PageContentBlock';
 import Button from '@/components/elements/Button';
@@ -23,9 +24,10 @@ export default () => {
     const updateUserData = useStoreActions((actions: any) => actions.user.updateUserData);
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
+    const submittingRef = useRef(false);
     const [error, setError] = useState('');
-    const [success, setSuccess] = useState('');
     const [created, setCreated] = useState(false);
+    const [createdIdentifier, setCreatedIdentifier] = useState<string | null>(null);
     const [eggs, setEggs] = useState<Array<{ id: number; name: string; description: string }>>([]);
     const [ramOptions, setRamOptions] = useState<number[]>([1024, 2048, 4096, 8192]);
     const [cpuFixed, setCpuFixed] = useState(100);
@@ -37,6 +39,11 @@ export default () => {
     const allowed = useMemo(() => user?.canCreatePanel === true, [user?.canCreatePanel]);
 
     useEffect(() => {
+        if (!allowed) {
+            setLoading(false);
+            return undefined;
+        }
+
         let cancelled = false;
         (async () => {
             setLoading(true);
@@ -66,13 +73,19 @@ export default () => {
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [allowed]);
 
     if (!allowed) {
         return (
             <PageContentBlock title={'Create Server Panel'} showFlashKey={'dashboard'}>
                 <div css={tw`rounded-lg border p-4 text-neutral-300`} style={panelStyle}>
-                    Your account is not eligible for one-time server panel creation yet.
+                    <p>Your account is not currently eligible for the one-time Create Panel. Ask a panel administrator if you believe this is a mistake.</p>
+                    <Link
+                        to={'/'}
+                        css={tw`mt-3 inline-flex items-center justify-center rounded-md border border-neutral-300 px-4 py-2 text-sm font-semibold text-neutral-100 hover:bg-neutral-800`}
+                    >
+                        Back to dashboard
+                    </Link>
                 </div>
             </PageContentBlock>
         );
@@ -91,22 +104,34 @@ export default () => {
 
                 <div className={'el7-form-panel'} css={tw`p-4 sm:p-5 space-y-4`} style={panelStyle}>
                     {loading ? (
-                        <p className={'el7-response'}>Memuat opsi...</p>
+                        <p className={'el7-response'}>Loading options...</p>
                     ) : created ? (
-                        <p className={'el7-response el7-response-success'}>Create Panel sudah dipakai untuk akun ini.</p>
+                        <div>
+                            <p className={'el7-response el7-response-success'}>
+                                {createdIdentifier
+                                    ? 'Server created. Open it below to start managing it.'
+                                    : 'This account has already used its one-time Create Panel slot.'}
+                            </p>
+                            <Link
+                                to={createdIdentifier ? `/server/${createdIdentifier}` : '/servers'}
+                                css={tw`mt-3 inline-flex items-center justify-center rounded-md border border-neutral-300 px-4 py-2 text-sm font-semibold text-neutral-100 hover:bg-neutral-800`}
+                            >
+                                {createdIdentifier ? 'Open server' : 'Open Servers'}
+                            </Link>
+                        </div>
                     ) : (
                         <>
                             <div css={tw`grid gap-4 sm:grid-cols-2`}>
                                 <div css={tw`sm:col-span-2`}>
                                     <label htmlFor={'panel-name'} css={tw`text-sm text-neutral-300`}>
-                                        Nama Server
+                                        Server Name
                                     </label>
                                     <input
                                         id={'panel-name'}
                                         value={name}
                                         onChange={(e) => setName(e.currentTarget.value)}
                                         css={tw`mt-1 w-full px-3 py-2 text-neutral-100`}
-                                        placeholder={'Bebas, contoh: My First Panel'}
+                                        placeholder={'Any name, for example: My First Panel'}
                                     />
                                     <p className={'el7-helper'} css={tw`mt-1`}>Use a clear name so it is easy to find on the Servers page.</p>
                                 </div>
@@ -151,6 +176,10 @@ export default () => {
                             <div css={tw`rounded-lg border px-3 py-2 text-sm text-neutral-300`} style={insetPanelStyle}>
                                 CPU fixed: <strong>{cpuFixed}%</strong> | Threads pin: <strong>{threadsFixed}</strong>
                                 <br />
+                                Disk: <strong>{Math.max(1024, ram * 2)} MB</strong> (2x selected RAM, minimum 1024 MB)
+                                <br />
+                                Creating the server uses your one-time slot immediately and may install and start the server automatically.
+                                <br />
                                 Review the server name, egg, and RAM before creating. The server will appear on the Servers page.
                             </div>
 
@@ -159,21 +188,25 @@ export default () => {
                                 disabled={submitting || !name.trim() || !eggId}
                                 isLoading={submitting}
                                 onClick={async () => {
+                                    if (submittingRef.current) return;
+                                    submittingRef.current = true;
                                     setSubmitting(true);
                                     setError('');
-                                    setSuccess('');
                                     try {
-                                        await createMadeinwebPanel({
+                                        const response = await createMadeinwebPanel({
                                             name: name.trim(),
                                             egg_id: Number(eggId),
                                             ram: Number(ram),
                                         });
+                                        setCreatedIdentifier(
+                                            response.data.server_identifier || String(response.data.server_id)
+                                        );
                                         setCreated(true);
-                                        setSuccess('Server created. Open Servers to manage it.');
                                         updateUserData({ madeinwebPanelCreatedAt: new Date().toISOString() });
                                     } catch (e) {
                                         setError(httpErrorToHuman(e));
                                     } finally {
+                                        submittingRef.current = false;
                                         setSubmitting(false);
                                     }
                                 }}
@@ -184,7 +217,6 @@ export default () => {
                     )}
 
                     {error && <p className={'el7-response el7-response-error'}>{error}</p>}
-                    {success && <p className={'el7-response el7-response-success'}>{success}</p>}
                 </div>
             </div>
         </PageContentBlock>

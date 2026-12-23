@@ -1013,6 +1013,7 @@ ensure_panel_runtime_dirs() {
         "${panel_dir}/storage/framework/cache/data" \
         "${panel_dir}/storage/framework/sessions" \
         "${panel_dir}/storage/framework/views" \
+        "${panel_dir}/frags" \
         "${panel_dir}/bootstrap/cache"; do
         mkdir -p "${d}"
     done
@@ -1020,6 +1021,7 @@ ensure_panel_runtime_dirs() {
     if id -u "${owner_user}" >/dev/null 2>&1; then
         chown -R "${owner_user}:${owner_group}" \
             "${panel_dir}/storage" \
+            "${panel_dir}/frags" \
             "${panel_dir}/bootstrap/cache" >/dev/null 2>&1 || true
     fi
 
@@ -2662,6 +2664,7 @@ if [[ -d "${PANEL_DIR}" && -n "${PANEL_OVERRIDE_SOURCE}" ]]; then
     backup_panel_override_targets "${PANEL_OVERRIDE_SOURCE}" "${PANEL_DIR}" "${PANEL_OVERRIDE_BACKUP_DIR}"
     PANEL_VERSION_BEFORE="$(panel_config_version "${PANEL_DIR}/config/app.php")"
     copy_tree "${PANEL_OVERRIDE_SOURCE}" "${PANEL_DIR}"
+    ensure_panel_runtime_dirs "${PANEL_DIR}"
     if [[ -n "${PANEL_VERSION_BEFORE}" && "${PANEL_VERSION_BEFORE}" != "canary" && -f "${PANEL_DIR}/config/app.php" ]]; then
         sed -i "s/^\([[:space:]]*'version'[[:space:]]*=>[[:space:]]*\)'[^']*',/\1'${PANEL_VERSION_BEFORE}',/" "${PANEL_DIR}/config/app.php"
     fi
@@ -3216,6 +3219,31 @@ PY
     fi
     if [[ -n "${PANEL_NGINX_CONF}" && ! -f "${PANEL_NGINX_CONF}" ]]; then
         PANEL_NGINX_CONF=""
+    fi
+    if [[ -n "${PANEL_NGINX_CONF}" ]]; then
+        python3 - "${PANEL_NGINX_CONF}" <<'PY'
+import pathlib
+import re
+import shutil
+import sys
+
+path = pathlib.Path(sys.argv[1])
+if not path.is_file():
+    raise SystemExit(0)
+text = path.read_text(encoding="utf-8", errors="replace")
+pattern = re.compile(
+    r"^([ \t]*)(add_header\s+(?:X-Frame-Options|X-Content-Type-Options|X-XSS-Protection|"
+    r"Referrer-Policy|Content-Security-Policy|Strict-Transport-Security)\b[^;\n]*;[^\n]*)$",
+    re.IGNORECASE | re.MULTILINE,
+)
+updated = pattern.sub(lambda match: f"{match.group(1)}# managed by SetSecurityHeaders: {match.group(2)}", text)
+if updated != text:
+    backup = path.with_name(path.name + ".bak-pteroprotect-headers")
+    if not backup.exists():
+        shutil.copy2(path, backup)
+    path.write_text(updated, encoding="utf-8")
+    print(f"[setup] commented conflicting security headers in {path}")
+PY
     fi
     PHP_FPM_ENDPOINT="$(php_fpm_fastcgi_endpoint 2>/dev/null || true)"
     if [[ -n "${PHP_FPM_ENDPOINT}" ]]; then

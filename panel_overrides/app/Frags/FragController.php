@@ -215,11 +215,18 @@ class FragController extends Controller
         }
 
         if ($request->isMethod('post')) {
-            $decoded = json_decode((string) $request->input('settings'), true);
-            if (!is_array($decoded) || array_is_list($decoded)) {
+            $raw = (string) $request->input('settings', '');
+            $object = json_decode($raw);
+            if (! $object instanceof \stdClass) {
                 $this->alert->danger('Settings must be a JSON object.')->flash();
 
-                return redirect()->route('admin.frags.settings', $id);
+                return redirect()->route('admin.frags.settings', $id)->withInput();
+            }
+            $decoded = json_decode($raw, true);
+            if (!is_array($decoded)) {
+                $this->alert->danger('Settings must be a JSON object.')->flash();
+
+                return redirect()->route('admin.frags.settings', $id)->withInput();
             }
             try {
                 $this->manager->saveSettings($id, $decoded);

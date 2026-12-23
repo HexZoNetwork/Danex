@@ -30,12 +30,12 @@ class CreatePanelController extends ClientApiController
     public function options(Request $request): JsonResponse
     {
         if (!$this->isCreatePanelWebEnabled()) {
-            return new JsonResponse(['error' => 'Create Panel sedang dinonaktifkan admin.'], 403);
+            return new JsonResponse(['error' => 'Create Panel is disabled by an administrator.'], 403);
         }
 
         $user = $request->user();
         if (!$this->isCreatePanelEntitled($user)) {
-            return new JsonResponse(['error' => 'Fitur ini hanya tersedia untuk akun yang diizinkan admin.'], 403);
+            return new JsonResponse(['error' => 'This feature is only available to accounts approved by an administrator.'], 403);
         }
         $hasOwnedServer = Server::query()->where('owner_id', (int) $user->id)->exists();
         $isLocked = (bool) ($user?->madeinweb_panel_created_at !== null);
@@ -69,11 +69,11 @@ class CreatePanelController extends ClientApiController
     public function create(Request $request): JsonResponse
     {
         if (!$this->isCreatePanelWebEnabled()) {
-            return new JsonResponse(['error' => 'Create Panel sedang dinonaktifkan admin.'], 403);
+            return new JsonResponse(['error' => 'Create Panel is disabled by an administrator.'], 403);
         }
 
         if (!Schema::hasColumn('users', 'madeinweb_panel_created_at')) {
-            return new JsonResponse(['error' => 'Kolom panel khusus belum tersedia. Jalankan migration terlebih dahulu.'], 409);
+            return new JsonResponse(['error' => 'The custom Create Panel column is not available yet. Run migrations first.'], 409);
         }
 
         $ramOptions = $this->createPanelRamOptions();
@@ -87,11 +87,11 @@ class CreatePanelController extends ClientApiController
 
         $allowedEggIds = $this->allowedCreatePanelEggIds();
         if ($allowedEggIds !== [] && !in_array((int) $validated['egg_id'], $allowedEggIds, true)) {
-            return new JsonResponse(['error' => 'Egg tidak diizinkan untuk Create Panel.'], 422);
+            return new JsonResponse(['error' => 'This Egg is not allowed for Create Panel.'], 422);
         }
 
         if (!in_array((int) $validated['ram'], $ramOptions, true)) {
-            return new JsonResponse(['error' => 'Pilihan RAM tidak diizinkan.'], 422);
+            return new JsonResponse(['error' => 'This RAM option is not allowed.'], 422);
         }
 
         /** @var Egg $egg */
@@ -105,7 +105,7 @@ class CreatePanelController extends ClientApiController
 
         $image = $this->resolveDockerImage($egg);
         if ($image === '') {
-            return new JsonResponse(['error' => 'Egg tidak punya docker image valid.'], 422);
+            return new JsonResponse(['error' => 'This Egg has no valid Docker image.'], 422);
         }
 
         $ram = (int) $validated['ram'];
@@ -114,23 +114,23 @@ class CreatePanelController extends ClientApiController
         $result = DB::transaction(function () use ($requestUserId, $ram, $disk) {
             $user = User::query()->whereKey($requestUserId)->lockForUpdate()->first();
             if (!$user) {
-                return ['error' => 'User tidak ditemukan.', 'status' => 404];
+                return ['error' => 'User not found.', 'status' => 404];
             }
 
             if (!$this->isCreatePanelEntitled($user)) {
-                return ['error' => 'Fitur ini hanya tersedia untuk akun yang diizinkan admin.', 'status' => 403];
+                return ['error' => 'This feature is only available to accounts approved by an administrator.', 'status' => 403];
             }
 
             $hasOwnedServer = Server::query()->where('owner_id', (int) $user->id)->exists();
             $reservation = $user->madeinweb_panel_created_at;
             if ($reservation !== null && $hasOwnedServer) {
-                return ['error' => 'Create Panel hanya bisa digunakan satu kali.', 'status' => 422];
+                return ['error' => 'Create Panel can only be used once.', 'status' => 422];
             }
             if ($reservation !== null) {
                 $reservedAt = strtotime((string) $reservation);
                 $pendingWindow = 900;
                 if ($reservedAt !== false && (time() - $reservedAt) < $pendingWindow) {
-                    return ['error' => 'Create Panel sedang diproses. Tunggu beberapa menit lalu coba lagi.', 'status' => 409];
+                    return ['error' => 'Create Panel is already processing a request. Wait a few minutes and try again.', 'status' => 409];
                 }
             }
 
@@ -153,7 +153,7 @@ class CreatePanelController extends ClientApiController
                 ->first();
 
             if (!$allocation) {
-                return ['error' => 'Tidak ada node/allocation kosong yang cukup untuk RAM dan disk pilihan ini.', 'status' => 422];
+                return ['error' => 'No empty node/allocation has enough capacity for the selected RAM and disk.', 'status' => 422];
             }
 
             // Reserve one-time slot inside the transaction to prevent parallel creates.
@@ -218,7 +218,7 @@ class CreatePanelController extends ClientApiController
                 ->update(['madeinweb_panel_created_at' => null]);
 
             return new JsonResponse([
-                'error' => 'Tidak ada node/allocation yang viable untuk pilihan ini. Coba RAM lebih kecil atau tambah allocation kosong.',
+                'error' => 'No viable node/allocation is available for this selection. Try a smaller RAM option or add an empty allocation.',
             ], 422);
         } catch (Throwable $exception) {
             report($exception);
@@ -234,7 +234,7 @@ class CreatePanelController extends ClientApiController
                 ->update(['madeinweb_panel_created_at' => null]);
 
             return new JsonResponse([
-                'error' => 'Gagal membuat server. Silakan coba lagi.',
+                'error' => 'Server creation failed. Please try again.',
             ], 500);
         }
 
