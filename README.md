@@ -106,6 +106,18 @@ proxy is enabled, nginx trusts `CF-Connecting-IP` only from configured
 Cloudflare ranges and the panel refreshes the visitor IP with ipify every 30
 seconds. Cloudflare Turnstile is separate and also optional.
 
+The wizard first asks whether the panel is proxied by Cloudflare and, only when
+that is yes, asks whether you control the whole domain in Cloudflare. If both
+answers are yes it asks for a Zone ID plus a scoped API token (or account email
+and Global API Key), stores them in `config.json`, and applies one narrow
+Cloudflare skip rule for this panel host's `/.well-known/acme-challenge/` and
+`/api/remote/` paths. If either answer is no, no Cloudflare API call is made;
+real-IP trust alone is configured when only proxy mode is yes. Credentials are
+never printed. Cloudflare proxy does not hide the origin by itself: restrict
+direct origin access and note that SFTP 2022, control portals 18443/18447, and
+game ports need Spectrum or stay direct. Re-run edge setup with
+`python3 scripts/cloudflare_edge_setup.py --config-path /pteroprotect/config.json apply`.
+
 Local firewall bans (`fail2ban` / `iptables` / `ipset`) cannot block a visitor
 behind Cloudflare because the TCP source is a Cloudflare edge IP. Danex also
 enforces an L7 site blacklist in nginx keyed on the real visitor IP, returning

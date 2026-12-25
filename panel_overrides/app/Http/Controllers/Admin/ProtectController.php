@@ -649,6 +649,16 @@ class ProtectController extends Controller
         $themeGradientStart = $this->sanitizeHexColor((string) $request->input('waf_challenge_theme_gradient_start', '#07070b'), '#07070b');
         $themeGradientEnd = $this->sanitizeHexColor((string) $request->input('waf_challenge_theme_gradient_end', '#111117'), '#111117');
         $themeAccent = $this->sanitizeHexColor((string) $request->input('waf_challenge_theme_accent', '#8b5cf6'), '#8b5cf6');
+        $turnstileSiteKey = trim((string) $request->input('waf_turnstile_site_key', ''));
+        $turnstileSecret = trim((string) $request->input('waf_turnstile_secret', ''));
+        if ($turnstileSiteKey !== '' && !preg_match('/^[A-Za-z0-9_-]{1,128}$/', $turnstileSiteKey)) {
+            $this->alert->danger('Turnstile site key contains invalid characters.')->flash();
+            return redirect()->route('admin.protect.challenge');
+        }
+        if (strlen($turnstileSecret) > 256) {
+            $this->alert->danger('Turnstile secret key is too long.')->flash();
+            return redirect()->route('admin.protect.challenge');
+        }
 
         $configPath = (string) env('PTEROPROTECT_CONFIG_PATH', self::DEFAULT_CONFIG_PATH);
         if (!File::exists($configPath) || !File::isReadable($configPath)) {
@@ -673,7 +683,28 @@ class ProtectController extends Controller
         $data['network']['waf_challenge_theme_gradient_start'] = $themeGradientStart;
         $data['network']['waf_challenge_theme_gradient_end'] = $themeGradientEnd;
         $data['network']['waf_challenge_theme_accent'] = $themeAccent;
-        $this->writeConfigJson($configPath, $data);
+        $existingSiteKey = (string) ($data['network']['waf_turnstile_site_key'] ?? '');
+        $existingTurnstileSecret = (string) ($data['network']['waf_turnstile_secret'] ?? '');
+        if ($turnstileSiteKey === '') {
+            $data['network']['waf_turnstile_site_key'] = '';
+            $data['network']['waf_turnstile_secret'] = '';
+        } else {
+            $turnstileSecret = $turnstileSecret !== '' ? $turnstileSecret : $existingTurnstileSecret;
+            if ($turnstileSecret === '') {
+                $this->alert->danger('Turnstile secret key is required when a site key is set.')->flash();
+                return redirect()->route('admin.protect.challenge');
+            }
+            if ($existingSiteKey !== $turnstileSiteKey && $turnstileSecret === $existingTurnstileSecret) {
+                $this->alert->danger('Enter the Turnstile secret key again when changing the site key.')->flash();
+                return redirect()->route('admin.protect.challenge');
+            }
+            $data['network']['waf_turnstile_site_key'] = $turnstileSiteKey;
+            $data['network']['waf_turnstile_secret'] = $turnstileSecret;
+        }
+        if (!$this->writeConfigJson($configPath, $data)) {
+            $this->alert->danger('Cannot write config.json. Grant write permission or use root CLI.')->flash();
+            return redirect()->route('admin.protect.challenge');
+        }
 
         $restart = $this->run(['systemctl', 'restart', 'pteroprotect-challenge'], 8);
         if (($restart['exit'] ?? 1) !== 0) {
@@ -681,7 +712,8 @@ class ProtectController extends Controller
                 'Challenge type saved, but challenge service restart failed: ' . trim((string) ($restart['output'] ?? 'unknown error'))
             )->flash();
         } else {
-            $this->alert->success('Challenge settings updated. Active type #' . $type . '.')->flash();
+            $modeLabel = $turnstileSiteKey !== '' ? 'Cloudflare Turnstile' : ('Active type #' . $type);
+            $this->alert->success('Challenge settings updated. ' . $modeLabel . '.')->flash();
         }
 
         return redirect()->route('admin.protect.challenge');
@@ -1426,7 +1458,7 @@ class ProtectController extends Controller
             return $guardFailure;
         }
 
-        $result = is_executable('/usr/local/bin/pteroprotect-adminctl')
+        $result = File::exists('/usr/local/bin/pteroprotect-adminctl')
             ? $this->run(['/usr/local/bin/pteroprotect-adminctl', 'reboot'], 5)
             : $this->run(['systemctl', 'reboot'], 3);
         if ($result['exit'] !== 0) {
@@ -1586,7 +1618,7 @@ class ProtectController extends Controller
     {
         $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL;
         $adminctl = '/usr/local/bin/pteroprotect-adminctl';
-        if (is_executable($adminctl)) {
+        if (File::exists($adminctl)) {
             $result = $this->runRootRaw([$adminctl, 'config-write', $path], 15, $json);
             return ($result['exit'] ?? 1) === 0;
         }
@@ -2315,6 +2347,8 @@ class ProtectController extends Controller
             'theme_gradient_start' => $this->sanitizeHexColor((string) ($net['waf_challenge_theme_gradient_start'] ?? '#07070b'), '#07070b'),
             'theme_gradient_end' => $this->sanitizeHexColor((string) ($net['waf_challenge_theme_gradient_end'] ?? '#111117'), '#111117'),
             'theme_accent' => $this->sanitizeHexColor((string) ($net['waf_challenge_theme_accent'] ?? '#8b5cf6'), '#8b5cf6'),
+            'turnstile_site_key' => (string) ($net['waf_turnstile_site_key'] ?? ''),
+            'turnstile_secret_set' => trim((string) ($net['waf_turnstile_secret'] ?? '')) !== '',
         ];
     }
 

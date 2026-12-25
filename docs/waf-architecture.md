@@ -330,7 +330,8 @@ This order intentionally puts cheap deterministic checks before rate limit count
 ## Layer Model
 
 ```text
-Layer 3/4: ipset, iptables, connection state, SYN/established counts
+Layer 3/4: ipset, iptables, raw-table pre-SYNPROXY aggregate connection caps,
+UDP/443 QUIC drop, connection state, SYN/established counts
 Layer 7 edge: Nginx host/method/timeouts, conn limits, req limits
 Layer 7 WAF: ModSecurity + OWASP CRS
 Browser gate: challenge_guard auth_request, clearance cookie, provider token checks
@@ -354,10 +355,12 @@ Responsibilities:
 - Disable server tokens.
 - Hide origin IP probe endpoints with opaque `unknown` responses.
 - Drop literal-IP host header requests.
+- Reject non-canonical Host forms such as trailing dots or explicit ports with `421`.
 - Drop `CONNECT` and `TRACE`.
 - Enforce connection limits.
 - Enforce per-source request limits.
 - Apply `auth_request` to challenge endpoints.
+- Apply the browser challenge gate to `/auth/login` and `/auth/` routes.
 - Send normal traffic to Laravel.
 - Serve static assets through bypass/cache lanes.
 

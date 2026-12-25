@@ -1,0 +1,12 @@
+[package]
+name = "access_log_window"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+regex = "1"
+serde_json = "1"
+
+[[bin]]
+name = "access_log_window"
+path = "src/main.rs"

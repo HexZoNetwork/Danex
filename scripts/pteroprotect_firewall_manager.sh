@@ -27,6 +27,14 @@ NFT_TABLE="${PTEROPROTECT_FW_NFT_TABLE:-pteroprotect}"
 NFT_INPUT_CHAIN="${PTEROPROTECT_FW_NFT_INPUT_CHAIN:-input_guard}"
 NFT_FORWARD_CHAIN="${PTEROPROTECT_FW_NFT_FORWARD_CHAIN:-forward_guard}"
 NFT_PRIORITY="${PTEROPROTECT_FW_NFT_PRIORITY:--150}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SITE_BLACKLIST_HELPER="${PTEROPROTECT_SITE_BLACKLIST_HELPER:-${SCRIPT_DIR}/pteroprotect_site_blacklist.py}"
+SITE_BLACKLIST_DEFER_SYNC="${PTEROPROTECT_SITE_BLACKLIST_DEFER_SYNC:-0}"
+UNBLOCK_PORTAL_PORT="${PTEROPROTECT_UNBLOCK_PORTAL_PORT:-}"
+EMERGENCY_CONTROL_PORT="${PTEROPROTECT_EMERGENCY_CONTROL_PORT:-}"
+UNBLOCK_PORTAL_NEW_PER_MIN="${PTEROPROTECT_UNBLOCK_PORTAL_NEW_PER_IP_PER_MIN:-}"
+UNBLOCK_PORTAL_NEW_BURST="${PTEROPROTECT_UNBLOCK_PORTAL_NEW_PER_IP_BURST:-}"
+CONTROL_PLANE_SETTINGS_LOADED=0
 
 NFT_ALLOW4="allow4"
 NFT_ALLOW6="allow6"
@@ -70,6 +78,57 @@ is_ipv6_value() { [[ "$1" == *:* ]]; }
 
 is_cidr_value() { [[ "$1" == */* ]]; }
 
+CONFIG_FILE="${PTEROPROTECT_CONFIG_FILE:-${HEXGR_HOME:-/pteroprotect}/config.json}"
+
+target_is_protected() {
+    local value="$1"
+    [[ -f "${CONFIG_FILE}" ]] || return 1
+    python3 - "${CONFIG_FILE}" "${value}" <<'PY'
+import ipaddress, json, sys
+try:
+    cfg = json.load(open(sys.argv[1], encoding="utf-8"))
+    raw = sys.argv[2]
+    target = ipaddress.ip_network(raw, strict=False) if "/" in raw else ipaddress.ip_network(ipaddress.ip_address(raw))
+except Exception:
+    sys.exit(1)
+net = cfg.get("network", {}) if isinstance(cfg, dict) else {}
+if not isinstance(net, dict):
+    sys.exit(1)
+for key in ("essential_allowlist", "trusted_proxy_ipv4_cidrs", "trusted_proxy_ipv6_cidrs"):
+    item = net.get(key, [])
+    values = (item.replace(",", " ").split() if isinstance(item, str)
+              else [str(x).strip() for x in item if str(x).strip()] if isinstance(item, list) else [])
+    for value in values:
+        try:
+            protected = ipaddress.ip_network(value, strict=False) if "/" in value else ipaddress.ip_network(ipaddress.ip_address(value))
+        except ValueError:
+            continue
+        if protected.version == target.version and target.overlaps(protected):
+            sys.exit(0)
+sys.exit(1)
+PY
+}
+
+rules_ready() {
+    local backend=""
+    [[ -f "${STATE_DIR}/backend" ]] && backend="$(cat "${STATE_DIR}/backend" 2>/dev/null || true)"
+    if [[ "${backend}" == "nft" ]] && run_cmd nft list chain inet "${NFT_TABLE}" "${NFT_INPUT_CHAIN}" >/dev/null 2>&1 && run_cmd nft list chain inet "${NFT_TABLE}" "${NFT_FORWARD_CHAIN}" >/dev/null 2>&1; then
+        BACKEND="nft"
+        return 0
+    fi
+    if [[ "${backend}" == "iptables" ]] && run_cmd iptables -C "${CHAIN}" -m set --match-set "${DYN_BLOCK4}" src -j DROP >/dev/null 2>&1; then
+        BACKEND="iptables"
+        return 0
+    fi
+    return 1
+}
+
+ensure_rules() {
+    if ! rules_ready; then
+        apply_rules >/dev/null
+    fi
+}
+
 validate_common_config() {
     [[ "${BACKEND}" =~ ^(auto|nft|iptables)$ ]] || die "PTEROPROTECT_FW_BACKEND must be auto, nft, or iptables"
     [[ "${DDOS_HITCOUNT}" =~ ^[0-9]+$ ]] || die "DDOS hitcount must be numeric"
@@ -80,8 +139,45 @@ validate_common_config() {
     (( CMD_TIMEOUT > 0 && CMD_TIMEOUT <= 120 )) || die "command timeout must be 1..120 seconds"
 }
 
+load_control_plane_settings() {
+    [[ "${CONTROL_PLANE_SETTINGS_LOADED}" == "1" ]] && return 0
+    local config_file="${HEXGR_HOME:-/pteroprotect}/config.json"
+    local uport eport rate burst
+    read -r uport eport rate burst < <(python3 - "${config_file}" <<'PYCFG'
+import json, sys
+values = {"unblock_portal_port": 18443, "emergency_control_port": 18447,
+          "unblock_portal_new_per_ip_per_min": 12, "unblock_portal_new_per_ip_burst": 24}
+try:
+    cfg = json.load(open(sys.argv[1], encoding="utf-8"))
+    net = cfg.get("network", {}) if isinstance(cfg, dict) else {}
+    if not isinstance(net, dict):
+        net = {}
+except Exception:
+    net = {}
+out = []
+for key, default in values.items():
+    try:
+        val = int(net.get(key, default))
+    except (TypeError, ValueError):
+        val = default
+    out.append(str(val if val > 0 else default))
+print(" ".join(out))
+PYCFG
+)
+    UNBLOCK_PORTAL_PORT="${UNBLOCK_PORTAL_PORT:-${uport:-18443}}"
+    EMERGENCY_CONTROL_PORT="${EMERGENCY_CONTROL_PORT:-${eport:-18447}}"
+    UNBLOCK_PORTAL_NEW_PER_MIN="${UNBLOCK_PORTAL_NEW_PER_MIN:-${rate:-12}}"
+    UNBLOCK_PORTAL_NEW_BURST="${UNBLOCK_PORTAL_NEW_BURST:-${burst:-24}}"
+    [[ "${UNBLOCK_PORTAL_PORT}" =~ ^[0-9]+$ ]] && (( UNBLOCK_PORTAL_PORT >= 1 && UNBLOCK_PORTAL_PORT <= 65535 )) || UNBLOCK_PORTAL_PORT=18443
+    [[ "${EMERGENCY_CONTROL_PORT}" =~ ^[0-9]+$ ]] && (( EMERGENCY_CONTROL_PORT >= 1 && EMERGENCY_CONTROL_PORT <= 65535 )) || EMERGENCY_CONTROL_PORT=18447
+    [[ "${UNBLOCK_PORTAL_NEW_PER_MIN}" =~ ^[0-9]+$ ]] && (( UNBLOCK_PORTAL_NEW_PER_MIN > 0 )) || UNBLOCK_PORTAL_NEW_PER_MIN=12
+    [[ "${UNBLOCK_PORTAL_NEW_BURST}" =~ ^[0-9]+$ ]] && (( UNBLOCK_PORTAL_NEW_BURST > 0 )) || UNBLOCK_PORTAL_NEW_BURST=24
+    CONTROL_PLANE_SETTINGS_LOADED=1
+}
+
 emit_nft_ruleset() {
     local table="$1"
+    load_control_plane_settings
     cat <<NFT
 table inet ${table} {
   set ${NFT_ALLOW4} { type ipv4_addr; flags interval; comment "PteroProtect IPv4 allowlist"; }
@@ -99,6 +195,12 @@ table inet ${table} {
     ct state established,related accept
     ip saddr @${NFT_ALLOW4} accept
     ip6 saddr @${NFT_ALLOW6} accept
+    tcp dport ${UNBLOCK_PORTAL_PORT} ct state new meter pteroprotect_unblock4 { ip saddr timeout 60s limit rate over ${UNBLOCK_PORTAL_NEW_PER_MIN}/minute burst ${UNBLOCK_PORTAL_NEW_BURST} packets } drop
+    tcp dport ${UNBLOCK_PORTAL_PORT} ct state new meter pteroprotect_unblock6 { ip6 saddr timeout 60s limit rate over ${UNBLOCK_PORTAL_NEW_PER_MIN}/minute burst ${UNBLOCK_PORTAL_NEW_BURST} packets } drop
+    tcp dport ${UNBLOCK_PORTAL_PORT} accept
+    tcp dport ${EMERGENCY_CONTROL_PORT} ct state new meter pteroprotect_unblock_emerg4 { ip saddr timeout 60s limit rate over ${UNBLOCK_PORTAL_NEW_PER_MIN}/minute burst ${UNBLOCK_PORTAL_NEW_BURST} packets } drop
+    tcp dport ${EMERGENCY_CONTROL_PORT} ct state new meter pteroprotect_unblock_emerg6 { ip6 saddr timeout 60s limit rate over ${UNBLOCK_PORTAL_NEW_PER_MIN}/minute burst ${UNBLOCK_PORTAL_NEW_BURST} packets } drop
+    tcp dport ${EMERGENCY_CONTROL_PORT} accept
     ip saddr @${NFT_DYN4} drop
     ip6 saddr @${NFT_DYN6} drop
     ip saddr @${NFT_PERM4} drop
@@ -147,6 +249,31 @@ select_backend() {
     esac
 }
 
+ensure_iptables_control_plane() {
+    local bin="$1" chain="$2" mask="$3" portal_name="$4" emergency_name="$5"
+    local port seen="" hname
+    load_control_plane_settings
+    for port in "${UNBLOCK_PORTAL_PORT}" "${EMERGENCY_CONTROL_PORT}"; do
+        if [[ -n "${seen}" && "${port}" == "${seen}" ]]; then
+            continue
+        fi
+        seen="${port}"
+        if [[ "${port}" == "${UNBLOCK_PORTAL_PORT}" ]]; then
+            hname="${portal_name}"
+        else
+            hname="${emergency_name}"
+        fi
+        "${bin}" -C "${chain}" -p tcp --dport "${port}" -m conntrack --ctstate NEW -m hashlimit \
+            --hashlimit-name "${hname}" --hashlimit-above "${UNBLOCK_PORTAL_NEW_PER_MIN}"/minute \
+            --hashlimit-burst "${UNBLOCK_PORTAL_NEW_BURST}" --hashlimit-mode srcip --hashlimit-srcmask "${mask}" -j DROP >/dev/null 2>&1 || \
+            "${bin}" -I "${chain}" 3 -p tcp --dport "${port}" -m conntrack --ctstate NEW -m hashlimit \
+            --hashlimit-name "${hname}" --hashlimit-above "${UNBLOCK_PORTAL_NEW_PER_MIN}"/minute \
+            --hashlimit-burst "${UNBLOCK_PORTAL_NEW_BURST}" --hashlimit-mode srcip --hashlimit-srcmask "${mask}" -j DROP
+        "${bin}" -C "${chain}" -p tcp --dport "${port}" -j RETURN >/dev/null 2>&1 || \
+            "${bin}" -I "${chain}" 4 -p tcp --dport "${port}" -j RETURN
+    done
+}
+
 ensure_ipset() {
     has_cmd ipset || die "ipset not installed"
     ipset create "${ALLOW_SET}" hash:net family inet timeout 0 -exist >/dev/null 2>&1 || ipset list "${ALLOW_SET}" >/dev/null 2>&1
@@ -166,6 +293,7 @@ ensure_iptables() {
     iptables -C INPUT -j "${CHAIN}" >/dev/null 2>&1 || iptables -I INPUT -j "${CHAIN}"
     iptables -C "${CHAIN}" -i lo -j RETURN >/dev/null 2>&1 || iptables -I "${CHAIN}" 1 -i lo -j RETURN
     iptables -C "${CHAIN}" -m set --match-set "${ALLOW_SET}" src -j RETURN >/dev/null 2>&1 || iptables -I "${CHAIN}" 1 -m set --match-set "${ALLOW_SET}" src -j RETURN
+    ensure_iptables_control_plane iptables "${CHAIN}" 32 pteroprotect_unblock_v4 pteroprotect_emergency_v4
     iptables -C "${CHAIN}" -m set --match-set "${DYN_BLOCK4}" src -j DROP >/dev/null 2>&1 || iptables -A "${CHAIN}" -m set --match-set "${DYN_BLOCK4}" src -j DROP
     iptables -C "${CHAIN}" -m set --match-set "${SET_PERM}" src -j DROP >/dev/null 2>&1 || iptables -A "${CHAIN}" -m set --match-set "${SET_PERM}" src -j DROP
     iptables -C "${CHAIN}" -m set --match-set "${SET_TMP}" src -j DROP >/dev/null 2>&1 || iptables -A "${CHAIN}" -m set --match-set "${SET_TMP}" src -j DROP
@@ -179,6 +307,7 @@ ensure_ip6tables() {
     ip6tables -C INPUT -j "${CHAIN6}" >/dev/null 2>&1 || ip6tables -I INPUT -j "${CHAIN6}"
     ip6tables -C "${CHAIN6}" -i lo -j RETURN >/dev/null 2>&1 || ip6tables -I "${CHAIN6}" 1 -i lo -j RETURN
     ip6tables -C "${CHAIN6}" -m set --match-set "${ALLOW_SET6}" src -j RETURN >/dev/null 2>&1 || ip6tables -I "${CHAIN6}" 1 -m set --match-set "${ALLOW_SET6}" src -j RETURN
+    ensure_iptables_control_plane ip6tables "${CHAIN6}" 128 pteroprotect_unblock_v6 pteroprotect_emergency_v6
     ip6tables -C "${CHAIN6}" -m set --match-set "${DYN_BLOCK6}" src -j DROP >/dev/null 2>&1 || ip6tables -A "${CHAIN6}" -m set --match-set "${DYN_BLOCK6}" src -j DROP
     ip6tables -C "${CHAIN6}" -m set --match-set "${SET_PERM6}" src -j DROP >/dev/null 2>&1 || ip6tables -A "${CHAIN6}" -m set --match-set "${SET_PERM6}" src -j DROP
     ip6tables -C "${CHAIN6}" -m set --match-set "${SET_TMP6}" src -j DROP >/dev/null 2>&1 || ip6tables -A "${CHAIN6}" -m set --match-set "${SET_TMP6}" src -j DROP
@@ -191,12 +320,36 @@ ensure_nft_set() {
     run_cmd nft list set inet "${NFT_TABLE}" "${set_name}" >/dev/null 2>&1 || run_cmd nft add set inet "${NFT_TABLE}" "${set_name}" "${spec}"
 }
 
+nft_add_control_plane_rules() {
+    local chain="$1" port seen="" meter4 meter6
+    load_control_plane_settings
+    for port in "${UNBLOCK_PORTAL_PORT}" "${EMERGENCY_CONTROL_PORT}"; do
+        if [[ -n "${seen}" && "${port}" == "${seen}" ]]; then
+            continue
+        fi
+        seen="${port}"
+        if [[ "${port}" == "${UNBLOCK_PORTAL_PORT}" ]]; then
+            meter4="pteroprotect_unblock4"
+            meter6="pteroprotect_unblock6"
+        else
+            meter4="pteroprotect_unblock_emerg4"
+            meter6="pteroprotect_unblock_emerg6"
+        fi
+        run_cmd nft add rule inet "${NFT_TABLE}" "${chain}" tcp dport "${port}" ct state new meter "${meter4}" "{ ip saddr timeout 60s limit rate over ${UNBLOCK_PORTAL_NEW_PER_MIN}/minute burst ${UNBLOCK_PORTAL_NEW_BURST} packets }" drop
+        run_cmd nft add rule inet "${NFT_TABLE}" "${chain}" tcp dport "${port}" ct state new meter "${meter6}" "{ ip6 saddr timeout 60s limit rate over ${UNBLOCK_PORTAL_NEW_PER_MIN}/minute burst ${UNBLOCK_PORTAL_NEW_BURST} packets }" drop
+        run_cmd nft add rule inet "${NFT_TABLE}" "${chain}" tcp dport "${port}" accept
+    done
+}
+
 nft_add_guard_rules() {
     local chain="$1" with_meter="$2"
     run_cmd nft add rule inet "${NFT_TABLE}" "${chain}" iif lo accept
     run_cmd nft add rule inet "${NFT_TABLE}" "${chain}" ct state established,related accept
     run_cmd nft add rule inet "${NFT_TABLE}" "${chain}" ip saddr @"${NFT_ALLOW4}" accept
     run_cmd nft add rule inet "${NFT_TABLE}" "${chain}" ip6 saddr @"${NFT_ALLOW6}" accept
+    if [[ "${chain}" == "${NFT_INPUT_CHAIN}" ]]; then
+        nft_add_control_plane_rules "${chain}"
+    fi
     run_cmd nft add rule inet "${NFT_TABLE}" "${chain}" ip saddr @"${NFT_DYN4}" drop
     run_cmd nft add rule inet "${NFT_TABLE}" "${chain}" ip6 saddr @"${NFT_DYN6}" drop
     run_cmd nft add rule inet "${NFT_TABLE}" "${chain}" ip saddr @"${NFT_PERM4}" drop
@@ -290,17 +443,31 @@ nft_delete_element() {
     run_cmd nft delete element inet "${NFT_TABLE}" "${set_name}" "{ ${value} }" >/dev/null 2>&1 || true
 }
 
+site_blacklist_apply() {
+    local action="$1" value="$2" ttl="${3:-3600}"
+    [[ -f "${SITE_BLACKLIST_HELPER}" ]] || return 0
+    local -a cmd=(python3 "${SITE_BLACKLIST_HELPER}" "${action}" "${value}")
+    if [[ "${action}" == "ban" ]]; then
+        cmd+=("${ttl}")
+        [[ "${SITE_BLACKLIST_DEFER_SYNC}" == "1" ]] && cmd+=(--no-reload)
+    else
+        [[ "${SITE_BLACKLIST_DEFER_SYNC}" == "1" ]] && cmd+=(--no-reload)
+    fi
+    "${cmd[@]}" >/dev/null 2>&1 || true
+}
+
 allow_ip() {
     need_root
     local value="$1" backend
     valid_ip_or_cidr "${value}" || die "invalid IP/CIDR: ${value}"
-    apply_rules >/dev/null
+    ensure_rules
     backend="$(cat "${STATE_DIR}/backend" 2>/dev/null || select_backend)"
     if [[ "${backend}" == "nft" ]]; then
         if is_ipv6_value "${value}"; then nft_add_element "${NFT_ALLOW6}" "${value}"; else nft_add_element "${NFT_ALLOW4}" "${value}"; fi
     else
         if is_ipv6_value "${value}"; then ipset add "${ALLOW_SET6}" "${value}" -exist; else ipset add "${ALLOW_SET}" "${value}" -exist; fi
     fi
+    site_blacklist_apply unban "${value}"
     log "allowed ${value} backend=${backend}"
 }
 
@@ -309,7 +476,11 @@ ban_ip() {
     local value="$1" ttl="${2:-3600}" backend
     valid_ip_or_cidr "${value}" || die "invalid IP/CIDR: ${value}"
     [[ "${ttl}" =~ ^[0-9]+$ ]] || die "ttl must be seconds"
-    apply_rules >/dev/null
+    if target_is_protected "${value}"; then
+        log "skip protected target ${value} ttl=${ttl}"
+        return 0
+    fi
+    ensure_rules
     backend="$(cat "${STATE_DIR}/backend" 2>/dev/null || select_backend)"
     if [[ "${backend}" == "nft" ]]; then
         if (( ttl <= 0 )); then
@@ -328,6 +499,7 @@ ban_ip() {
             log "temporary ban ${value} ttl=${ttl} backend=iptables"
         fi
     fi
+    site_blacklist_apply ban "${value}" "${ttl}"
 }
 
 unban_ip() {
@@ -350,6 +522,7 @@ unban_ip() {
         ipset del "${SET_PERM6}" "${value}" 2>/dev/null || true
         ipset del "${DYN_BLOCK6}" "${value}" 2>/dev/null || true
     fi
+    site_blacklist_apply unban "${value}"
     log "unbanned ${value} backend=${backend}"
 }
 

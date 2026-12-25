@@ -7,7 +7,8 @@ import PaginationFooter from '@/components/elements/table/PaginationFooter';
 import { useFlashKey } from '@/plugins/useFlash';
 import { httpErrorToHuman } from '@/api/http';
 import { ServerContext } from '@/state/server';
-import { FileEdit, FileEditSource, restoreFileEdit, useFileEdits } from '@/api/server/edits';
+import DiffReviewModal from '@/components/server/files/DiffReviewModal';
+import { FileEdit, FileEditSource, fetchFileEditDiff, restoreFileEdit, useFileEdits } from '@/api/server/edits';
 
 const editHash = (path: string) => `#${path.split('/').map(encodeURIComponent).join('/')}`;
 
@@ -44,6 +45,8 @@ export default () => {
     const [page, setPage] = useState(1);
     const [confirming, setConfirming] = useState<number | null>(null);
     const [restoring, setRestoring] = useState<number | null>(null);
+    const [opening, setOpening] = useState<number | null>(null);
+    const [diff, setDiff] = useState<{ edit: FileEdit; content: string; current: string | null } | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const { data, error, isValidating, mutate } = useFileEdits(page);
 
@@ -59,6 +62,18 @@ export default () => {
 
         return () => window.clearTimeout(timer);
     }, [notice]);
+
+    const openDiff = async (edit: FileEdit) => {
+        setOpening(edit.id);
+        try {
+            const result = await fetchFileEditDiff(uuid, edit.id);
+            setDiff({ edit, content: result.content, current: result.current });
+        } catch (diffError) {
+            clearAndAddHttpError(diffError instanceof Error ? diffError : new Error(httpErrorToHuman(diffError)));
+        } finally {
+            setOpening(null);
+        }
+    };
 
     const restore = async (edit: FileEdit) => {
         setRestoring(edit.id);
@@ -135,14 +150,16 @@ export default () => {
                                 </div>
                             </div>
                             <div className={'flex items-center gap-2'}>
-                                <Link
-                                    to={`/server/${id}/files/edit${editHash(edit.path)}`}
-                                    className={'inline-flex items-center rounded-md border px-2.5 py-1.5 text-xs text-neutral-300 transition-colors hover:text-white'}
+                                <button
+                                    type={'button'}
+                                    disabled={opening !== null}
+                                    onClick={() => openDiff(edit)}
+                                    className={'inline-flex items-center rounded-md border px-2.5 py-1.5 text-xs text-neutral-300 transition-colors hover:text-white disabled:opacity-50'}
                                     style={{ borderColor: 'rgba(242, 238, 230, 0.16)' }}
                                 >
                                     <CodeIcon className={'w-3.5 h-3.5 mr-1'} />
-                                    Open
-                                </Link>
+                                    {opening === edit.id ? 'Loading…' : 'Open'}
+                                </button>
                                 <button
                                     type={'button'}
                                     disabled={restoring !== null}
@@ -180,6 +197,20 @@ export default () => {
                 ))}
             </div>
             <PaginationFooter pagination={data.pagination} onPageSelect={setPage} />
+            {diff && (
+                <DiffReviewModal
+                    title={'File edit history'}
+                    filename={diff.edit.path}
+                    summary={`${diff.edit.username} · ${format(diff.edit.timestamp * 1000, 'MMM do, yyyy H:mm:ss')} · previous vs current`}
+                    original={diff.content}
+                    proposed={diff.current ?? ''}
+                    notice={diff.current === null
+                        ? 'The current file no longer exists on the server. Red lines are from the saved version.'
+                        : 'Red lines are from the saved version; green lines are in the current file.'}
+                    cancelLabel={'Close'}
+                    onCancel={() => setDiff(null)}
+                />
+            )}
         </div>
     );
 };

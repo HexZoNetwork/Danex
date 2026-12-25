@@ -249,6 +249,11 @@ const css = `
         background: rgba(242, 238, 230, 0.12);
     }
 
+    .danex-page-activity {
+        width: calc(100% - 2rem) !important;
+        max-width: none !important;
+    }
+
     @media (max-width: 760px) {
         .danex-page-home,
         .danex-page-files,

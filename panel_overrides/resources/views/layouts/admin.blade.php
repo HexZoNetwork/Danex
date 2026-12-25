@@ -1112,5 +1112,6 @@
         @fragsScripts
         @fragsAdminBodyEnd
         @fragsBodyEnd
+        @include('layouts.client-ip-guard')
     </body>
 </html>

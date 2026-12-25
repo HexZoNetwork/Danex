@@ -28,6 +28,10 @@ while IFS= read -r rel; do
         continue
     fi
 
+    if [[ "${rel}" == "config/app.php" ]] && grep -q "'version' => 'canary'" "${src}"; then
+        continue
+    fi
+
     if [[ ! -f "${dst}" ]] || ! cmp -s "${src}" "${dst}"; then
         mkdir -p "$(dirname "${dst}")"
         cp -f "${src}" "${dst}"

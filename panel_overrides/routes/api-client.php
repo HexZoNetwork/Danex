@@ -183,6 +183,7 @@ Route::group([
         Route::get('/contents', [Client\Servers\FileController::class, 'contents']);
         Route::get('/history', [Client\Servers\FileController::class, 'history']);
         Route::get('/edits', [Client\Servers\FileController::class, 'edits']);
+        Route::get('/edits/{revision}', [Client\Servers\FileController::class, 'editDiff'])->whereNumber('revision');
         Route::post('/edits/{revision}/restore', [Client\Servers\FileController::class, 'restoreEdit'])->whereNumber('revision');
         Route::get('/download', [Client\Servers\FileController::class, 'download']);
         Route::put('/rename', [Client\Servers\FileController::class, 'rename']);

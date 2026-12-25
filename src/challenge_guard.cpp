@@ -5,6 +5,7 @@
 #include <netinet/tcp.h>
 #include <poll.h>
 #include <mysql/mysql.h>
+#include <curl/curl.h>
 #include <openssl/evp.h>
 #include <openssl/hmac.h>
 #include <openssl/sha.h>
@@ -28,6 +29,7 @@
 #include <csignal>
 #include <condition_variable>
 #include <cstring>
+#include <ctime>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -55,10 +57,21 @@ struct Settings {
     int challenge_wait_min_ms = 1500;
     int challenge_wait_max_ms = 4500;
     int challenge_type = 1;
+    int challenge_abuse_fail_threshold = 5;
+    int challenge_abuse_window_sec = 300;
+    int challenge_abuse_ban_sec = 60;
+    int challenge_abuse_max_ban_sec = 3600;
+    int challenge_new_limit_per_min = 30;
+    std::string challenge_abuse_log = "/var/log/pteroprotect/challenge-abuse.log";
+    std::string challenge_abuse_state_file = "/pteroprotect/runtime/challenge_abuse_state.tsv";
     bool challenge_theme_custom_enabled = false;
     std::string challenge_theme_gradient_start = "#08080a";
     std::string challenge_theme_gradient_end = "#111113";
     std::string challenge_theme_accent = "#f2f0ea";
+    std::string turnstile_site_key;
+    std::string turnstile_secret;
+    std::string turnstile_verify_url = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+    std::string turnstile_expected_hostname;
     std::string cookie_name = "pp_clearance";
     std::string session_cookie_name = "pterodactyl_session";
     std::string cookie_secure_mode = "auto";
@@ -104,6 +117,7 @@ struct NonceRec {
     bool answer_numeric = true;
     bool click_verified = false;
     bool math_verified = false;
+    bool turnstile_only = false;
     int math_fail_count = 0;
     std::time_t click_bucket_sec = 0;
     int click_bucket_count = 0;
@@ -140,6 +154,19 @@ static std::map<std::string, std::time_t> g_valid_api_token_cache;
 static std::map<std::string, std::time_t> g_invalid_api_token_cache;
 static std::mutex g_completed_mu;
 static std::map<std::string, std::time_t> g_completed_challenges;
+struct AbuseRec {
+    int failures = 0;
+    int new_count = 0;
+    std::time_t window_start = 0;
+    std::time_t new_window_start = 0;
+    std::time_t banned_until = 0;
+    std::time_t last_ban = 0;
+    int ban_count = 0;
+    std::time_t last_seen = 0;
+};
+static std::mutex g_abuse_mu;
+static std::map<std::string, AbuseRec> g_abuse_map;
+static std::mutex g_abuse_log_mu;
 static std::mutex g_web_decision_mu;
 static std::map<std::string, std::time_t> g_web_decision_cache;
 static std::mutex g_provider_ip_cache_mu;
@@ -164,6 +191,7 @@ static std::queue<AcceptedClient> g_client_queue;
 static constexpr std::size_t kMaxNonceRecords = 20000;
 static constexpr std::size_t kMaxSessionRecords = 50000;
 static constexpr std::size_t kMaxCompletedRecords = 20000;
+static constexpr std::size_t kMaxAbuseRecords = 100000;
 static constexpr int kMathMaxAttempts = 3;
 static constexpr std::size_t kMaxQueuedClients = 2048;
 static constexpr int kWorkerThreads = 128;
@@ -1021,13 +1049,14 @@ static bool hash_has_leading_zero_bits(const std::string& hex_hash, int bits) {
 }
 
 static bool verify_pow_solution(const NonceRec& rec, const std::string& nonce, long long counter, const std::string& client_hash) {
-    (void)client_hash;
     if (counter < 0 || counter > 200000000LL) return false;
     if (rec.pow_bits < 8 || rec.pow_bits > 24) return false;
     if (rec.pow_salt.empty()) return false;
+    if (client_hash.empty()) return false;
     std::string payload = nonce + "|" + rec.pow_salt + "|" + std::to_string(counter);
     std::string calc_hash = sha256_hex(payload);
     if (!hash_has_leading_zero_bits(calc_hash, rec.pow_bits)) return false;
+    if (to_lower(trim(client_hash)) != calc_hash) return false;
     return true;
 }
 
@@ -1264,6 +1293,29 @@ static bool secret_is_weak(const std::string& secret) {
     return classes < 3;
 }
 
+static std::string hostname_only(std::string host) {
+    host = to_lower(trim(host));
+    if (host.empty()) return "";
+    if (host.front() == '[') {
+        const std::size_t end = host.find(']');
+        return end == std::string::npos ? host : host.substr(0, end + 1);
+    }
+    const std::size_t colon = host.rfind(':');
+    if (colon != std::string::npos && host.find(':') == colon) return host.substr(0, colon);
+    return host;
+}
+
+static std::string hostname_from_url(std::string url) {
+    url = to_lower(trim(url));
+    const std::size_t scheme = url.find("://");
+    if (scheme != std::string::npos) url = url.substr(scheme + 3);
+    const std::size_t slash = url.find('/');
+    if (slash != std::string::npos) url = url.substr(0, slash);
+    const std::size_t at = url.rfind('@');
+    if (at != std::string::npos) url = url.substr(at + 1);
+    return hostname_only(url);
+}
+
 static Settings load_settings() {
     std::lock_guard<std::mutex> lock(g_cfg_mu);
     std::time_t now = std::time(nullptr);
@@ -1290,6 +1342,14 @@ static Settings load_settings() {
             s.challenge_wait_min_ms = std::max(300, std::min(30000, json_get_int(net, "waf_challenge_wait_min_ms", 1500)));
             s.challenge_wait_max_ms = std::max(s.challenge_wait_min_ms, std::min(60000, json_get_int(net, "waf_challenge_wait_max_ms", 4500)));
             s.challenge_type = std::max(1, std::min(66, json_get_int(net, "waf_challenge_type", 1)));
+            s.challenge_abuse_fail_threshold = std::max(2, std::min(100, json_get_int(net, "waf_challenge_abuse_fail_threshold", 5)));
+            s.challenge_abuse_window_sec = std::max(30, std::min(3600, json_get_int(net, "waf_challenge_abuse_window_sec", 300)));
+            s.challenge_abuse_ban_sec = std::max(1, std::min(3600, json_get_int(net, "waf_challenge_abuse_ban_sec", 60)));
+            s.challenge_abuse_max_ban_sec = std::max(s.challenge_abuse_ban_sec, std::min(86400, json_get_int(net, "waf_challenge_abuse_max_ban_sec", 3600)));
+            s.challenge_new_limit_per_min = std::max(1, std::min(600, json_get_int(net, "waf_challenge_new_limit_per_min", 30)));
+            s.challenge_abuse_log = trim(json_get_string(net, "waf_challenge_abuse_log", "/var/log/pteroprotect/challenge-abuse.log"));
+            if (s.challenge_abuse_log.empty()) s.challenge_abuse_log = "/var/log/pteroprotect/challenge-abuse.log";
+            s.challenge_abuse_state_file = trim(json_get_string(net, "waf_challenge_abuse_state_file", "/pteroprotect/runtime/challenge_abuse_state.tsv"));
             s.challenge_theme_custom_enabled = parse_bool(net.value("waf_challenge_theme_custom_enabled", json(false)), false);
             s.challenge_theme_gradient_start = sanitize_hex_color(
                 json_get_string(net, "waf_challenge_theme_gradient_start", "#08080a"),
@@ -1303,6 +1363,17 @@ static Settings load_settings() {
                 json_get_string(net, "waf_challenge_theme_accent", "#f2f0ea"),
                 "#f2f0ea"
             );
+            s.turnstile_site_key = trim(json_get_string(net, "waf_turnstile_site_key", ""));
+            s.turnstile_secret = trim(json_get_string(net, "waf_turnstile_secret", ""));
+            s.turnstile_verify_url = trim(json_get_string(net, "waf_turnstile_verify_url", "https://challenges.cloudflare.com/turnstile/v0/siteverify"));
+            if (s.turnstile_verify_url.rfind("https://", 0) != 0 && s.turnstile_verify_url.rfind("http://", 0) != 0) {
+                s.turnstile_verify_url = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+            }
+            s.turnstile_expected_hostname = hostname_only(json_get_string(net, "waf_turnstile_hostname", ""));
+            if (s.turnstile_expected_hostname.empty()) {
+                json monitor = j.value("monitor", json::object());
+                s.turnstile_expected_hostname = hostname_from_url(json_get_string(monitor, "external_url", ""));
+            }
             s.cookie_name = trim(json_get_string(net, "waf_challenge_cookie_name", "pp_clearance"));
             if (s.cookie_name.empty()) s.cookie_name = "pp_clearance";
             s.session_cookie_name = trim(json_get_string(net, "session_cookie_name", "pterodactyl_session"));
@@ -1620,12 +1691,16 @@ static std::string challenge_theme_css_vars(const Settings& s, int type) {
                "--bg2:#0e0d0b;"
                "--card:#12110f;"
                "--line:rgba(242,238,230,.16);"
+               "--line-strong:rgba(242,238,230,.3);"
                "--text:#f2eee6;"
                "--muted:#b0aaa0;"
+               "--dim:#948e84;"
                "--acc:#e8e2d6;"
+               "--acc-ink:#0a0908;"
                "--acc2:#b0aaa0;"
-               "--err:#f87171;"
-               "--radius:10px;";
+               "--err:#e08a7a;"
+               "--radius:12px;"
+               "color-scheme:dark;";
     }
     const std::string gs = sanitize_hex_color(s.challenge_theme_gradient_start, "#0a0908");
     const std::string ge = sanitize_hex_color(s.challenge_theme_gradient_end, "#0e0d0b");
@@ -1634,12 +1709,16 @@ static std::string challenge_theme_css_vars(const Settings& s, int type) {
            "--bg2:" + ge + ";"
            "--card:#12110f;"
            "--line:rgba(242,238,230,.16);"
+           "--line-strong:rgba(242,238,230,.3);"
            "--text:#f2eee6;"
            "--muted:#b0aaa0;"
+           "--dim:#948e84;"
            "--acc:" + ac + ";"
+           "--acc-ink:#0a0908;"
            "--acc2:" + ac + ";"
-           "--err:#f87171;"
-           "--radius:10px;";
+           "--err:#e08a7a;"
+           "--radius:12px;"
+           "color-scheme:dark;";
 }
 
 static void apply_challenge_profile_tuning(
@@ -1878,36 +1957,69 @@ static std::string read_cookie(const std::string& cookie_hdr, const std::string&
     return "";
 }
 
+static std::atomic<std::time_t> g_last_nonce_cleanup{0};
+static std::atomic<std::time_t> g_last_session_cleanup{0};
+
+static void prune_nonce_capacity_locked(std::time_t now) {
+    if (g_nonce_map.size() <= kMaxNonceRecords) return;
+    const std::size_t target = kMaxNonceRecords * 9 / 10;
+    if (target >= g_nonce_map.size()) return;
+    std::vector<std::pair<std::time_t, std::string>> rows;
+    rows.reserve(g_nonce_map.size());
+    for (const auto& kv : g_nonce_map) rows.push_back({kv.second.exp <= now ? 0 : kv.second.exp, kv.first});
+    const std::size_t remove_count = rows.size() - target;
+    std::partial_sort(rows.begin(), rows.begin() + static_cast<std::ptrdiff_t>(remove_count), rows.end(),
+        [](const std::pair<std::time_t, std::string>& a, const std::pair<std::time_t, std::string>& b) {
+            if (a.first != b.first) return a.first < b.first;
+            return a.second < b.second;
+        });
+    for (std::size_t i = 0; i < remove_count; ++i) g_nonce_map.erase(rows[i].second);
+}
+
+static void prune_session_capacity_locked(std::time_t now) {
+    if (g_ip_session_map.size() <= kMaxSessionRecords) return;
+    const std::size_t target = kMaxSessionRecords * 9 / 10;
+    if (target >= g_ip_session_map.size()) return;
+    std::vector<std::pair<std::time_t, std::string>> rows;
+    rows.reserve(g_ip_session_map.size());
+    for (const auto& kv : g_ip_session_map) rows.push_back({kv.second.exp <= now ? 0 : kv.second.exp, kv.first});
+    const std::size_t remove_count = rows.size() - target;
+    std::partial_sort(rows.begin(), rows.begin() + static_cast<std::ptrdiff_t>(remove_count), rows.end(),
+        [](const std::pair<std::time_t, std::string>& a, const std::pair<std::time_t, std::string>& b) {
+            if (a.first != b.first) return a.first < b.first;
+            return a.second < b.second;
+        });
+    for (std::size_t i = 0; i < remove_count; ++i) g_ip_session_map.erase(rows[i].second);
+}
+
 static void cleanup_nonce_map() {
-    std::time_t now = std::time(nullptr);
+    const std::time_t now = std::time(nullptr);
+    const std::time_t last = g_last_nonce_cleanup.load(std::memory_order_relaxed);
+    if (last != 0 && now - last < 30) return;
     std::lock_guard<std::mutex> lock(g_nonce_mu);
+    const std::time_t recheck = g_last_nonce_cleanup.load(std::memory_order_relaxed);
+    if (recheck != 0 && now - recheck < 30) return;
+    g_last_nonce_cleanup.store(now, std::memory_order_relaxed);
     for (auto it = g_nonce_map.begin(); it != g_nonce_map.end();) {
         if (it->second.exp <= now) it = g_nonce_map.erase(it);
         else ++it;
     }
-    while (g_nonce_map.size() > kMaxNonceRecords) {
-        auto oldest = g_nonce_map.begin();
-        for (auto it = g_nonce_map.begin(); it != g_nonce_map.end(); ++it) {
-            if (it->second.issued_at < oldest->second.issued_at) oldest = it;
-        }
-        g_nonce_map.erase(oldest);
-    }
+    prune_nonce_capacity_locked(now);
 }
 
 static void cleanup_session_map() {
-    std::time_t now = std::time(nullptr);
+    const std::time_t now = std::time(nullptr);
+    const std::time_t last = g_last_session_cleanup.load(std::memory_order_relaxed);
+    if (last != 0 && now - last < 30) return;
     std::lock_guard<std::mutex> lock(g_session_mu);
+    const std::time_t recheck = g_last_session_cleanup.load(std::memory_order_relaxed);
+    if (recheck != 0 && now - recheck < 30) return;
+    g_last_session_cleanup.store(now, std::memory_order_relaxed);
     for (auto it = g_ip_session_map.begin(); it != g_ip_session_map.end();) {
         if (it->second.exp <= now) it = g_ip_session_map.erase(it);
         else ++it;
     }
-    while (g_ip_session_map.size() > kMaxSessionRecords) {
-        auto oldest = g_ip_session_map.begin();
-        for (auto it = g_ip_session_map.begin(); it != g_ip_session_map.end(); ++it) {
-            if (it->second.exp < oldest->second.exp) oldest = it;
-        }
-        g_ip_session_map.erase(oldest);
-    }
+    prune_session_capacity_locked(now);
 }
 
 static int json_int_or(const json& j, const std::string& key, int fallback = 0) {
@@ -1937,19 +2049,15 @@ static bool behavior_pass(const json& behavior, const NonceRec& rec) {
     const int server_age_ms = rec.issued_at > 0 ? static_cast<int>(std::max<std::time_t>(0, now - rec.issued_at) * 1000) : 0;
     const int effective_ms = std::max(duration_ms, server_age_ms);
     int min_ms = std::max(1000, rec.min_connection_ms);
-    // Once click handshake is verified, keep behavior gate light to avoid blocking legit users.
     if (rec.click_verified) {
         min_ms = 300;
     }
     if (effective_ms < min_ms) return false;
+    if (rec.click_verified) return pointer_moves >= 1 || touch_moves >= 1 || scroll_count >= 1 || key_count >= 1;
 
-    if (rec.click_verified) {
-        return true;
-    }
-
-    const bool pointer_ok = (pointer_moves >= 2 && pointer_distance >= 60 && pointer_dir_changes >= 1);
+    const bool pointer_ok = (pointer_moves >= 2 && pointer_distance >= 30 && (pointer_dir_changes >= 1 || pointer_moves >= 4));
     const bool touch_ok = (touch_moves >= 1);
-    const bool fallback_ok = (scroll_count >= 1 || key_count >= 1 || pointer_moves >= 1);
+    const bool fallback_ok = (scroll_count >= 1 || key_count >= 1 || pointer_moves >= 2);
     return pointer_ok || touch_ok || fallback_ok;
 }
 
@@ -2105,7 +2213,7 @@ static bool pattern_pass(const json& pattern, const NonceRec& rec) {
 
     if (pattern.contains("clicked_nodes") && pattern["clicked_nodes"].is_array()) {
         const json& arr = pattern["clicked_nodes"];
-        if (arr.size() < expected.size() || arr.size() > expected.size() + 8) return false;
+        if (arr.size() < expected.size() || arr.size() > expected.size() + 2) return false;
         std::vector<int> got;
         got.reserve(arr.size());
         for (const auto& v : arr) {
@@ -2114,21 +2222,13 @@ static bool pattern_pass(const json& pattern, const NonceRec& rec) {
             if (n < 1 || n > 9) return false;
             got.push_back(n - 1);
         }
-        for (std::size_t k = 1; k < got.size(); ++k) {
-            if (got[k] == got[k - 1]) return false;
-            if (k >= 2 && got[k] == got[k - 2]) return false; // reject A-B-A bounce (e.g. 5-6-5)
-        }
-        std::size_t i = 0;
+        std::vector<int> deduped;
+        deduped.reserve(got.size());
         for (int v : got) {
-            if (i < expected.size() && v == expected[i]) {
-                i++;
-                continue;
-            }
-            if (i > 0 && v == expected[i - 1]) continue;
-            // Tolerate accidental extra taps; only enforce ordered subsequence.
-            continue;
+            if (deduped.empty() || deduped.back() != v) deduped.push_back(v);
         }
-        return i == expected.size();
+        if (deduped.size() != expected.size()) return false;
+        return deduped == expected;
     }
 
     if (!pattern.contains("trace") || !pattern["trace"].is_array()) return false;
@@ -2192,22 +2292,13 @@ static bool pattern_pass(const json& pattern, const NonceRec& rec) {
     }
     if (travel < 60.0) return false;
     if (visited.size() < expected.size()) return false;
-    for (std::size_t k = 2; k < visited.size(); ++k) {
-        if (visited[k] == visited[k - 2]) return false; // reject ambiguous A-B-A bounce from pointer trace
-    }
-    std::size_t i = 0;
+    std::vector<int> deduped;
+    deduped.reserve(visited.size());
     for (int v : visited) {
-        if (i < expected.size() && v == expected[i]) {
-            i++;
-            continue;
-        }
-        if (i > 0 && v == expected[i - 1]) {
-            continue; // tolerate duplicate hovering on current target node
-        }
-        // Tolerate noisy pointer traces around the target nodes.
-        continue;
+        if (deduped.empty() || deduped.back() != v) deduped.push_back(v);
     }
-    return i == expected.size();
+    if (deduped.size() != expected.size()) return false;
+    return deduped == expected;
 }
 
 static std::string pattern_hint_text(const std::vector<int>& nodes) {
@@ -2396,6 +2487,271 @@ static bool source_bucket_allow(const Settings& s, const std::string& ip, const 
     return cg_source_bucket_allow(key.c_str(), per_sec) != 0;
 }
 
+static std::string abuse_log_token(const std::string& value) {
+    std::string out;
+    out.reserve(value.size());
+    for (char c : value) {
+        if (std::isalnum(static_cast<unsigned char>(c)) || c == '.' || c == ':' || c == '_' || c == '-') out.push_back(c);
+        else out.push_back('-');
+    }
+    if (out.empty()) out = "unknown";
+    return out;
+}
+
+static void append_challenge_abuse_log(const Settings& s, const std::string& ip, const std::string& reason, int ban_sec) {
+    if (s.challenge_abuse_log.empty()) return;
+    const std::string safe_ip = abuse_log_token(ip);
+    const std::string safe_reason = abuse_log_token(reason);
+    std::lock_guard<std::mutex> lock(g_abuse_log_mu);
+    FILE* fp = std::fopen(s.challenge_abuse_log.c_str(), "a");
+    if (!fp) return;
+    const std::time_t now = std::time(nullptr);
+    std::tm tm_utc{};
+    gmtime_r(&now, &tm_utc);
+    char ts[32];
+    std::strftime(ts, sizeof(ts), "%Y-%m-%d %H:%M:%S", &tm_utc);
+    std::fprintf(fp, "[%s] action=ban reason=challenge-abuse ip=%s duration=%d detail=%s\n", ts, safe_ip.c_str(), ban_sec, safe_reason.c_str());
+    std::fclose(fp);
+}
+
+static std::atomic<std::time_t> g_last_abuse_cleanup{0};
+static constexpr std::size_t kMaxAbuseStateBytes = 4 * 1024 * 1024;
+
+static std::string abuse_key_for(const Settings& s, const std::string& ip) {
+    if (ip.find(':') != std::string::npos) {
+        std::string p = ip_prefix_of(ip, 32, s.session_ip_prefix_v6);
+        if (!p.empty()) return p;
+    }
+    return "v4:" + ip;
+}
+
+static void abuse_prune_capacity_locked(std::time_t now) {
+    if (g_abuse_map.size() <= kMaxAbuseRecords) return;
+    const std::size_t target = kMaxAbuseRecords * 9 / 10;
+    if (target >= g_abuse_map.size()) return;
+    struct Row {
+        bool banned;
+        std::time_t seen;
+        std::string key;
+    };
+    std::vector<Row> rows;
+    rows.reserve(g_abuse_map.size());
+    for (const auto& kv : g_abuse_map) {
+        rows.push_back({kv.second.banned_until > now, kv.second.last_seen, kv.first});
+    }
+    const std::size_t remove_count = rows.size() - target;
+    std::partial_sort(rows.begin(), rows.begin() + static_cast<std::ptrdiff_t>(remove_count), rows.end(),
+        [](const Row& a, const Row& b) {
+            if (a.banned != b.banned) return a.banned < b.banned;
+            if (a.seen != b.seen) return a.seen < b.seen;
+            return a.key < b.key;
+        });
+    for (std::size_t i = 0; i < remove_count; ++i) g_abuse_map.erase(rows[i].key);
+}
+
+static void persist_abuse_state_locked(const Settings& s) {
+    if (s.challenge_abuse_state_file.empty()) return;
+    const std::time_t now = std::time(nullptr);
+    const std::string tmp = s.challenge_abuse_state_file + ".tmp." + std::to_string(static_cast<long>(getpid()));
+    FILE* fp = fopen(tmp.c_str(), "wb");
+    if (!fp) return;
+    (void)fchmod(fileno(fp), 0600);
+    for (const auto& kv : g_abuse_map) {
+        const AbuseRec& rec = kv.second;
+        if (rec.banned_until <= now) continue;
+        fprintf(fp, "%s\t%lld\t%lld\t%d\n", kv.first.c_str(),
+            static_cast<long long>(rec.banned_until), static_cast<long long>(rec.last_ban), rec.ban_count);
+    }
+    if (fclose(fp) != 0) {
+        unlink(tmp.c_str());
+        return;
+    }
+    if (rename(tmp.c_str(), s.challenge_abuse_state_file.c_str()) != 0) unlink(tmp.c_str());
+}
+
+static void load_abuse_state(const Settings& s) {
+    if (s.challenge_abuse_state_file.empty()) return;
+    FILE* fp = fopen(s.challenge_abuse_state_file.c_str(), "rb");
+    if (!fp) return;
+    if (fseek(fp, 0, SEEK_END) != 0) { fclose(fp); return; }
+    const long fsize = ftell(fp);
+    if (fsize <= 0 || static_cast<unsigned long>(fsize) > kMaxAbuseStateBytes) { fclose(fp); return; }
+    rewind(fp);
+    std::string data(static_cast<std::size_t>(fsize), '\0');
+    const std::size_t got = fread(&data[0], 1, data.size(), fp);
+    fclose(fp);
+    data.resize(got);
+    const std::time_t now = std::time(nullptr);
+    std::lock_guard<std::mutex> lock(g_abuse_mu);
+    std::istringstream lines(data);
+    std::string line;
+    while (std::getline(lines, line)) {
+        if (g_abuse_map.size() >= kMaxAbuseRecords) break;
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        std::istringstream row(line);
+        std::string key, banned_s, last_s, count_s;
+        if (!std::getline(row, key, '\t') || !std::getline(row, banned_s, '\t') ||
+            !std::getline(row, last_s, '\t') || !std::getline(row, count_s, '\t')) continue;
+        if (key.size() < 4 || key.size() > 200 || (key.rfind("v4:", 0) != 0 && key.rfind("v6:", 0) != 0)) continue;
+        char* end = nullptr;
+        const long long banned = strtoll(banned_s.c_str(), &end, 10);
+        if (!end || *end != '\0' || banned <= static_cast<long long>(now)) continue;
+        const long long last = strtoll(last_s.c_str(), &end, 10);
+        if (!end || *end != '\0') continue;
+        const long count = strtol(count_s.c_str(), &end, 10);
+        if (!end || *end != '\0') continue;
+        AbuseRec& rec = g_abuse_map[key];
+        rec.banned_until = std::max(rec.banned_until, static_cast<std::time_t>(banned));
+        rec.last_ban = std::max(rec.last_ban, static_cast<std::time_t>(std::max<long long>(0, last)));
+        rec.ban_count = std::max(rec.ban_count, static_cast<int>(std::max<long>(1, std::min<long>(10, count))));
+        rec.last_seen = now;
+    }
+    g_last_abuse_cleanup.store(now, std::memory_order_relaxed);
+}
+
+static void cleanup_abuse_map() {
+    const std::time_t now = std::time(nullptr);
+    const std::time_t last = g_last_abuse_cleanup.load(std::memory_order_relaxed);
+    if (last != 0 && now - last < 60) return;
+    std::lock_guard<std::mutex> lock(g_abuse_mu);
+    const std::time_t recheck = g_last_abuse_cleanup.load(std::memory_order_relaxed);
+    if (recheck != 0 && now - recheck < 60) return;
+    g_last_abuse_cleanup.store(now, std::memory_order_relaxed);
+    for (auto it = g_abuse_map.begin(); it != g_abuse_map.end();) {
+        const std::time_t seen = it->second.last_seen > 0 ? it->second.last_seen :
+            std::max(it->second.window_start, std::max(it->second.new_window_start, it->second.last_ban));
+        if (it->second.banned_until <= now && now - seen > 3600) it = g_abuse_map.erase(it);
+        else ++it;
+    }
+    abuse_prune_capacity_locked(now);
+}
+
+static int abuse_ban_remaining(const Settings& s, const std::string& ip) {
+    const std::time_t now = std::time(nullptr);
+    const std::string key = abuse_key_for(s, ip);
+    std::lock_guard<std::mutex> lock(g_abuse_mu);
+    auto it = g_abuse_map.find(key);
+    if (it == g_abuse_map.end() || it->second.banned_until <= now) return 0;
+    it->second.last_seen = now;
+    return static_cast<int>(it->second.banned_until - now);
+}
+
+static int abuse_trigger_ban_locked(const Settings& s, AbuseRec& rec, std::time_t now) {
+    rec.ban_count = std::min(rec.ban_count + 1, 10);
+    long long duration = static_cast<long long>(s.challenge_abuse_ban_sec);
+    for (int i = 1; i < rec.ban_count && duration < s.challenge_abuse_max_ban_sec; ++i) duration *= 2;
+    if (duration > s.challenge_abuse_max_ban_sec) duration = s.challenge_abuse_max_ban_sec;
+    if (duration < s.challenge_abuse_ban_sec) duration = s.challenge_abuse_ban_sec;
+    rec.banned_until = now + static_cast<std::time_t>(duration);
+    rec.last_ban = now;
+    rec.last_seen = now;
+    persist_abuse_state_locked(s);
+    return static_cast<int>(duration);
+}
+
+static void abuse_decay_locked(const Settings& s, AbuseRec& rec, std::time_t now) {
+    if (rec.last_ban > 0 && now - rec.last_ban > std::max<std::time_t>(3600, static_cast<std::time_t>(s.challenge_abuse_window_sec) * 4)) {
+        rec.ban_count = 0;
+        rec.last_ban = 0;
+    }
+    if (rec.window_start == 0 || now - rec.window_start > s.challenge_abuse_window_sec) {
+        rec.window_start = now;
+        rec.failures = 0;
+    }
+}
+
+static int abuse_record_failure(const Settings& s, const std::string& ip, const std::string& reason) {
+    int ban_sec = 0;
+    int failures = 0;
+    {
+        const std::time_t now = std::time(nullptr);
+        const std::string key = abuse_key_for(s, ip);
+        std::lock_guard<std::mutex> lock(g_abuse_mu);
+        AbuseRec& rec = g_abuse_map[key];
+        rec.last_seen = now;
+        abuse_decay_locked(s, rec, now);
+        rec.failures++;
+        failures = rec.failures;
+        if (rec.failures >= s.challenge_abuse_fail_threshold && rec.banned_until <= now) {
+            ban_sec = abuse_trigger_ban_locked(s, rec, now);
+        }
+        abuse_prune_capacity_locked(now);
+    }
+    if (ban_sec > 0) {
+        append_challenge_abuse_log(s, ip, reason, ban_sec);
+        log_event_json("challenge_abuse_ban", {
+            {"ip", ip},
+            {"reason", reason},
+            {"ban_sec", ban_sec},
+            {"failures", failures},
+            {"node_id", s.node_id}
+        });
+    } else {
+        log_event_json("challenge_abuse_failure", {
+            {"ip", ip},
+            {"reason", reason},
+            {"failures", failures},
+            {"node_id", s.node_id}
+        });
+    }
+    return ban_sec;
+}
+
+static int abuse_note_new_issue(const Settings& s, const std::string& ip) {
+    int ban_sec = 0;
+    int new_count = 0;
+    {
+        const std::time_t now = std::time(nullptr);
+        const std::string key = abuse_key_for(s, ip);
+        std::lock_guard<std::mutex> lock(g_abuse_mu);
+        AbuseRec& rec = g_abuse_map[key];
+        rec.last_seen = now;
+        abuse_decay_locked(s, rec, now);
+        if (rec.new_window_start == 0 || now - rec.new_window_start >= 60) {
+            rec.new_window_start = now;
+            rec.new_count = 0;
+        }
+        rec.new_count++;
+        new_count = rec.new_count;
+        if (rec.new_count > s.challenge_new_limit_per_min && rec.banned_until <= now) {
+            ban_sec = abuse_trigger_ban_locked(s, rec, now);
+            rec.new_count = 0;
+        }
+        abuse_prune_capacity_locked(now);
+    }
+    if (ban_sec > 0) {
+        append_challenge_abuse_log(s, ip, "new_churn", ban_sec);
+        log_event_json("challenge_abuse_ban", {
+            {"ip", ip},
+            {"reason", "new_churn"},
+            {"ban_sec", ban_sec},
+            {"new_count", new_count},
+            {"node_id", s.node_id}
+        });
+    }
+    return ban_sec;
+}
+
+static int abuse_difficulty_bits(const Settings& s, const std::string& ip) {
+    const std::time_t now = std::time(nullptr);
+    const std::string key = abuse_key_for(s, ip);
+    std::lock_guard<std::mutex> lock(g_abuse_mu);
+    auto it = g_abuse_map.find(key);
+    if (it == g_abuse_map.end()) return 0;
+    const AbuseRec& rec = it->second;
+    int bits = 0;
+    if (rec.failures > 0 && rec.window_start > 0 && now - rec.window_start <= s.challenge_abuse_window_sec) bits++;
+    if (rec.failures > 0 && rec.window_start > 0 && now - rec.window_start <= s.challenge_abuse_window_sec &&
+        rec.failures * 2 >= s.challenge_abuse_fail_threshold) bits++;
+    if (rec.new_window_start > 0 && now - rec.new_window_start < 60 && rec.new_count > s.challenge_new_limit_per_min / 2) bits++;
+    return std::max(0, std::min(2, bits));
+}
+
+static void abuse_record_success(const Settings& s, const std::string& ip) {
+    std::lock_guard<std::mutex> lock(g_abuse_mu);
+    g_abuse_map.erase(abuse_key_for(s, ip));
+}
+
 static bool is_provider_range_ip(const Settings& s, const std::string& ip) {
     if (!s.provider_token_gate_enabled) return false;
     for (const auto& cidr : s.provider_token_cidrs) {
@@ -2551,6 +2907,7 @@ static bool verify_token(const Settings& s, const std::string& token, const std:
                     migrated.ua = ua_fp;
                     session_add_ip(migrated, ip);
                     g_ip_session_map[session_scope_key(ip, ua_fp)] = migrated;
+                    prune_session_capacity_locked(migrated.exp);
                     return true;
                 }
             }
@@ -2565,6 +2922,7 @@ static bool verify_token(const Settings& s, const std::string& token, const std:
             restored.ips.push_back(ip);
             restored.exp = static_cast<std::time_t>(exp);
             g_ip_session_map[session_scope_key(ip, ua_fp)] = restored;
+            prune_session_capacity_locked(restored.exp);
             return true;
         }
     } catch (...) {
@@ -2597,6 +2955,18 @@ static void send_response(int fd, int status, const std::string& status_text, co
     oss << "Content-Length: " << body.size() << "\r\n\r\n";
     if (!head_only) oss << body;
     send_raw(fd, oss.str());
+}
+
+static void send_challenge_banned(int fd, int retry_after, bool head_only) {
+    retry_after = std::max(1, retry_after);
+    json out;
+    out["ok"] = false;
+    out["error"] = "challenge_banned";
+    out["retry_after"] = retry_after;
+    send_response(fd, 429, "Too Many Requests", out.dump(), {
+        {"Content-Type", "application/json; charset=utf-8"},
+        {"Retry-After", std::to_string(retry_after)}
+    }, head_only);
 }
 
 static bool read_request(int fd, HttpRequest& req) {
@@ -2663,6 +3033,62 @@ static bool read_request(int fd, HttpRequest& req) {
     return true;
 }
 
+static size_t turnstile_write_cb(char* ptr, size_t size, size_t nmemb, void* userdata) {
+    std::string* out = static_cast<std::string*>(userdata);
+    const size_t n = size * nmemb;
+    if (out->size() + n > 65536) return 0;
+    out->append(ptr, n);
+    return n;
+}
+
+static bool verify_turnstile_token(const Settings& s, const std::string& token, const std::string& ip, const std::string& expected_hostname) {
+    if (token.empty() || token.size() > 4096 || s.turnstile_secret.empty()) return false;
+    static std::once_flag curl_once;
+    std::call_once(curl_once, []() { curl_global_init(CURL_GLOBAL_DEFAULT); });
+    CURL* curl = curl_easy_init();
+    if (!curl) return false;
+    std::string body;
+    auto add_field = [&](const char* name, const std::string& value) {
+        if (!body.empty()) body += "&";
+        body += name;
+        body += "=";
+        char* esc = curl_easy_escape(curl, value.c_str(), static_cast<int>(value.size()));
+        if (!esc) return;
+        body += esc;
+        curl_free(esc);
+    };
+    add_field("secret", s.turnstile_secret);
+    add_field("response", token);
+    add_field("remoteip", ip);
+    std::string response;
+    curl_easy_setopt(curl, CURLOPT_URL, s.turnstile_verify_url.c_str());
+    curl_easy_setopt(curl, CURLOPT_POST, 1L);
+    curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body.c_str());
+    curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, static_cast<long>(body.size()));
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, turnstile_write_cb);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 3L);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 5L);
+    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 0L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
+    const CURLcode rc = curl_easy_perform(curl);
+    long status_code = 0;
+    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status_code);
+    curl_easy_cleanup(curl);
+    if (rc != CURLE_OK || status_code != 200) return false;
+    try {
+        json j = json::parse(response);
+        if (!j.value("success", false)) return false;
+        if (j.value("action", std::string()) != "clearance") return false;
+        const std::string verified_host = hostname_only(j.value("hostname", std::string()));
+        return !verified_host.empty() && !expected_hostname.empty() && verified_host == expected_hostname;
+    } catch (...) {
+        return false;
+    }
+}
+
 static void handle_client(int fd, std::string remote_ip) {
     HttpRequest req;
     req.remote_ip = std::move(remote_ip);
@@ -2683,20 +3109,41 @@ static void handle_client(int fd, std::string remote_ip) {
     std::string ip = resolve_client_ip(req);
     std::string ua = req.headers.count("user-agent") ? req.headers["user-agent"] : "";
     std::string ua_fp = sha256_hex_24(ua_binding_material(ua));
+    auto record_abuse = [&](const std::string& reason) { abuse_record_failure(s, ip, reason); };
 
     cleanup_nonce_map();
     cleanup_session_map();
+    cleanup_abuse_map();
 
     const bool expensive_path =
         req.path == "/check" ||
         req.path == "/check-web" ||
+        req.path == "/page" ||
         req.path == "/new" ||
         req.path == "/click" ||
         req.path == "/verify-math" ||
         req.path == "/solve";
+    const bool challenge_flow_path =
+        req.path == "/page" ||
+        req.path == "/new" ||
+        req.path == "/click" ||
+        req.path == "/verify-math" ||
+        req.path == "/solve";
+    if (challenge_flow_path) {
+        const int retry_after = abuse_ban_remaining(s, ip);
+        if (retry_after > 0) {
+            send_challenge_banned(fd, retry_after, head_only);
+            close(fd);
+            return;
+        }
+    }
     if (expensive_path && !source_bucket_allow(s, ip, ua_fp, req.path, req.path == "/check" || req.path == "/check-web" ? 35 : 12)) {
-        log_event_json("rate_limited", {{"ip", ip}, {"path", req.path}, {"reason", "source_bucket"}});
-        send_response(fd, 429, "Too Many Requests", "{\"ok\":false,\"error\":\"rate_limited\"}", {{"Content-Type", "application/json; charset=utf-8"}, {"Retry-After", "1"}}, head_only);
+        const bool auth_subrequest = (req.path == "/check" || req.path == "/check-web");
+        log_event_json("rate_limited", {{"ip", ip}, {"path", req.path}, {"reason", auth_subrequest ? "source_bucket_auth" : "source_bucket"}});
+        send_response(fd, auth_subrequest ? 401 : 429,
+                      auth_subrequest ? "Unauthorized" : "Too Many Requests",
+                      "{\"ok\":false,\"error\":\"rate_limited\"}",
+                      {{"Content-Type", "application/json; charset=utf-8"}, {"Retry-After", "1"}}, head_only);
         close(fd);
         return;
     }
@@ -2875,7 +3322,37 @@ static void handle_client(int fd, std::string remote_ip) {
             return;
         }
         if (!ua_declared_browser(ua)) {
+            record_abuse("ua_invalid");
             send_response(fd, 401, "Unauthorized", "{\"ok\":false,\"error\":\"ua_invalid\"}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
+            close(fd);
+            return;
+        }
+        const int new_ban = abuse_note_new_issue(s, ip);
+        if (new_ban > 0) {
+            send_challenge_banned(fd, new_ban, head_only);
+            close(fd);
+            return;
+        }
+        if (!s.turnstile_site_key.empty() && !s.turnstile_secret.empty()) {
+            std::string nonce = random_nonce();
+            NonceRec rec;
+            rec.ip = ip;
+            rec.ua = ua_fp;
+            rec.turnstile_only = true;
+            rec.issued_at = std::time(nullptr);
+            rec.exp = rec.issued_at + 3600;
+            {
+                std::lock_guard<std::mutex> lock(g_nonce_mu);
+                g_nonce_map[nonce] = rec;
+                prune_nonce_capacity_locked(rec.exp);
+            }
+            json out;
+            out["ok"] = true;
+            out["nonce"] = nonce;
+            out["provider"] = "turnstile";
+            out["site_key"] = s.turnstile_site_key;
+            log_event_json("challenge_issued", {{"ip", ip}, {"node_id", s.node_id}, {"challenge_type", 0}, {"provider", "turnstile"}, {"nonce", nonce}});
+            send_response(fd, 200, "OK", out.dump(), {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
             close(fd);
             return;
         }
@@ -2915,6 +3392,7 @@ static void handle_client(int fd, std::string remote_ip) {
         int adaptive_pow_bits = s.pow_bits;
         if (hinted_hc >= 12) adaptive_pow_bits += 1;
         if (suspicious_low_power_hint) adaptive_pow_bits += 1;
+        adaptive_pow_bits += abuse_difficulty_bits(s, ip);
         adaptive_pow_bits = std::max(min_pow_bits, std::min(24, adaptive_pow_bits));
 
         int wait_min_ms = s.challenge_wait_min_ms;
@@ -2995,6 +3473,7 @@ static void handle_client(int fd, std::string remote_ip) {
             // Keep nonce valid longer to reduce false invalidation on mobile/slow interaction.
             rec.exp = std::time(nullptr) + 3600;
             g_nonce_map[nonce] = rec;
+            prune_nonce_capacity_locked(rec.exp);
         }
 
         json out;
@@ -3043,6 +3522,7 @@ static void handle_client(int fd, std::string remote_ip) {
             return;
         }
         if (nonce.empty()) {
+            record_abuse("nonce_invalid");
             send_response(fd, 401, "Unauthorized", "{\"ok\":false,\"error\":\"nonce_invalid\"}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
             close(fd);
             return;
@@ -3059,12 +3539,14 @@ static void handle_client(int fd, std::string remote_ip) {
             }
         }
         if (!found || rec.exp < std::time(nullptr)) {
+            record_abuse("nonce_invalid");
             send_response(fd, 401, "Unauthorized", "{\"ok\":false,\"error\":\"nonce_invalid\"}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
             close(fd);
             return;
         }
         if (rec.ua != ua_fp) {
             if (!rec.click_verified) {
+                record_abuse("fingerprint_mismatch");
                 send_response(fd, 401, "Unauthorized", "{\"ok\":false,\"error\":\"nonce_invalid\"}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
                 close(fd);
                 return;
@@ -3079,11 +3561,13 @@ static void handle_client(int fd, std::string remote_ip) {
         if (rec.ip != ip) {
             // Mobile/CDN paths can shift IP during the challenge window.
             if (!rec.click_verified) {
+                record_abuse("fingerprint_mismatch");
                 send_response(fd, 401, "Unauthorized", "{\"ok\":false,\"error\":\"nonce_invalid\"}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
                 close(fd);
                 return;
             }
             if (!ip_geo_similar(rec.ip, ip)) {
+                record_abuse("fingerprint_mismatch");
                 send_response(fd, 401, "Unauthorized", "{\"ok\":false,\"error\":\"nonce_invalid\"}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
                 close(fd);
                 return;
@@ -3096,6 +3580,7 @@ static void handle_client(int fd, std::string remote_ip) {
             }
         }
         if (rec.answer_key.empty() || !in.contains(rec.answer_key)) {
+            record_abuse("answer_key_invalid");
             send_response(fd, 401, "Unauthorized", "{\"ok\":false,\"error\":\"answer_key_invalid\"}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
             close(fd);
             return;
@@ -3120,6 +3605,8 @@ static void handle_client(int fd, std::string remote_ip) {
                     g_nonce_map.erase(it);
                 }
             }
+            if (exceeded) record_abuse("math_attempts_exceeded");
+            else record_abuse("answer_wrong");
             if (exceeded) {
                 json out = json::object();
                 out["ok"] = false;
@@ -3171,6 +3658,7 @@ static void handle_client(int fd, std::string remote_ip) {
             return;
         }
         if (nonce.empty() || click_value.empty()) {
+            record_abuse("click_invalid");
             send_response(fd, 401, "Unauthorized", "{\"ok\":false,\"error\":\"click_invalid\"}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
             close(fd);
             return;
@@ -3210,16 +3698,71 @@ static void handle_client(int fd, std::string remote_ip) {
             }
         }
         if (rate_limited) {
+            record_abuse("click_rate_limited");
             send_response(fd, 429, "Too Many Requests", "{\"ok\":false,\"error\":\"click_rate_limited\"}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
             close(fd);
             return;
         }
         if (!ok) {
+            record_abuse("click_invalid");
             send_response(fd, 401, "Unauthorized", "{\"ok\":false,\"error\":\"click_invalid\"}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
             close(fd);
             return;
         }
         send_response(fd, 200, "OK", "{\"ok\":true}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
+        close(fd);
+        return;
+    }
+
+    if (req.path == "/page" && (req.method == "GET" || req.method == "HEAD") &&
+        !s.turnstile_site_key.empty() && !s.turnstile_secret.empty()) {
+        if (!s.enabled) {
+            send_response(fd, 204, "No Content", "", {{"Cache-Control", "no-store"}}, head_only);
+            close(fd);
+            return;
+        }
+        std::map<std::string, std::string> q = parse_query(req.query);
+        std::string rd_raw = q.count("rd") ? q["rd"] : "/";
+        std::string rd;
+        if (!safe_redirect_path(rd_raw, rd)) rd = "/";
+        const std::string rd_js = js_single_quote_literal(rd);
+        const std::string theme_vars = challenge_theme_css_vars(s, 1);
+        std::string html =
+            "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+            "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+            "<meta name='color-scheme' content='dark'>"
+            "<title>Danex / Clearance</title><style>"
+            ":root{" + theme_vars + "}"
+            "*{box-sizing:border-box}html,body{height:100%}"
+            "body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--text);font-family:'IBM Plex Sans',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}"
+            ".card{width:min(460px,100%);border:1px solid var(--line);border-radius:var(--radius);background:var(--card);overflow:hidden}"
+            ".head{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}"
+            ".mark{display:grid;place-items:center;width:28px;height:28px;flex:0 0 28px;border:1px solid var(--line);border-radius:6px}.mark:before{content:'';width:8px;height:8px;border-radius:2px;background:var(--acc)}"
+            ".brand{display:flex;flex-direction:column;gap:2px;min-width:0}"
+            ".eyebrow{display:block;font-size:12px;line-height:16px;color:var(--dim)}.title{display:block;font-size:15px;line-height:20px;font-weight:500}"
+            ".body{padding:24px}"
+            "h1{margin:0 0 8px;font-size:20px;font-weight:500;line-height:1.3}.sub{margin:0 0 24px;font-size:14px;line-height:1.6;color:var(--muted)}"
+            "#ts{display:flex;min-height:65px}"
+            "#msg{min-height:20px;margin:16px 0 0;font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--muted)}"
+            "</style></head><body><main class='card'>"
+            "<header class='head'><span class='mark' aria-hidden='true'></span><span class='brand'><span class='eyebrow'>Danex / Access control</span><span class='title'>Clearance</span></span></header>"
+            "<section class='body'><h1>Verify you are human</h1><p class='sub'>Complete the quick check to continue.</p>"
+            "<div id='ts'></div><p id='msg' role='status'>Loading check...</p></section></main>"
+            "<script>const RD='" + rd_js + "';let widget=null,nonce='',busy=false;"
+            "function msg(t){document.getElementById('msg').textContent=t}"
+            "async function pass(token){if(busy||!nonce)return;busy=true;msg('Verifying...');"
+            "try{const r=await fetch('/__pteroprotect/challenge/solve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nonce:nonce,turnstile_token:token,rd:RD})});"
+            "const j=await r.json();if(j.ok){location.replace(RD);return;}"
+            "msg('Verification failed. Please try again.');if(widget!==null&&window.turnstile)window.turnstile.reset(widget);}"
+            "catch(e){msg('Verification failed. Please try again.');if(widget!==null&&window.turnstile)window.turnstile.reset(widget);}busy=false;}"
+            "async function boot(){try{const r=await fetch('/__pteroprotect/challenge/new',{cache:'no-store'});"
+            "const j=await r.json();if(!j.ok||!j.nonce||!j.site_key)throw new Error('unavailable');"
+            "nonce=j.nonce;msg('');widget=window.turnstile.render('#ts',{sitekey:j.site_key,action:'clearance',theme:'dark',callback:pass,'error-callback':function(){msg('Check failed. Reload and try again.')}});}"
+            "catch(e){msg('Could not start the human check. Reload and try again.');}}"
+            "window.onTurnstileLoad=boot;</script>"
+            "<script src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad' async defer onerror=\"document.getElementById('msg').textContent='Could not load the CAPTCHA. Check your connection and reload.'\"></script>"
+            "</body></html>";
+        send_response(fd, 200, "OK", html, {{"Content-Type", "text/html; charset=utf-8"}}, head_only);
         close(fd);
         return;
     }
@@ -3246,63 +3789,70 @@ static void handle_client(int fd, std::string remote_ip) {
             "<style>"
             ":root{" + challenge_theme_vars + "}"
             "*{box-sizing:border-box}html,body{height:100%}"
-            "body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:20px;background:var(--bg);color:var(--text);font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}"
-            ".shell{width:min(980px,calc(100vw - 32px))}"
-            ".card{display:flex;flex-direction:column;max-height:calc(100dvh - 40px);overflow:hidden;border:1px solid var(--line);border-radius:var(--radius);background:var(--card)}"
-            ".head{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}"
+            "body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--text);font-family:'IBM Plex Sans',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}"
+            ".shell{width:min(1000px,calc(100vw - 48px))}"
+            ".card{display:flex;flex-direction:column;max-height:calc(100dvh - 48px);overflow:hidden;border:1px solid var(--line);border-radius:var(--radius);background:var(--card)}"
+            ".head{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}"
             ".mark{display:grid;place-items:center;width:28px;height:28px;flex:0 0 28px;border:1px solid var(--line);border-radius:6px}.mark:before{content:'';width:8px;height:8px;border-radius:2px;background:var(--acc)}"
-            ".brand{display:flex;flex-direction:column;gap:3px;min-width:0}"
-            ".eyebrow{font-size:11px;color:var(--muted)}"
-            ".title{font-size:15px;font-weight:600;color:var(--text)}"
+            ".brand{display:flex;flex-direction:column;gap:2px;min-width:0}"
+            ".eyebrow{font-size:12px;line-height:16px;color:var(--dim)}"
+            ".title{font-size:15px;line-height:20px;font-weight:500;color:var(--text)}"
             ".meta{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}"
-            ".chip{display:inline-flex;align-items:center;height:24px;padding:0 9px;border:1px solid var(--line);border-radius:6px;font:11px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--muted);white-space:nowrap}"
-            ".body{min-height:0;flex:1 1 auto;overflow:auto;padding:18px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}"
-            ".grid{display:grid;grid-template-columns:160px minmax(0,1fr);gap:18px;min-height:0}"
+            ".chip{display:inline-flex;align-items:center;height:24px;padding:0 8px;border:1px solid var(--line);border-radius:6px;font:500 11px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}"
+            ".body{min-height:0;flex:1 1 auto;overflow:auto;padding:24px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}"
+            ".grid{display:grid;grid-template-columns:168px minmax(0,1fr);gap:24px;min-height:0}"
             ".rail{display:flex;flex-direction:column;min-width:0}"
-            ".rail-label{display:block;margin-bottom:8px;font-size:11px;color:var(--muted)}"
-            ".tabs{display:flex;flex-direction:column;gap:2px;position:sticky;top:0}"
-            ".tab{display:flex;align-items:baseline;gap:8px;padding:9px 10px;border:1px solid transparent;border-radius:6px;color:var(--muted)}"
-            ".tab b{font:11px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:500;color:var(--muted)}"
+            ".rail-label{display:block;margin-bottom:8px;font-size:12px;line-height:16px;color:var(--dim)}"
+            ".tabs{display:flex;flex-direction:column;gap:4px;position:sticky;top:0}"
+            ".tab{display:flex;align-items:baseline;gap:8px;padding:8px 10px;border:1px solid transparent;border-radius:6px;color:var(--muted)}"
+            ".tab b{font:500 11px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;color:var(--dim)}"
             ".tab span{font-size:12px}"
             ".tab.on{color:var(--text);border-color:var(--line);background:rgba(242,238,230,.05)}"
             ".tab.on b{color:var(--text)}"
-            ".rail-note{margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--line);font-size:12px;line-height:1.6;color:var(--muted)}"
+            ".rail-note{margin:16px 0 0;padding:16px 0 0;border-top:1px solid var(--line);font-size:12px;line-height:1.6;color:var(--dim)}"
             ".body::-webkit-scrollbar{width:8px}.body::-webkit-scrollbar-track{background:transparent}.body::-webkit-scrollbar-thumb{background:rgba(242,238,230,.16);border:2px solid transparent;border-radius:99px;background-clip:padding-box}.body{scrollbar-width:thin;scrollbar-color:rgba(242,238,230,.18) transparent}"
             ".monitor{min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:var(--bg2)}"
             ".monitor-top{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--line)}"
-            ".monitor-top span{min-width:0;padding:10px 12px;font-size:11px;color:var(--muted)}"
+            ".monitor-top span{min-width:0;padding:12px 16px;font-size:12px;line-height:16px;color:var(--dim)}"
             ".monitor-top span+span{border-left:1px solid var(--line)}"
-            ".monitor-top b{display:block;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:12px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:500;color:var(--text)}"
+            ".monitor-top b{display:block;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;color:var(--text)}"
             "#ctimer{color:var(--acc)}"
-            ".pane{display:none;padding:18px}.pane.on{display:block}"
-            ".connbox{position:relative;display:flex;flex-direction:column;justify-content:center;min-height:280px;overflow:hidden;padding:20px 20px 72px;border:1px solid var(--line);border-radius:8px}"
+            ".pane{display:none;padding:24px}.pane.on{display:block}"
+            ".connbox{position:relative;display:flex;flex-direction:column;justify-content:center;min-height:280px;overflow:hidden;padding:24px 24px 80px;border:1px solid var(--line);border-radius:8px}"
             ".scan{display:none}"
             ".q{position:relative;margin:0 0 8px;font-size:13px;line-height:1.6;color:var(--muted)}"
-            ".timer{position:relative;margin:18px 0 8px;font:500 clamp(36px,6vw,52px)/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--text);font-variant-numeric:tabular-nums}"
-            ".human-wrap{position:absolute;left:20px;bottom:16px;z-index:3}"
-            "#human_btn{min-width:170px;height:36px;padding:0 14px;border:1px solid var(--acc);border-radius:7px;background:var(--acc);color:#0a0908;font:600 12px/1 ui-sans-serif,system-ui,sans-serif;box-shadow:none}"
-            "#human_btn:disabled{opacity:1;cursor:not-allowed;background:transparent;color:var(--muted);border-color:var(--line)}"
-            "button{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 14px;border:1px solid var(--acc);border-radius:7px;background:var(--acc);color:#0a0908;font:600 12px/1 ui-sans-serif,system-ui,sans-serif;cursor:pointer}"
+            ".timer{position:relative;margin:16px 0 8px;font:500 clamp(36px,6vw,52px)/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:-.02em;color:var(--text);font-variant-numeric:tabular-nums}"
+            ".human-wrap{position:absolute;left:24px;bottom:20px;z-index:3}"
+            "#human_btn{min-width:176px;height:40px;padding:0 16px;border:1px solid var(--acc);border-radius:8px;background:var(--acc);color:var(--acc-ink);font:500 13px/1 'IBM Plex Sans',ui-sans-serif,system-ui,sans-serif;box-shadow:none}"
+            "#human_btn:hover{background:#f7f3ec;border-color:#f7f3ec}"
+            "#human_btn:disabled:hover{background:transparent;border-color:var(--line)}"
+            "#human_btn:disabled{opacity:1;cursor:not-allowed;background:transparent;color:var(--dim);border-color:var(--line)}"
+            "button{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 16px;border:1px solid var(--acc);border-radius:8px;background:var(--acc);color:var(--acc-ink);font:500 13px/1 'IBM Plex Sans',ui-sans-serif,system-ui,sans-serif;cursor:pointer;transition:background-color .16s cubic-bezier(.22,1,.36,1),border-color .16s cubic-bezier(.22,1,.36,1),color .16s cubic-bezier(.22,1,.36,1),opacity .16s cubic-bezier(.22,1,.36,1)}"
+            "button:hover{background:#f7f3ec;border-color:#f7f3ec}"
             "button:disabled{opacity:.45;cursor:not-allowed}"
+            "button:disabled:hover{background:var(--acc);border-color:var(--acc)}"
             "button.secondary{border-color:var(--line);background:transparent;color:var(--text)}"
-            "input{min-width:0;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:7px;background:rgba(242,238,230,.03);color:var(--text);font:13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;outline:none}"
-            "input::placeholder{color:var(--muted)}input:focus{border-color:var(--acc)}"
-            ".phase-ind{display:inline-flex;align-items:center;gap:6px;margin:0 0 8px;font-size:12px;color:var(--muted)}"
+            "button.secondary:hover{background:rgba(242,238,230,.06);border-color:var(--line-strong)}"
+            "button.secondary:disabled:hover{background:transparent;border-color:var(--line)}"
+            "button:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid var(--acc);outline-offset:2px}"
+            "input{min-width:0;height:40px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:rgba(242,238,230,.03);color:var(--text);font:13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;outline:none;transition:border-color .16s cubic-bezier(.22,1,.36,1)}"
+            "input::placeholder{color:var(--dim)}input:focus{border-color:var(--acc)}"
+            ".phase-ind{display:inline-flex;align-items:center;gap:6px;margin:0 0 8px;font-size:12px;line-height:16px;color:var(--dim)}"
             ".phase-ind:before{content:'';width:5px;height:5px;border-radius:50%;background:var(--acc)}"
             ".phase-ind.p1,.phase-ind.p2{color:var(--text)}"
-            ".qa{position:relative;margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:6px;background:rgba(242,238,230,.03);font:13px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--text);white-space:pre-wrap;word-break:break-word}"
-            ".pat{display:none;margin:0 0 12px;padding:12px;border:1px solid var(--line);border-radius:8px}"
-            ".pat canvas{display:block;width:100%;max-width:320px;aspect-ratio:1/1;margin:0 auto;border:1px solid var(--line);border-radius:6px;background:var(--bg);touch-action:none;cursor:pointer}"
-            ".row{display:flex;align-items:stretch;gap:8px;margin-top:10px}.row input{flex:1}"
+            ".qa{position:relative;margin:0 0 16px;padding:12px 16px;border:1px solid var(--line);border-radius:8px;background:rgba(242,238,230,.03);font:13px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--text);white-space:pre-wrap;word-break:break-word}"
+            ".pat{display:none;margin:0 0 16px;padding:12px;border:1px solid var(--line);border-radius:8px}"
+            ".pat canvas{display:block;width:100%;max-width:320px;aspect-ratio:1/1;margin:0 auto;border:1px solid var(--line);border-radius:8px;background:var(--bg);touch-action:none;cursor:pointer}"
+            ".row{display:flex;align-items:stretch;gap:8px;margin-top:12px}.row input{flex:1}"
             ".command-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}"
-            ".hint{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:12px;line-height:1.6;color:var(--muted)}"
-            ".status,.err{min-height:36px;margin:12px 0 0;padding:9px 11px;border:1px solid var(--line);border-radius:6px;background:rgba(242,238,230,.03);font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;word-break:break-word}"
+            ".hint{margin:16px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:12px;line-height:1.6;color:var(--dim)}"
+            ".status,.err{min-height:36px;margin:16px 0 0;padding:12px 16px;border:1px solid var(--line);border-radius:8px;background:rgba(242,238,230,.03);font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;word-break:break-word}"
             ".status{color:var(--muted)}.status:empty{display:none}"
-            ".err{display:none;color:var(--err);border-color:rgba(248,113,113,.28)}"
-            "@media(max-width:760px){body{padding:12px}.shell{width:calc(100vw - 24px)}.card{max-height:calc(100dvh - 24px)}.body{padding:14px}.grid{grid-template-columns:1fr;gap:12px}.rail{display:block}.rail-label,.rail-note{display:none}.tabs{flex-direction:row;gap:6px;position:static}.tab{flex:1;justify-content:center;padding:9px 8px}.monitor-top{grid-template-columns:1fr 1fr}.monitor-top span:nth-child(3){grid-column:1/-1;border-left:0;border-top:1px solid var(--line)}.pane{padding:14px}.connbox{min-height:260px;padding:16px 16px 68px}.human-wrap{left:16px;bottom:14px}.timer{font-size:38px}}"
-            "@media(max-width:520px){body{padding:8px}.shell{width:calc(100vw - 16px)}.card{max-height:calc(100dvh - 16px)}.head{padding:12px}.meta .chip:last-child{display:none}.body{padding:12px}.monitor-top{grid-template-columns:1fr}.monitor-top span+span{border-left:0;border-top:1px solid var(--line)}.row{flex-direction:column}button{width:100%}.command-bar{grid-template-columns:1fr}#human_btn{width:auto;min-width:170px}.timer{font-size:34px}}"
+            ".err{display:none;color:var(--err);border-color:rgba(224,138,122,.32)}"
+            "@media(max-width:760px){body{padding:16px}.shell{width:calc(100vw - 32px)}.card{max-height:calc(100dvh - 32px)}.body{padding:16px}.grid{grid-template-columns:1fr;gap:16px}.rail{display:block}.rail-label,.rail-note{display:none}.tabs{flex-direction:row;gap:4px;position:static}.tab{flex:1;justify-content:center;padding:10px 8px}.monitor-top{grid-template-columns:1fr 1fr}.monitor-top span:nth-child(3){grid-column:1/-1;border-left:0;border-top:1px solid var(--line)}.pane{padding:16px}.connbox{min-height:260px;padding:16px 16px 76px}.human-wrap{left:16px;bottom:16px}.timer{font-size:38px}}"
+            "@media(max-width:520px){body{padding:8px}.shell{width:calc(100vw - 16px)}.card{max-height:calc(100dvh - 16px)}.head{padding:12px 16px}.meta .chip:last-child{display:none}.body{padding:12px}.monitor-top{grid-template-columns:1fr}.monitor-top span+span{border-left:0;border-top:1px solid var(--line)}.row{flex-direction:column}button,input{min-height:44px}button{width:100%}.command-bar{grid-template-columns:1fr}#human_btn{width:auto;min-width:176px}.timer{font-size:34px}}"
             "</style></head><body><div class='shell'><div class='card'>"
-            "<header class='head'><span class='mark' aria-hidden='true'></span><span class='brand'><span class='eyebrow'>Danex / Access Control</span><span class='title'>Clearance</span></span><span class='meta'><span class='chip'>Type #" + std::to_string(challenge_type) + "</span></span></header>"
+            "<header class='head'><span class='mark' aria-hidden='true'></span><span class='brand'><span class='eyebrow'>Danex / Access control</span><span class='title'>Clearance</span></span><span class='meta'><span class='chip'>Type #" + std::to_string(challenge_type) + "</span></span></header>"
             "<div class='body'><div class='grid'><aside class='rail'><span class='rail-label'>Sequence</span><div class='tabs'><div class='tab on' id='tab_conn'><b>01</b><span>Handshake</span></div><div class='tab' id='tab_chal'><b>02</b><span>Verify</span></div></div><p class='rail-note'>Session bound to IP and user agent. Clearance expires automatically.</p></aside>"
             "<section class='monitor'><div class='monitor-top'><span>Session<b id='ctimer'>WAIT</b></span><span>Mode<b>Adaptive</b></span><span>Clearance<b>30 min</b></span></div>"
             "<div class='pane on' id='pane_conn'><div class='connbox' id='connbox'><span class='scan' aria-hidden='true'></span><p class='q'>Connection integrity check.</p><div class='timer' aria-hidden='true'>SYNC</div><p class='q'>Open the manual challenge when the handshake completes.</p><div class='human-wrap' id='human_wrap'><button id='human_btn' type='button' disabled>Preparing challenge...</button></div></div></div>"
@@ -3323,8 +3873,11 @@ static void handle_client(int fd, std::string remote_ip) {
             "function hasLeadingZeroBits(hex,bits){if(bits<=0)return true;const n=Math.floor(bits/4),r=bits%4;for(let i=0;i<n;i++){if(hex[i]!=='0')return false;}if(r===0)return true;const v=parseInt(hex[n]||'f',16);if(Number.isNaN(v))return false;return v<(1<<(4-r));}"
             "async function solvePow(nonce,salt,bits,memMb,cpuLvl){if(!nonce||!salt)throw new Error('pow_invalid');const start=Date.now();const n=navigator||{};const hc=Math.max(1,Math.min(64,Number(n.hardwareConcurrency||2)));const mobile=((Number(n.maxTouchPoints||0)>0)||/android|iphone|ipad|ipod|mobile/i.test(String(n.userAgent||'')));const cpuLevel=Math.max(1,Math.min(8,Number(cpuLvl||4)));const baseBatch=(hc<=2?48:(hc<=4?84:(hc<=6?132:220)));const batch=mobile?Math.max(28,Math.floor(baseBatch*0.72)):baseBatch;const sleepBase=(hc<=2?8:(hc<=4?5:(hc<=6?2:1)));const sleepMs=Math.max(0,sleepBase-Math.floor(cpuLevel/2))+(mobile?1:0);let targetMb=Math.max(8,Math.min(mobile?64:192,Number(memMb||48)));let memBytes=Math.max(8*1024*1024,Math.floor(targetMb*1024*1024));let mem=null;while(memBytes>=8*1024*1024){try{mem=new Uint8Array(memBytes);break;}catch(_e){memBytes=Math.floor(memBytes/2);}}if(!mem)throw new Error('pow_mem_alloc_failed');const stride=4096;for(let i=0;i<mem.length;i+=stride){mem[i]=(i^bits)&255;}const touchPerIter=(hc<=2?2:(hc<=4?3:4))+cpuLevel;const cpuMixRounds=(cpuLevel*6)+(hc>=8?4:0);let mix=bits&255;let c=0;while(c<200000000){let idx=((c*1103515245)^(mix*2654435761))>>>0;if(mem.length>0){for(let t=0;t<touchPerIter;t++){idx=(idx+4099+((mix+13*t)&255))%mem.length;const v=mem[idx];mix=(mix+v+c+t)&255;mem[idx]=mix^((idx>>>5)&255);}for(let r=0;r<cpuMixRounds;r++){mix=(mix*33+r+c)&255;idx=(idx+mix+17+r)%mem.length;mem[idx]=(mem[idx]^mix^r)&255;}}const h=await sha256Hex(nonce+'|'+salt+'|'+String(c));if(hasLeadingZeroBits(h,bits)){return{counter:c,hash:h,ms:Date.now()-start,mem_mb:Math.floor(mem.length/1048576),cpu_level:cpuLevel};}c++;if((c%batch)===0){await new Promise(r=>setTimeout(r,sleepMs));}}throw new Error('pow_timeout');}"
             "function trackPointer(x,y){if(px!==null&&py!==null){const dx=x-px,dy=y-py;pd+=Math.hypot(dx,dy);pm++;if((pvx!==0||pvy!==0)&&((dx*pvx+dy*pvy)<-4))pdc++;pvx=dx;pvy=dy;}px=x;py=y;}"
-            "window.addEventListener('mousemove',e=>trackPointer(e.clientX,e.clientY),{passive:true});"
-            "window.addEventListener('touchmove',e=>{const t=e.touches&&e.touches[0];if(!t)return;tm++;trackPointer(t.clientX,t.clientY);},{passive:true});"
+            "window.addEventListener('pointermove',e=>trackPointer(e.clientX,e.clientY),{passive:true});"
+            "window.addEventListener('pointerdown',e=>trackPointer(e.clientX,e.clientY),{passive:true});"
+            "window.addEventListener('mousemove',e=>{if(!window.PointerEvent)trackPointer(e.clientX,e.clientY);},{passive:true});"
+            "window.addEventListener(\'touchstart\',e=>{tm++;},{passive:true});"
+            "window.addEventListener(\'touchmove\',e=>{const t=e.touches&&e.touches[0];if(!t)return;tm++;trackPointer(t.clientX,t.clientY);},{passive:true});"
             "window.addEventListener('scroll',()=>{sc++;},{passive:true});"
             "window.addEventListener('keydown',()=>{kc++;});"
             "function behavior(){return{duration_ms:Date.now()-started,pointer_moves:pm,pointer_distance:Math.round(pd),pointer_dir_changes:pdc,touch_moves:tm,scroll_count:sc,key_count:kc};}"
@@ -3332,10 +3885,10 @@ static void handle_client(int fd, std::string remote_ip) {
             "function registerChallengeClick(){const now=Date.now();if(now-clickLastMark<35)return false;clickLastMark=now;clickSamples.push(now);while(clickSamples.length&&now-clickSamples[0]>1000)clickSamples.shift();if(clickSamples.length>CLICK_LIMIT_PER_SEC){return resetToConnectionRateLimited();}return false;}"
             "const registerGlobalClickWatch=()=>{const hit=()=>{registerChallengeClick();};window.addEventListener('pointerdown',hit,{capture:true,passive:true});window.addEventListener('mousedown',hit,{capture:true,passive:true});window.addEventListener('touchstart',hit,{capture:true,passive:true});window.addEventListener('click',hit,{capture:true,passive:true});document.addEventListener('click',hit,{capture:true,passive:true});};registerGlobalClickWatch();"
             "const nodes=[[20,20],[50,20],[80,20],[20,50],[50,50],[80,50],[20,80],[50,80],[80,80]];"
-            "function randRGB(){const r=80+Math.floor(Math.random()*176),g=80+Math.floor(Math.random()*176),b=80+Math.floor(Math.random()*176);return'rgb('+r+','+g+','+b+')';}"
+
             "function segCross(a,b,c,d){const ccw=(p1,p2,p3)=>((p3[1]-p1[1])*(p2[0]-p1[0])>(p2[1]-p1[1])*(p3[0]-p1[0]));return(ccw(a,c,d)!==ccw(b,c,d))&&(ccw(a,b,c)!==ccw(a,b,d));}"
             "function sanitizeHint(v){const s=String(v||'');return(/overlap\\s+terdeteksi/i.test(s))?'':s;}"
-            "function drawPattern(){const w=pc.width,h=pc.height;ctx.clearRect(0,0,w,h);ctx.fillStyle='#0a0a0b';ctx.fillRect(0,0,w,h);ctx.strokeStyle='rgba(240,238,232,.08)';ctx.lineWidth=1;const off=(patternPulse%24);for(let gx=-off;gx<w;gx+=24){ctx.beginPath();ctx.moveTo(gx,0);ctx.lineTo(gx,h);ctx.stroke();}for(let gy=-off;gy<h;gy+=24){ctx.beginPath();ctx.moveTo(0,gy);ctx.lineTo(w,gy);ctx.stroke();}if(Array.isArray(clicked)&&clicked.length>1){const segs=[];ctx.lineWidth=3;for(let i=1;i<clicked.length;i++){const a=nodes[clicked[i-1]-1],b=nodes[clicked[i]-1];if(!a||!b)continue;const ax=a[0]/100*w,ay=a[1]/100*h,bx=b[0]/100*w,by=b[1]/100*h;let hit=false;for(let j=0;j<segs.length;j++){const s=segs[j];if(segCross([ax,ay],[bx,by],s[0],s[1])){hit=true;break;}}ctx.strokeStyle=hit?'#f87171':'#f2f0ea';ctx.shadowColor=hit?'rgba(248,113,113,.45)':'rgba(240,238,232,.45)';ctx.shadowBlur=12;ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke();ctx.shadowBlur=0;segs.push([[ax,ay],[bx,by]]);}}for(let i=0;i<nodes.length;i++){const n=nodes[i],x=n[0]/100*w,y=n[1]/100*h;const pulse=1.5+Math.sin((patternPulse+i*18)/18)*1.2;ctx.beginPath();ctx.arc(x,y,12+pulse,0,Math.PI*2);ctx.fillStyle='rgba(240,238,232,.08)';ctx.fill();ctx.beginPath();ctx.arc(x,y,11,0,Math.PI*2);ctx.fillStyle='#0c0c0e';ctx.fill();ctx.strokeStyle='#f2f0ea';ctx.stroke();ctx.fillStyle='#f2f0ea';ctx.font='12px sans-serif';ctx.fillText(String(i+1),x-4,y+4);}if(elPHint&&/overlap\\s+terdeteksi/i.test(String(elPHint.textContent||''))){elPHint.textContent=sanitizeHint(phase2Hint);}}"
+            "function drawPattern(){const w=pc.width,h=pc.height;ctx.clearRect(0,0,w,h);ctx.fillStyle='#0a0908';ctx.fillRect(0,0,w,h);ctx.strokeStyle='rgba(242,238,230,.07)';ctx.lineWidth=1;for(let gx=0;gx<w;gx+=24){ctx.beginPath();ctx.moveTo(gx,0);ctx.lineTo(gx,h);ctx.stroke();}for(let gy=0;gy<h;gy+=24){ctx.beginPath();ctx.moveTo(0,gy);ctx.lineTo(w,gy);ctx.stroke();}if(Array.isArray(clicked)&&clicked.length>1){const segs=[];ctx.lineWidth=2;for(let i=1;i<clicked.length;i++){const a=nodes[clicked[i-1]-1],b=nodes[clicked[i]-1];if(!a||!b)continue;const ax=a[0]/100*w,ay=a[1]/100*h,bx=b[0]/100*w,by=b[1]/100*h;let hit=false;for(let j=0;j<segs.length;j++){const s=segs[j];if(segCross([ax,ay],[bx,by],s[0],s[1])){hit=true;break;}}ctx.strokeStyle=hit?'#e08a7a':'#e8e2d6';ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke();segs.push([[ax,ay],[bx,by]]);}}for(let i=0;i<nodes.length;i++){const n=nodes[i],x=n[0]/100*w,y=n[1]/100*h;ctx.beginPath();ctx.arc(x,y,11,0,Math.PI*2);ctx.fillStyle='#12110f';ctx.fill();ctx.strokeStyle='#e8e2d6';ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle='#f2eee6';ctx.font='500 11px ui-monospace,monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(i+1),x,y+0.5);}if(elPHint&&/overlap\\s+terdeteksi/i.test(String(elPHint.textContent||''))){elPHint.textContent=sanitizeHint(phase2Hint);}}"
             "function nearestNode(ev){const r=pc.getBoundingClientRect();const x=((ev.clientX-r.left)/r.width)*100;const y=((ev.clientY-r.top)/r.height)*100;let best=-1,bd=1e9;for(let i=0;i<nodes.length;i++){const dx=x-nodes[i][0],dy=y-nodes[i][1],d=dx*dx+dy*dy;if(d<bd){bd=d;best=i;}}if(best<0||bd>18*18)return -1;return best+1;}"
             "function addClickNode(n){if(n<1||n>9)return;if(!pStart)pStart=Date.now();if(clicked.length&&clicked[clicked.length-1]===n)return;clicked.push(n);const pt=nodes[n-1];const t=Date.now()-pStart;if(ppx!==null&&ppy!==null){const dx=pt[0]-ppx,dy=pt[1]-ppy;if((pvdx!==0||pvdy!==0)&&((dx*pvdx+dy*pvdy)<-1))pDir++;pvdx=dx;pvdy=dy;}ppx=pt[0];ppy=pt[1];pTrace.push([pt[0],pt[1],t]);if(pTrace.length>220)pTrace.shift();drawPattern();}"
             "pc.addEventListener('pointerdown',e=>{if(phase!==2)return;const n=nearestNode(e);if(n>0)addClickNode(n);});"
@@ -3346,8 +3899,8 @@ static void handle_client(int fd, std::string remote_ip) {
             "function showConn(){if(uiLocked||hardOpened||enteredChallenge){showChal();return;}elPC.classList.add('on');elPH.classList.remove('on');elTC.classList.add('on');elTH.classList.remove('on');}"
             "function showChal(){elPC.classList.remove('on');elPH.classList.add('on');elTC.classList.remove('on');elTH.classList.add('on');}"
             "function lockChallengeUI(){uiLocked=true;hardOpened=true;enteredChallenge=true;humanReady=true;showChal();}"
-            "function setPhaseMath(){phase=1;const needText=(CHALLENGE_TYPE===1||phase1VoiceEnabled);elQ.style.display=needText?'':'none';elInputWrap.style.display=needText?'':'none';elPat.style.display='none';if(elA){elA.value=needText?'':'ok';elA.placeholder=String(phase1Placeholder||'Enter answer');}if(elPQ){elPQ.textContent=String(phase1Label||'Step 1: complete the challenge.');}if(elPHint){elPHint.textContent=String(phase1Hint||'');}if(elPI){elPI.textContent='PHASE 1';elPI.className='phase-ind p1';}configureVoiceUI();setupPhase1Concept();}"
-            "function setPhasePattern(){phase=2;lockChallengeUI();elQ.style.display='';elQ.textContent='Follow the dot sequence, then press Continue.';if(elW)elW.style.display='none';elInputWrap.style.display='none';elPat.style.display='block';if(elPI){elPI.textContent='PHASE 2';elPI.className='phase-ind p2';}}"
+            "function setPhaseMath(){phase=1;const needText=(CHALLENGE_TYPE===1||phase1VoiceEnabled);elQ.style.display=needText?'':'none';elInputWrap.style.display=needText?'':'none';elPat.style.display='none';if(elA){elA.value=needText?'':'ok';elA.placeholder=String(phase1Placeholder||'Enter answer');}if(elPQ){elPQ.textContent=String(phase1Label||'Step 1: complete the challenge.');}if(elPHint){elPHint.textContent=String(phase1Hint||'');}if(elPI){elPI.textContent='Phase 01';elPI.className='phase-ind p1';}configureVoiceUI();setupPhase1Concept();}"
+            "function setPhasePattern(){phase=2;lockChallengeUI();elQ.style.display='';elQ.textContent='Follow the dot sequence, then press Continue.';if(elW)elW.style.display='none';elInputWrap.style.display='none';elPat.style.display='block';if(elPI){elPI.textContent='Phase 02';elPI.className='phase-ind p2';}}"
             "function randBtn(){if(!elHB||!elCW||!elHW)return;if(Date.now()<humanPauseUntil)return;const pad=14;const topMin=Math.max(pad,elCW.clientHeight-elHB.offsetHeight-18);const maxX=Math.max(pad,elCW.clientWidth-elHB.offsetWidth-pad);const maxY=topMin;let x=pad,y=topMin;for(let i=0;i<6;i++){const nx=pad+Math.floor(Math.random()*(Math.max(1,maxX-pad+1)));const ny=topMin+Math.floor(Math.random()*(Math.max(1,maxY-topMin+1)));if(Math.abs(nx-lastBX)+Math.abs(ny-lastBY)>=12){x=nx;y=ny;break;}x=nx;y=ny;}lastBX=x;lastBY=y;elHW.style.left=String(x)+'px';elHW.style.top=String(y)+'px';}"
             "function fmtMs(ms){const t=Math.max(0,Math.ceil(ms/1000));const m=Math.floor(t/60);const s=t%60;return String(m)+'m '+String(s).padStart(2,'0')+'s';}"
             "function updateWait(){const now=Date.now();if(now<hardPenaltyUntil){if(elHW)elHW.style.display='none';}else{if(elHW)elHW.style.display='';}const ms=unlockAt-now;if(ms<=0){elCT.textContent='OK';}else{elCT.textContent=fmtMs(ms);}if(uiLocked||hardOpened||enteredChallenge){showChal();elB.disabled=false;if(powTaskActive&&powReady){elS.textContent='Browser proof ready. Tap Continue.';}else if(powReady){elS.textContent='Challenge ready. Tap Continue.';}else if(powTaskActive){elS.textContent='Browser proof still running. RAM '+String(powMemMb)+'MB, CPU L'+String(powCpuLevel)+'. Please wait...';}else{elS.textContent='Preparing browser proof...';}if(ms<=0&&waitTimer&&powReady){clearInterval(waitTimer);waitTimer=null;}return;}if(ms<=0){if(waitTimer){clearInterval(waitTimer);waitTimer=null;}elS.textContent='Connection check passed.';elB.disabled=false;if(elHW){elHW.style.display='';elHB.disabled=false;elHB.textContent='I am human, pass me';}return;}const label=fmtMs(ms);showConn();elB.disabled=true;elS.textContent='Checking connection... '+label+' | tap button to open challenge';}"
@@ -3368,7 +3921,7 @@ static void handle_client(int fd, std::string remote_ip) {
             "catch(err){const msg=String(err.message||err);showErr(msg);if(msg==='phase1_widget_required'){elS.textContent='Complete the step 1 interactive check first.';}else if((msg==='pattern_invalid'||msg==='math_not_verified'||msg==='nonce_invalid'||msg==='nonce_expired'||msg==='pow_invalid')&&restartsLeft>0){elS.textContent='Incorrect. You can press Restart ('+String(restartsLeft)+')';}elB.disabled=(msg==='math_attempts_exceeded');}};"
             "async function cleanupOldChallengeCaches(){try{if(window.caches&&caches.keys){const keys=await caches.keys();await Promise.all(keys.filter(k=>k.startsWith('pp-challenge-')).map(k=>caches.delete(k)));}if('serviceWorker' in navigator&&navigator.serviceWorker.getRegistrations){const regs=await navigator.serviceWorker.getRegistrations();await Promise.all(regs.filter(r=>{const s=String(r.scope||'');return s===location.origin+'/'||s.includes('/__pteroprotect/challenge/');}).map(r=>r.unregister()));}}catch(_e){}}"
             "async function registerChallengeSW(){if(!('serviceWorker' in navigator))return;try{await navigator.serviceWorker.register('/__pteroprotect/challenge/sw.js',{scope:'/__pteroprotect/challenge/'});}catch(_e){}}"
-            "function animatePattern(){patternPulse=(patternPulse+1)%240;if(phase===2)drawPattern();requestAnimationFrame(animatePattern);}requestAnimationFrame(animatePattern);"
+            "drawPattern();"
             "document.addEventListener('visibilitychange',()=>{if(document.hidden&&powTaskActive){elS.textContent='Browser proof continues while this tab is hidden...';}});window.addEventListener('beforeunload',()=>{powLoopStop=true;});cleanupOldChallengeCaches().finally(()=>registerChallengeSW().finally(()=>{loadC().catch(e=>elE.textContent=String(e.message||e));}));</script></body></html>";
         send_response(fd, 200, "OK", html, {{"Content-Type", "text/html; charset=utf-8"}}, head_only);
         close(fd);
@@ -3450,17 +4003,20 @@ static void handle_client(int fd, std::string remote_ip) {
             }
         }
         if (!found) {
+            record_abuse("nonce_invalid");
             send_response(fd, 401, "Unauthorized", "{\"ok\":false,\"error\":\"nonce_invalid\"}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
             close(fd);
             return;
         }
         if (rec.exp < std::time(nullptr)) {
+            record_abuse("nonce_expired");
             send_response(fd, 401, "Unauthorized", "{\"ok\":false,\"error\":\"nonce_expired\"}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
             close(fd);
             return;
         }
         if (rec.ua != ua_fp) {
             if (!rec.click_verified) {
+                record_abuse("fingerprint_mismatch");
                 send_response(fd, 401, "Unauthorized", "{\"ok\":false,\"error\":\"fingerprint_mismatch\"}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
                 close(fd);
                 return;
@@ -3474,11 +4030,13 @@ static void handle_client(int fd, std::string remote_ip) {
         }
         if (rec.ip != ip) {
             if (!rec.click_verified) {
+                record_abuse("fingerprint_mismatch");
                 send_response(fd, 401, "Unauthorized", "{\"ok\":false,\"error\":\"fingerprint_mismatch\"}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
                 close(fd);
                 return;
             }
             if (!ip_geo_similar(rec.ip, ip)) {
+                record_abuse("fingerprint_mismatch");
                 send_response(fd, 401, "Unauthorized", "{\"ok\":false,\"error\":\"fingerprint_mismatch\"}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
                 close(fd);
                 return;
@@ -3490,17 +4048,45 @@ static void handle_client(int fd, std::string remote_ip) {
                 rec.ip = ip;
             }
         }
+        if (rec.turnstile_only) {
+            if (!ua_declared_browser(ua)) {
+                record_abuse("connection_invalid");
+                send_response(fd, 401, "Unauthorized", "{\"ok\":false,\"error\":\"connection_invalid\"}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
+                close(fd);
+                return;
+            }
+            if (!source_bucket_allow(s, ip, ua_fp, "turnstile", 5)) {
+                record_abuse("captcha_rate_limited");
+                send_response(fd, 429, "Too Many Requests", "{\"ok\":false,\"error\":\"captcha_rate_limited\"}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
+                close(fd);
+                return;
+            }
+            const std::string token = trim(in.value("turnstile_token", std::string()));
+            const std::string expected_host = !s.turnstile_expected_hostname.empty()
+                ? s.turnstile_expected_hostname
+                : hostname_only(req.headers.count("host") ? req.headers.at("host") : "");
+            if (token.empty() || !verify_turnstile_token(s, token, ip, expected_host)) {
+                record_abuse("turnstile_invalid");
+                log_event_json("turnstile_failed", {{"ip", ip}, {"node_id", s.node_id}});
+                send_response(fd, 401, "Unauthorized", "{\"ok\":false,\"error\":\"captcha_invalid\"}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
+                close(fd);
+                return;
+            }
+        } else {
         if (!rec.click_verified) {
+            record_abuse("click_required");
             send_response(fd, 401, "Unauthorized", "{\"ok\":false,\"error\":\"click_required\"}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
             close(fd);
             return;
         }
         if (!rec.math_verified) {
+            record_abuse("math_not_verified");
             send_response(fd, 401, "Unauthorized", "{\"ok\":false,\"error\":\"math_not_verified\"}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
             close(fd);
             return;
         }
         if (rec.answer_key.empty() || !in.contains(rec.answer_key)) {
+            record_abuse("answer_key_invalid");
             send_response(fd, 401, "Unauthorized", "{\"ok\":false,\"error\":\"answer_key_invalid\"}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
             close(fd);
             return;
@@ -3527,22 +4113,26 @@ static void handle_client(int fd, std::string remote_ip) {
             pattern = in[rec.pattern_key];
         }
         if (!ua_declared_browser(ua) || !connection_pass(conn, ua)) {
+            record_abuse("connection_invalid");
             send_response(fd, 401, "Unauthorized", "{\"ok\":false,\"error\":\"connection_invalid\"}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
             close(fd);
             return;
         }
         if (!pattern_pass(pattern, rec)) {
+            record_abuse("pattern_invalid");
             send_response(fd, 401, "Unauthorized", "{\"ok\":false,\"error\":\"pattern_invalid\"}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
             close(fd);
             return;
         }
         if (!behavior_pass(behavior, rec)) {
+            record_abuse("behavior_insufficient");
             send_response(fd, 401, "Unauthorized", "{\"ok\":false,\"error\":\"behavior_insufficient\"}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
             close(fd);
             return;
         }
         bool pow_ok = verify_pow_solution(rec, nonce, pow_counter, pow_hash);
         if (!pow_ok) {
+            record_abuse("pow_invalid");
             send_response(fd, 401, "Unauthorized", "{\"ok\":false,\"error\":\"pow_invalid\"}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
             close(fd);
             return;
@@ -3550,10 +4140,13 @@ static void handle_client(int fd, std::string remote_ip) {
         answer = normalize_expected_answer(answer, rec.answer_numeric, rec.voice_mode);
         const std::string expected_answer = normalize_expected_answer(rec.ans, rec.answer_numeric, rec.voice_mode);
         if (expected_answer != answer) {
+            record_abuse("answer_wrong");
             send_response(fd, 401, "Unauthorized", "{\"ok\":false,\"error\":\"answer_wrong\"}", {{"Content-Type", "application/json; charset=utf-8"}}, head_only);
             close(fd);
             return;
         }
+        }
+        abuse_record_success(s, ip);
         if (completion_id.empty()) completion_id = "cmp_" + nonce;
         {
             std::lock_guard<std::mutex> lock(g_completed_mu);
@@ -3674,6 +4267,7 @@ int main() {
         std::cerr << "challenge_guard: WARNING weak waf_challenge_secret accepted due to "
                      "waf_challenge_allow_weak_secret=true\n";
     }
+    load_abuse_state(s);
 
     signal(SIGINT, signal_handler);
     signal(SIGTERM, signal_handler);

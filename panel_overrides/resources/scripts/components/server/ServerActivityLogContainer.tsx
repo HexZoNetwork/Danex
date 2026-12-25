@@ -36,7 +36,7 @@ export default () => {
     }, [error]);
 
     return (
-        <ServerContentBlock title={'Activity'}>
+        <ServerContentBlock title={'Activity'} className={'danex-page-activity'}>
             <FlashMessageRender byKey={'server:activity'} />
             <div className={'mb-4 flex flex-wrap items-center gap-1 border-b'} style={{ borderColor: 'rgba(242, 238, 230, 0.14)' }}>
                 {([['activity', 'Activity log'], ['edits', 'File edits']] as [ActivityTab, string][]).map(([value, label]) => (

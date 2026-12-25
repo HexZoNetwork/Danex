@@ -115,9 +115,11 @@ firewall_manager_cmd() {
 dynamic_firewall_ban() {
     local ip="$1"
     local timeout="$2"
-    local manager
+    local manager backend=""
     if manager="$(firewall_manager_cmd)"; then
         PTEROPROTECT_SITE_BLACKLIST_DEFER_SYNC=1 "${manager}" ban "${ip}" "${timeout}" >/dev/null 2>&1 && return 0
+        [[ -f /var/lib/pteroprotect/firewall/backend ]] && backend="$(cat /var/lib/pteroprotect/firewall/backend 2>/dev/null || true)"
+        [[ "${backend}" == "nft" ]] && return 1
     fi
     command -v ipset >/dev/null 2>&1 || return 1
     if [[ "${ip}" == *:* ]]; then

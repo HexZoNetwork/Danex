@@ -42,6 +42,47 @@ def main() -> int:
         assert module._positive_int("bad", 9) == 9
         assert module._positive_int(0, 9) == 9
 
+        calls = []
+        originals = (module.apply_runtime_allow_rule, module.site_blacklist_action)
+        module.apply_runtime_allow_rule = lambda ip: None
+        module.site_blacklist_action = lambda action, ip=None: calls.append((action, ip)) or True
+        try:
+            added = module.add_essential_allowlist(["203.0.113.55"])
+        finally:
+            module.apply_runtime_allow_rule, module.site_blacklist_action = originals
+        assert added == 1
+        assert ("unban", "203.0.113.55") in calls
+
+        calls.clear()
+        originals = (
+            module.firewall_action,
+            module.site_blacklist_action,
+            module.delete_nft_ban_members,
+            module.run_cmd,
+            module.subprocess.call,
+            module.subprocess.check_output,
+        )
+        module.firewall_action = lambda *args, **kwargs: False
+        module.site_blacklist_action = lambda action, ip=None: calls.append((action, ip)) or True
+        module.delete_nft_ban_members = lambda ip: False
+        module.run_cmd = lambda cmd: ""
+        module.subprocess.call = lambda *args, **kwargs: 1
+        module.subprocess.check_output = lambda *args, **kwargs: ""
+        try:
+            result = module.unblock_ip("203.0.113.56")
+        finally:
+            (
+                module.firewall_action,
+                module.site_blacklist_action,
+                module.delete_nft_ban_members,
+                module.run_cmd,
+                module.subprocess.call,
+                module.subprocess.check_output,
+            ) = originals
+        assert result["ok"] is True
+        assert result["removed_site"] is True
+        assert ("unban", "203.0.113.56") in calls
+
     print("unblock portal public/rate tests ok")
     return 0
 

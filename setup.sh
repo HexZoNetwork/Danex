@@ -1955,6 +1955,11 @@ if [[ -f "${INSTALL_DIR}/config.json" ]]; then
         $j->{network}{host_firewall_enabled} = JSON::PP::true if !defined($j->{network}{host_firewall_enabled});
         $j->{network}{host_global_new_per_sec} = 1200 if !defined($j->{network}{host_global_new_per_sec}) || $j->{network}{host_global_new_per_sec} !~ /^\d+$/ || $j->{network}{host_global_new_per_sec} < 100;
         $j->{network}{host_global_new_burst} = 2400 if !defined($j->{network}{host_global_new_burst}) || $j->{network}{host_global_new_burst} !~ /^\d+$/ || $j->{network}{host_global_new_burst} < 200;
+        $j->{network}{origin_direct_new_per_sec} = 20 if !defined($j->{network}{origin_direct_new_per_sec}) || $j->{network}{origin_direct_new_per_sec} !~ /^\d+$/ || $j->{network}{origin_direct_new_per_sec} < 1;
+        $j->{network}{origin_direct_new_burst} = 60 if !defined($j->{network}{origin_direct_new_burst}) || $j->{network}{origin_direct_new_burst} !~ /^\d+$/ || $j->{network}{origin_direct_new_burst} < 2;
+        $j->{network}{origin_direct_connlimit_per_ip} = 32 if !defined($j->{network}{origin_direct_connlimit_per_ip}) || $j->{network}{origin_direct_connlimit_per_ip} !~ /^\d+$/ || $j->{network}{origin_direct_connlimit_per_ip} < 4;
+        $j->{network}{origin_direct_global_new_per_sec} = 1200 if !defined($j->{network}{origin_direct_global_new_per_sec}) || $j->{network}{origin_direct_global_new_per_sec} !~ /^\d+$/ || $j->{network}{origin_direct_global_new_per_sec} < 10;
+        $j->{network}{origin_direct_global_new_burst} = 2400 if !defined($j->{network}{origin_direct_global_new_burst}) || $j->{network}{origin_direct_global_new_burst} !~ /^\d+$/ || $j->{network}{origin_direct_global_new_burst} < 20;
         $j->{network}{infra_guard_ports} = "22,2022,8080,3306,5432,6379" if !defined($j->{network}{infra_guard_ports}) || $j->{network}{infra_guard_ports} eq "";
         $j->{network}{infra_guard_connlimit_per_ip} = 12 if !defined($j->{network}{infra_guard_connlimit_per_ip}) || $j->{network}{infra_guard_connlimit_per_ip} !~ /^\d+$/ || $j->{network}{infra_guard_connlimit_per_ip} < 4;
         $j->{network}{infra_guard_new_conn_per_ip} = 8 if !defined($j->{network}{infra_guard_new_conn_per_ip}) || $j->{network}{infra_guard_new_conn_per_ip} !~ /^\d+$/ || $j->{network}{infra_guard_new_conn_per_ip} < 2;
@@ -3305,8 +3310,8 @@ for block in ("location = /auth/login", "location ^~ /auth/"):
         "    auth_request /__pteroprotect/challenge/check_web;\n"
         "    error_page 401 = @pteroprotect_challenge_redirect;\n"
         f"    limit_conn pteroprotect_conn {auth_conn_limit};\n"
-        "    limit_conn pteroprotect_auth_global_conn 30;\n"
-        "    limit_req zone=pteroprotect_auth_global_req burst=30 nodelay;\n"
+        "    limit_conn pteroprotect_auth_global_conn 600;\n"
+        "    limit_req zone=pteroprotect_auth_global_req burst=600 nodelay;\n"
         f"    limit_req zone=pteroprotect_auth burst={auth_burst} nodelay;\n"
         "    try_files $uri $uri/ /index.php?$query_string;\n"
         "}\n"
@@ -3330,8 +3335,8 @@ sanctum_replacement = (
     "    auth_request /__pteroprotect/challenge/check_web;\n"
     "    error_page 401 = @pteroprotect_challenge_redirect;\n"
     f"    limit_conn pteroprotect_conn {auth_conn_limit};\n"
-    "    limit_conn pteroprotect_auth_global_conn 30;\n"
-    "    limit_req zone=pteroprotect_auth_global_req burst=30 nodelay;\n"
+    "    limit_conn pteroprotect_auth_global_conn 600;\n"
+    "    limit_req zone=pteroprotect_auth_global_req burst=600 nodelay;\n"
     f"    limit_req zone=pteroprotect_auth burst={auth_burst} nodelay;\n"
     "    try_files $uri $uri/ /index.php?$query_string;\n"
     "}\n"
@@ -4377,6 +4382,18 @@ if [[ -d "${INSTALL_DIR}/host_overrides/sysctl" ]]; then
     echo "[setup] applying host kernel networking hardening..."
     mkdir -p /etc/sysctl.d
     cp "${INSTALL_DIR}/host_overrides/sysctl/pteroprotect.conf" /etc/sysctl.d/99-pteroprotect.conf
+    if [[ -f "${INSTALL_DIR}/host_overrides/modules-load.d/pteroprotect.conf" ]]; then
+        mkdir -p /etc/modules-load.d
+        cp "${INSTALL_DIR}/host_overrides/modules-load.d/pteroprotect.conf" /etc/modules-load.d/pteroprotect.conf
+    fi
+    if [[ -f /etc/modules-load.d/pteroprotect.conf ]]; then
+        while IFS= read -r module_name; do
+            module_name="${module_name%%#*}"
+            module_name="${module_name//[[:space:]]/}"
+            [[ -n "${module_name}" ]] || continue
+            modprobe "${module_name}" >/dev/null 2>&1 || true
+        done < /etc/modules-load.d/pteroprotect.conf
+    fi
     sysctl --system >/dev/null 2>&1 || sysctl -p /etc/sysctl.d/99-pteroprotect.conf >/dev/null 2>&1 || true
 fi
 

@@ -27,6 +27,10 @@ def main() -> int:
         "$rebindStillMatches" in source,
         "a valid session binding must clear a stale rebind flag instead of returning an API 403",
     )
+    require(
+        "api/client/rum" in source,
+        "RUM telemetry must bypass browser session binding so beacons do not return 403",
+    )
 
     print("session binding scope regressions ok")
     return 0

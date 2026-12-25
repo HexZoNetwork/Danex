@@ -1,6 +1,6 @@
 [Unit]
 Description=PteroProtect Host Firewall Guard
-After=network-online.target docker.service
+After=network-online.target docker.service mariadb.service mysql.service
 Wants=network-online.target
 
 [Service]

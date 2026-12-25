@@ -51,6 +51,18 @@ CONNLIMIT_PER_IP="${PTEROPROTECT_CONNLIMIT_PER_IP:-30}"
 UDP_GUARD_ENABLED="${PTEROPROTECT_UDP_GUARD_ENABLED:-1}"
 UDP_PER_IP_RATE="${PTEROPROTECT_UDP_PER_IP_RATE:-150}"
 UDP_BURST="${PTEROPROTECT_UDP_BURST:-300}"
+UDP_GLOBAL_PER_PORT_RATE="${PTEROPROTECT_UDP_GLOBAL_PER_PORT_RATE:-2000}"
+UDP_GLOBAL_PER_PORT_BURST="${PTEROPROTECT_UDP_GLOBAL_PER_PORT_BURST:-4000}"
+DOCKER_TRAFFIC_GUARD_ENABLED="${PTEROPROTECT_DOCKER_TRAFFIC_GUARD_ENABLED:-1}"
+DOCKER_GUARD_UDP_PER_IP_RATE="${PTEROPROTECT_DOCKER_GUARD_UDP_PER_IP_RATE:-200}"
+DOCKER_GUARD_UDP_PER_IP_BURST="${PTEROPROTECT_DOCKER_GUARD_UDP_PER_IP_BURST:-400}"
+DOCKER_GUARD_UDP_GLOBAL_PER_TARGET_RATE="${PTEROPROTECT_DOCKER_GUARD_UDP_GLOBAL_PER_TARGET_RATE:-12000}"
+DOCKER_GUARD_UDP_GLOBAL_PER_TARGET_BURST="${PTEROPROTECT_DOCKER_GUARD_UDP_GLOBAL_PER_TARGET_BURST:-24000}"
+DOCKER_GUARD_TCP_CONNLIMIT_PER_IP="${PTEROPROTECT_DOCKER_GUARD_TCP_CONNLIMIT_PER_IP:-80}"
+DOCKER_GUARD_TCP_NEW_PER_IP_RATE="${PTEROPROTECT_DOCKER_GUARD_TCP_NEW_PER_IP_RATE:-30}"
+DOCKER_GUARD_TCP_NEW_PER_IP_BURST="${PTEROPROTECT_DOCKER_GUARD_TCP_NEW_PER_IP_BURST:-60}"
+DOCKER_GUARD_TCP_GLOBAL_PER_TARGET_RATE="${PTEROPROTECT_DOCKER_GUARD_TCP_GLOBAL_PER_TARGET_RATE:-1000}"
+DOCKER_GUARD_TCP_GLOBAL_PER_TARGET_BURST="${PTEROPROTECT_DOCKER_GUARD_TCP_GLOBAL_PER_TARGET_BURST:-2000}"
 RECENT_HITCOUNT="${PTEROPROTECT_RECENT_HITCOUNT:-60}"
 RECENT_WINDOW="${PTEROPROTECT_RECENT_WINDOW:-5}"
 IP_TRUST_BW_ENABLED="${PTEROPROTECT_IP_TRUST_BW_ENABLED:-1}"
@@ -63,8 +75,17 @@ IP_TRUST_BW_BURST_KB="${PTEROPROTECT_IP_TRUST_BW_BURST_KB:-512}"
 SYNPROXY_ENABLED="${PTEROPROTECT_SYNPROXY_ENABLED:-1}"
 SYNPROXY_MSS="${PTEROPROTECT_SYNPROXY_MSS:-1460}"
 SYNPROXY_WSCALE="${PTEROPROTECT_SYNPROXY_WSCALE:-7}"
+ORIGIN_WEB_PORTS="${PTEROPROTECT_ORIGIN_WEB_PORTS:-80,443}"
+ORIGIN_DIRECT_NEW_PER_SEC="${PTEROPROTECT_ORIGIN_DIRECT_NEW_PER_SEC:-20}"
+ORIGIN_DIRECT_NEW_BURST="${PTEROPROTECT_ORIGIN_DIRECT_NEW_BURST:-60}"
+ORIGIN_DIRECT_CONNLIMIT_PER_IP="${PTEROPROTECT_ORIGIN_DIRECT_CONNLIMIT_PER_IP:-32}"
+ORIGIN_DIRECT_GLOBAL_NEW_PER_SEC="${PTEROPROTECT_ORIGIN_DIRECT_GLOBAL_NEW_PER_SEC:-1200}"
+ORIGIN_DIRECT_GLOBAL_NEW_BURST="${PTEROPROTECT_ORIGIN_DIRECT_GLOBAL_NEW_BURST:-2400}"
+EDGE_TRUSTED_V4=""
+EDGE_TRUSTED_V6=""
 INFRA_HOSTS_RAW="${PTEROPROTECT_INFRA_HOSTS:-}"
 WINGS_CONFIG="${PTEROPROTECT_WINGS_CONFIG:-/etc/pterodactyl/config.yml}"
+PANEL_DIR="${PTEROPROTECT_PANEL_DIR:-/var/www/pterodactyl}"
 WINGS_DOCKER_NETWORK_NAME="${PTEROPROTECT_WINGS_DOCKER_NETWORK_NAME:-}"
 GUARD_HOME="${HEXGR_HOME:-/pteroprotect}"
 CONFIG_PATH="${GUARD_HOME}/config.json"
@@ -418,9 +439,27 @@ resolve_active_ssh_client_v6() {
         }' | sort -u
 }
 
+discover_panel_node_hosts() {
+    command -v php >/dev/null 2>&1 || return 0
+    [[ -f "${PANEL_DIR}/artisan" ]] || return 0
+    (
+        cd "${PANEL_DIR}" || exit 0
+        php -r '
+require "vendor/autoload.php";
+$app = require "bootstrap/app.php";
+$kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
+$kernel->bootstrap();
+foreach (Pterodactyl\Models\Node::query()->pluck("fqdn")->toArray() as $fqdn) {
+    echo $fqdn, PHP_EOL;
+}
+' 2>/dev/null || true
+    )
+}
+
 discover_infra_hosts() {
     local hosts=""
     local remote_host=""
+    local trusted_raw=""
     local value=""
 
     if [[ -f "${WINGS_CONFIG}" ]]; then
@@ -432,6 +471,16 @@ discover_infra_hosts() {
     for value in ${INFRA_HOSTS_RAW//,/ }; do
         hosts="$(add_unique_word "$(extract_host_from_value "${value}")" "${hosts}")"
     done
+
+    trusted_raw="$(read_network_string_from_config "trusted_hosts" "")"
+    for value in ${trusted_raw//,/ }; do
+        hosts="$(add_unique_word "$(extract_host_from_value "${value}")" "${hosts}")"
+    done
+
+    while IFS= read -r value; do
+        [[ -z "${value}" ]] && continue
+        hosts="$(add_unique_word "$(extract_host_from_value "${value}")" "${hosts}")"
+    done < <(discover_panel_node_hosts)
 
     for value in ${hosts}; do
         [[ "${value}" =~ ^[A-Za-z0-9._:-]+$ ]] || continue
@@ -551,13 +600,15 @@ prune_bw_jump_rules_v4() {
 }
 
 prune_synproxy_jump_rules_v4() {
-    local ports="${PROTECTED_TCP_PORTS:-${PUBLIC_TCP_PORTS}}"
-    while iptables -C INPUT -p tcp -m multiport --dports "${ports}" -m tcp --syn -j "${SYNPROXY_CHAIN}" >/dev/null 2>&1; do
-        iptables -D INPUT -p tcp -m multiport --dports "${ports}" -m tcp --syn -j "${SYNPROXY_CHAIN}" >/dev/null 2>&1 || break
-    done
-    while iptables -t raw -C PREROUTING -p tcp -m multiport --dports "${ports}" -j "${RAW_CHAIN}" >/dev/null 2>&1; do
-        iptables -t raw -D PREROUTING -p tcp -m multiport --dports "${ports}" -j "${RAW_CHAIN}" >/dev/null 2>&1 || break
-    done
+    local rule
+    while IFS= read -r rule; do
+        [[ "${rule}" == *" -j ${SYNPROXY_CHAIN}" ]] || continue
+        iptables -D INPUT ${rule#-A INPUT } >/dev/null 2>&1 || true
+    done < <(iptables -S INPUT 2>/dev/null)
+    while IFS= read -r rule; do
+        [[ "${rule}" == *" -j ${RAW_CHAIN}" ]] || continue
+        iptables -t raw -D PREROUTING ${rule#-A PREROUTING } >/dev/null 2>&1 || true
+    done < <(iptables -t raw -S PREROUTING 2>/dev/null)
 }
 
 prune_unblock_portal_accept_rule_v4() {
@@ -677,13 +728,15 @@ prune_bw_jump_rules_v6() {
 }
 
 prune_synproxy_jump_rules_v6() {
-    local ports="${PROTECTED_TCP_PORTS:-${PUBLIC_TCP_PORTS}}"
-    while ip6tables -C INPUT -p tcp -m multiport --dports "${ports}" -m tcp --syn -j "${SYNPROXY_CHAIN6}" >/dev/null 2>&1; do
-        ip6tables -D INPUT -p tcp -m multiport --dports "${ports}" -m tcp --syn -j "${SYNPROXY_CHAIN6}" >/dev/null 2>&1 || break
-    done
-    while ip6tables -t raw -C PREROUTING -p tcp -m multiport --dports "${ports}" -j "${RAW_CHAIN6}" >/dev/null 2>&1; do
-        ip6tables -t raw -D PREROUTING -p tcp -m multiport --dports "${ports}" -j "${RAW_CHAIN6}" >/dev/null 2>&1 || break
-    done
+    local rule
+    while IFS= read -r rule; do
+        [[ "${rule}" == *" -j ${SYNPROXY_CHAIN6}" ]] || continue
+        ip6tables -D INPUT ${rule#-A INPUT } >/dev/null 2>&1 || true
+    done < <(ip6tables -S INPUT 2>/dev/null)
+    while IFS= read -r rule; do
+        [[ "${rule}" == *" -j ${RAW_CHAIN6}" ]] || continue
+        ip6tables -t raw -D PREROUTING ${rule#-A PREROUTING } >/dev/null 2>&1 || true
+    done < <(ip6tables -t raw -S PREROUTING 2>/dev/null)
 }
 
 supports_synproxy_v4() {
@@ -692,6 +745,154 @@ supports_synproxy_v4() {
 
 supports_synproxy_v6() {
     ip6tables -j SYNPROXY -h >/dev/null 2>&1
+}
+
+load_host_kernel_modules() {
+    local module
+    for module in nf_conntrack xt_CT ipt_SYNPROXY ip6t_SYNPROXY nf_synproxy_core ip_set ip_set_hash_ip xt_set; do
+        modprobe "${module}" >/dev/null 2>&1 || true
+    done
+    if command -v sysctl >/dev/null 2>&1 && [[ -f /etc/sysctl.d/99-pteroprotect.conf ]]; then
+        sysctl -p /etc/sysctl.d/99-pteroprotect.conf >/dev/null 2>&1 || true
+    fi
+    sysctl -q -w net.ipv4.tcp_syncookies=1 >/dev/null 2>&1 || true
+    sysctl -q -w net.ipv4.tcp_timestamps=1 >/dev/null 2>&1 || true
+    sysctl -q -w net.netfilter.nf_conntrack_tcp_loose=0 >/dev/null 2>&1 || true
+}
+
+apply_origin_guard_v4() {
+    local cidr
+    local added=0
+    for cidr in ${EDGE_TRUSTED_V4}; do
+        [[ -n "${cidr}" && "${cidr}" != *:* ]] || continue
+        if iptables -A "${ABUSE_CHAIN}" -p tcp -m multiport --dports "${ORIGIN_WEB_PORTS}" -m conntrack --ctstate NEW -s "${cidr}" -j RETURN >/dev/null 2>&1; then
+            added=1
+        fi
+    done
+    (( added == 1 )) || return 0
+    iptables -A "${ABUSE_CHAIN}" -p tcp -m multiport --dports "${ORIGIN_WEB_PORTS}" --syn -m connlimit \
+        --connlimit-above "${ORIGIN_DIRECT_CONNLIMIT_PER_IP}" --connlimit-mask 32 -j DROP
+    iptables -A "${ABUSE_CHAIN}" -p tcp -m multiport --dports "${ORIGIN_WEB_PORTS}" -m conntrack --ctstate NEW -m hashlimit \
+        --hashlimit-name pteroprotect_origin_direct_src_v4 --hashlimit-above "${ORIGIN_DIRECT_NEW_PER_SEC}"/second \
+        --hashlimit-burst "${ORIGIN_DIRECT_NEW_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 32 -j DROP
+    iptables -A "${ABUSE_CHAIN}" -p tcp -m multiport --dports "${ORIGIN_WEB_PORTS}" -m conntrack --ctstate NEW -m hashlimit \
+        --hashlimit-name pteroprotect_origin_direct_global_v4 --hashlimit-above "${ORIGIN_DIRECT_GLOBAL_NEW_PER_SEC}"/second \
+        --hashlimit-burst "${ORIGIN_DIRECT_GLOBAL_NEW_BURST}" --hashlimit-mode dstport -j DROP
+}
+
+apply_origin_guard_v6() {
+    local cidr
+    local added=0
+    for cidr in ${EDGE_TRUSTED_V6}; do
+        [[ -n "${cidr}" && "${cidr}" == *:* ]] || continue
+        if ip6tables -A "${ABUSE_CHAIN6}" -p tcp -m multiport --dports "${ORIGIN_WEB_PORTS}" -m conntrack --ctstate NEW -s "${cidr}" -j RETURN >/dev/null 2>&1; then
+            added=1
+        fi
+    done
+    (( added == 1 )) || return 0
+    ip6tables -A "${ABUSE_CHAIN6}" -p tcp -m multiport --dports "${ORIGIN_WEB_PORTS}" --syn -m connlimit \
+        --connlimit-above "${ORIGIN_DIRECT_CONNLIMIT_PER_IP}" --connlimit-mask 64 -j DROP
+    ip6tables -A "${ABUSE_CHAIN6}" -p tcp -m multiport --dports "${ORIGIN_WEB_PORTS}" -m conntrack --ctstate NEW -m hashlimit \
+        --hashlimit-name pteroprotect_origin_direct_src_v6 --hashlimit-above "${ORIGIN_DIRECT_NEW_PER_SEC}"/second \
+        --hashlimit-burst "${ORIGIN_DIRECT_NEW_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 64 -j DROP
+    ip6tables -A "${ABUSE_CHAIN6}" -p tcp -m multiport --dports "${ORIGIN_WEB_PORTS}" -m conntrack --ctstate NEW -m hashlimit \
+        --hashlimit-name pteroprotect_origin_direct_global_v6 --hashlimit-above "${ORIGIN_DIRECT_GLOBAL_NEW_PER_SEC}"/second \
+        --hashlimit-burst "${ORIGIN_DIRECT_GLOBAL_NEW_BURST}" --hashlimit-mode dstport -j DROP
+}
+
+apply_pre_synproxy_guard_v4() {
+    local cidr
+    for cidr in ${EDGE_TRUSTED_V4}; do
+        [[ -n "${cidr}" && "${cidr}" != *:* ]] || continue
+        iptables -t raw -A "${RAW_CHAIN}" -p tcp --syn -m multiport --dports "${ORIGIN_WEB_PORTS}" -s "${cidr}" -j RETURN
+    done
+    iptables -t raw -A "${RAW_CHAIN}" -p tcp --syn -m multiport --dports "${ORIGIN_WEB_PORTS}" -m hashlimit \
+        --hashlimit-name pteroprotect_pre_synproxy_web_global_v4 --hashlimit-above "${ORIGIN_DIRECT_GLOBAL_NEW_PER_SEC}"/second \
+        --hashlimit-burst "${ORIGIN_DIRECT_GLOBAL_NEW_BURST}" --hashlimit-mode dstport -j DROP
+    iptables -t raw -A "${RAW_CHAIN}" -p tcp --syn -m multiport --dports "${ORIGIN_WEB_PORTS}" -m hashlimit \
+        --hashlimit-name pteroprotect_pre_synproxy_web_src_v4 --hashlimit-above "${ORIGIN_DIRECT_NEW_PER_SEC}"/second \
+        --hashlimit-burst "${ORIGIN_DIRECT_NEW_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 32 -j DROP
+    iptables -t raw -A "${RAW_CHAIN}" -p tcp --syn -m multiport --dports "${SSH_GUARD_PORTS}" -m hashlimit \
+        --hashlimit-name pteroprotect_pre_synproxy_ssh_global_v4 --hashlimit-above "${SSH_GLOBAL_NEW_PER_SEC}"/second \
+        --hashlimit-burst "${SSH_GLOBAL_NEW_BURST}" --hashlimit-mode dstport -j DROP
+    iptables -t raw -A "${RAW_CHAIN}" -p tcp --syn -m multiport --dports "${SSH_GUARD_PORTS}" -m hashlimit \
+        --hashlimit-name pteroprotect_pre_synproxy_ssh_src_v4 --hashlimit-above "${SSH_NEW_PER_IP_PER_MIN}"/minute \
+        --hashlimit-burst "${SSH_NEW_PER_IP_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 32 -j DROP
+    iptables -t raw -A "${RAW_CHAIN}" -p tcp --syn -m multiport --dports "${UNBLOCK_PORTAL_PORT},${EMERGENCY_CONTROL_PORT}" -m hashlimit \
+        --hashlimit-name pteroprotect_pre_synproxy_portal_src_v4 --hashlimit-above "${UNBLOCK_PORTAL_NEW_PER_IP_PER_MIN}"/minute \
+        --hashlimit-burst "${UNBLOCK_PORTAL_NEW_PER_IP_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 32 -j DROP
+    iptables -t raw -A "${RAW_CHAIN}" -p tcp --syn -m hashlimit \
+        --hashlimit-name pteroprotect_pre_synproxy_global_v4 --hashlimit-above "${TCP_GLOBAL_NEW_PER_SEC}"/second \
+        --hashlimit-burst "${TCP_GLOBAL_NEW_BURST}" --hashlimit-mode dstport -j DROP
+    iptables -t raw -A "${RAW_CHAIN}" -p tcp --syn -m hashlimit \
+        --hashlimit-name pteroprotect_pre_synproxy_src_v4 --hashlimit-above "${NEW_CONN_RATE}"/second \
+        --hashlimit-burst "${NEW_CONN_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 32 -j DROP
+}
+
+apply_pre_synproxy_guard_v6() {
+    local cidr
+    for cidr in ${EDGE_TRUSTED_V6}; do
+        [[ -n "${cidr}" && "${cidr}" == *:* ]] || continue
+        ip6tables -t raw -A "${RAW_CHAIN6}" -p tcp --syn -m multiport --dports "${ORIGIN_WEB_PORTS}" -s "${cidr}" -j RETURN
+    done
+    ip6tables -t raw -A "${RAW_CHAIN6}" -p tcp --syn -m multiport --dports "${ORIGIN_WEB_PORTS}" -m hashlimit \
+        --hashlimit-name pteroprotect_pre_synproxy_web_global_v6 --hashlimit-above "${ORIGIN_DIRECT_GLOBAL_NEW_PER_SEC}"/second \
+        --hashlimit-burst "${ORIGIN_DIRECT_GLOBAL_NEW_BURST}" --hashlimit-mode dstport -j DROP
+    ip6tables -t raw -A "${RAW_CHAIN6}" -p tcp --syn -m multiport --dports "${ORIGIN_WEB_PORTS}" -m hashlimit \
+        --hashlimit-name pteroprotect_pre_synproxy_web_src_v6 --hashlimit-above "${ORIGIN_DIRECT_NEW_PER_SEC}"/second \
+        --hashlimit-burst "${ORIGIN_DIRECT_NEW_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 64 -j DROP
+    ip6tables -t raw -A "${RAW_CHAIN6}" -p tcp --syn -m multiport --dports "${SSH_GUARD_PORTS}" -m hashlimit \
+        --hashlimit-name pteroprotect_pre_synproxy_ssh_global_v6 --hashlimit-above "${SSH_GLOBAL_NEW_PER_SEC}"/second \
+        --hashlimit-burst "${SSH_GLOBAL_NEW_BURST}" --hashlimit-mode dstport -j DROP
+    ip6tables -t raw -A "${RAW_CHAIN6}" -p tcp --syn -m multiport --dports "${SSH_GUARD_PORTS}" -m hashlimit \
+        --hashlimit-name pteroprotect_pre_synproxy_ssh_src_v6 --hashlimit-above "${SSH_NEW_PER_IP_PER_MIN}"/minute \
+        --hashlimit-burst "${SSH_NEW_PER_IP_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 64 -j DROP
+    ip6tables -t raw -A "${RAW_CHAIN6}" -p tcp --syn -m multiport --dports "${UNBLOCK_PORTAL_PORT},${EMERGENCY_CONTROL_PORT}" -m hashlimit \
+        --hashlimit-name pteroprotect_pre_synproxy_portal_src_v6 --hashlimit-above "${UNBLOCK_PORTAL_NEW_PER_IP_PER_MIN}"/minute \
+        --hashlimit-burst "${UNBLOCK_PORTAL_NEW_PER_IP_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 64 -j DROP
+    ip6tables -t raw -A "${RAW_CHAIN6}" -p tcp --syn -m hashlimit \
+        --hashlimit-name pteroprotect_pre_synproxy_global_v6 --hashlimit-above "${TCP_GLOBAL_NEW_PER_SEC}"/second \
+        --hashlimit-burst "${TCP_GLOBAL_NEW_BURST}" --hashlimit-mode dstport -j DROP
+    ip6tables -t raw -A "${RAW_CHAIN6}" -p tcp --syn -m hashlimit \
+        --hashlimit-name pteroprotect_pre_synproxy_src_v6 --hashlimit-above "${NEW_CONN_RATE}"/second \
+        --hashlimit-burst "${NEW_CONN_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 64 -j DROP
+}
+
+
+apply_docker_dnat_guard_v4() {
+    [[ "${DOCKER_TRAFFIC_GUARD_ENABLED}" == "1" ]] || return 0
+    iptables -A "${DOCKER_CHAIN}" -p udp -m conntrack --ctstate DNAT -m hashlimit \
+        --hashlimit-name pteroprotect_docker_udp_src_v4 --hashlimit-above "${DOCKER_GUARD_UDP_PER_IP_RATE}"/second \
+        --hashlimit-burst "${DOCKER_GUARD_UDP_PER_IP_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 32 -j DROP
+    iptables -A "${DOCKER_CHAIN}" -p udp -m conntrack --ctstate DNAT -m hashlimit \
+        --hashlimit-name pteroprotect_docker_udp_target_v4 --hashlimit-above "${DOCKER_GUARD_UDP_GLOBAL_PER_TARGET_RATE}"/second \
+        --hashlimit-burst "${DOCKER_GUARD_UDP_GLOBAL_PER_TARGET_BURST}" --hashlimit-mode dstip,dstport -j DROP
+    iptables -A "${DOCKER_CHAIN}" -p tcp --syn -m conntrack --ctstate DNAT -m connlimit \
+        --connlimit-above "${DOCKER_GUARD_TCP_CONNLIMIT_PER_IP}" --connlimit-mask 32 -j DROP
+    iptables -A "${DOCKER_CHAIN}" -p tcp --syn -m conntrack --ctstate DNAT -m hashlimit \
+        --hashlimit-name pteroprotect_docker_tcp_src_v4 --hashlimit-above "${DOCKER_GUARD_TCP_NEW_PER_IP_RATE}"/second \
+        --hashlimit-burst "${DOCKER_GUARD_TCP_NEW_PER_IP_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 32 -j DROP
+    iptables -A "${DOCKER_CHAIN}" -p tcp --syn -m conntrack --ctstate DNAT -m hashlimit \
+        --hashlimit-name pteroprotect_docker_tcp_target_v4 --hashlimit-above "${DOCKER_GUARD_TCP_GLOBAL_PER_TARGET_RATE}"/second \
+        --hashlimit-burst "${DOCKER_GUARD_TCP_GLOBAL_PER_TARGET_BURST}" --hashlimit-mode dstip,dstport -j DROP
+}
+
+apply_docker_dnat_guard_v6() {
+    [[ "${DOCKER_TRAFFIC_GUARD_ENABLED}" == "1" ]] || return 0
+    ip6tables -A "${DOCKER_CHAIN}" -p udp -m conntrack --ctstate DNAT -m hashlimit \
+        --hashlimit-name pteroprotect_docker_udp_src_v6 --hashlimit-above "${DOCKER_GUARD_UDP_PER_IP_RATE}"/second \
+        --hashlimit-burst "${DOCKER_GUARD_UDP_PER_IP_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 64 -j DROP
+    ip6tables -A "${DOCKER_CHAIN}" -p udp -m conntrack --ctstate DNAT -m hashlimit \
+        --hashlimit-name pteroprotect_docker_udp_target_v6 --hashlimit-above "${DOCKER_GUARD_UDP_GLOBAL_PER_TARGET_RATE}"/second \
+        --hashlimit-burst "${DOCKER_GUARD_UDP_GLOBAL_PER_TARGET_BURST}" --hashlimit-mode dstip,dstport -j DROP
+    ip6tables -A "${DOCKER_CHAIN}" -p tcp --syn -m conntrack --ctstate DNAT -m connlimit \
+        --connlimit-above "${DOCKER_GUARD_TCP_CONNLIMIT_PER_IP}" --connlimit-mask 64 -j DROP
+    ip6tables -A "${DOCKER_CHAIN}" -p tcp --syn -m conntrack --ctstate DNAT -m hashlimit \
+        --hashlimit-name pteroprotect_docker_tcp_src_v6 --hashlimit-above "${DOCKER_GUARD_TCP_NEW_PER_IP_RATE}"/second \
+        --hashlimit-burst "${DOCKER_GUARD_TCP_NEW_PER_IP_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 64 -j DROP
+    ip6tables -A "${DOCKER_CHAIN}" -p tcp --syn -m conntrack --ctstate DNAT -m hashlimit \
+        --hashlimit-name pteroprotect_docker_tcp_target_v6 --hashlimit-above "${DOCKER_GUARD_TCP_GLOBAL_PER_TARGET_RATE}"/second \
+        --hashlimit-burst "${DOCKER_GUARD_TCP_GLOBAL_PER_TARGET_BURST}" --hashlimit-mode dstip,dstport -j DROP
 }
 
 cleanup_host_protection() {
@@ -802,11 +1003,39 @@ fi
 INFRA_GUARD_PORTS="$(sanitize_ports "${INFRA_GUARD_PORTS}")"
 PROTECTED_TCP_PORTS="$(merge_ports "${PUBLIC_TCP_PORTS}" "${SSH_GUARD_PORTS}")"
 PROTECTED_TCP_PORTS="$(merge_ports "${PROTECTED_TCP_PORTS}" "${INFRA_GUARD_PORTS}")"
+ORIGIN_WEB_PORTS="$(sanitize_ports "${ORIGIN_WEB_PORTS}")"
+EDGE_TRUSTED_V4="$(read_network_string_from_config "trusted_proxy_ipv4_cidrs" "")"
+EDGE_TRUSTED_V6="$(read_network_string_from_config "trusted_proxy_ipv6_cidrs" "")"
+EDGE_TRUSTED_V4="${EDGE_TRUSTED_V4//,/ }"
+EDGE_TRUSTED_V6="${EDGE_TRUSTED_V6//,/ }"
+load_host_kernel_modules
 UNBLOCK_PORTAL_PORT="$(read_unblock_portal_port)"
 EMERGENCY_CONTROL_PORT="$(read_emergency_control_port)"
 WINGS_API_PORT="$(read_wings_api_port)"
 WINGS_SFTP_PORT="$(read_wings_sftp_port)"
 WINGS_GUARD_PORTS="$(build_wings_guard_ports "${WINGS_API_PORT}" "${WINGS_SFTP_PORT}")"
+
+if [[ -z "${PTEROPROTECT_ORIGIN_DIRECT_NEW_PER_SEC:-}" ]]; then
+    ORIGIN_DIRECT_NEW_PER_SEC="$(read_network_int_from_config "origin_direct_new_per_sec" "${ORIGIN_DIRECT_NEW_PER_SEC}")"
+fi
+if [[ -z "${PTEROPROTECT_ORIGIN_DIRECT_NEW_BURST:-}" ]]; then
+    ORIGIN_DIRECT_NEW_BURST="$(read_network_int_from_config "origin_direct_new_burst" "${ORIGIN_DIRECT_NEW_BURST}")"
+fi
+if [[ -z "${PTEROPROTECT_ORIGIN_DIRECT_CONNLIMIT_PER_IP:-}" ]]; then
+    ORIGIN_DIRECT_CONNLIMIT_PER_IP="$(read_network_int_from_config "origin_direct_connlimit_per_ip" "${ORIGIN_DIRECT_CONNLIMIT_PER_IP}")"
+fi
+if [[ -z "${PTEROPROTECT_ORIGIN_DIRECT_GLOBAL_NEW_PER_SEC:-}" ]]; then
+    ORIGIN_DIRECT_GLOBAL_NEW_PER_SEC="$(read_network_int_from_config "origin_direct_global_new_per_sec" "${ORIGIN_DIRECT_GLOBAL_NEW_PER_SEC}")"
+fi
+if [[ -z "${PTEROPROTECT_ORIGIN_DIRECT_GLOBAL_NEW_BURST:-}" ]]; then
+    ORIGIN_DIRECT_GLOBAL_NEW_BURST="$(read_network_int_from_config "origin_direct_global_new_burst" "${ORIGIN_DIRECT_GLOBAL_NEW_BURST}")"
+fi
+if (( ORIGIN_DIRECT_NEW_PER_SEC < 1 )); then ORIGIN_DIRECT_NEW_PER_SEC=1; fi
+if (( ORIGIN_DIRECT_NEW_BURST < 2 )); then ORIGIN_DIRECT_NEW_BURST=2; fi
+if (( ORIGIN_DIRECT_CONNLIMIT_PER_IP < 4 )); then ORIGIN_DIRECT_CONNLIMIT_PER_IP=4; fi
+if (( ORIGIN_DIRECT_GLOBAL_NEW_PER_SEC < 10 )); then ORIGIN_DIRECT_GLOBAL_NEW_PER_SEC=10; fi
+if (( ORIGIN_DIRECT_GLOBAL_NEW_PER_SEC > 2000 )); then ORIGIN_DIRECT_GLOBAL_NEW_PER_SEC=2000; fi
+if (( ORIGIN_DIRECT_GLOBAL_NEW_BURST < 20 )); then ORIGIN_DIRECT_GLOBAL_NEW_BURST=20; fi
 
 # Pull host-abuse TCP limits from config.json by default so runtime matches panel settings.
 if [[ -z "${PTEROPROTECT_NEW_CONN_RATE:-}" ]]; then
@@ -1003,36 +1232,45 @@ if [[ "${SYNPROXY_ENABLED}" == "1" ]] && supports_synproxy_v4; then
     iptables -F "${SYNPROXY_CHAIN}" >/dev/null 2>&1 || true
     iptables -t raw -N "${RAW_CHAIN}" >/dev/null 2>&1 || true
     iptables -t raw -F "${RAW_CHAIN}" >/dev/null 2>&1 || true
+    iptables -t raw -A "${RAW_CHAIN}" -i lo -j RETURN
 
     iptables -t raw -C PREROUTING -p tcp -m multiport --dports "${PROTECTED_TCP_PORTS}" -j "${RAW_CHAIN}" >/dev/null 2>&1 || \
         iptables -t raw -I PREROUTING -p tcp -m multiport --dports "${PROTECTED_TCP_PORTS}" -j "${RAW_CHAIN}"
 
-    iptables -C INPUT -p tcp -m multiport --dports "${PROTECTED_TCP_PORTS}" -m tcp --syn -j "${SYNPROXY_CHAIN}" >/dev/null 2>&1 || \
-        iptables -I INPUT -p tcp -m multiport --dports "${PROTECTED_TCP_PORTS}" -m tcp --syn -j "${SYNPROXY_CHAIN}"
-
+    apply_pre_synproxy_guard_v4
     SYNPROXY_READY4=0
-    if iptables -A "${RAW_CHAIN}" -p tcp -m conntrack --ctstate NEW -j CT --notrack >/dev/null 2>&1; then
+    if iptables -t raw -A "${RAW_CHAIN}" -p tcp --syn -j CT --notrack >/dev/null 2>&1; then
         SYNPROXY_READY4=1
-    elif iptables -A "${RAW_CHAIN}" -p tcp -m conntrack --ctstate NEW -j NOTRACK >/dev/null 2>&1; then
+    elif iptables -t raw -A "${RAW_CHAIN}" -p tcp --syn -j NOTRACK >/dev/null 2>&1; then
         SYNPROXY_READY4=1
     fi
 
-    if [[ "${SYNPROXY_READY4}" == "1" ]]; then
-        iptables -A "${SYNPROXY_CHAIN}" -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
-        iptables -A "${SYNPROXY_CHAIN}" -p tcp -m conntrack --ctstate INVALID,UNTRACKED -m tcp --syn -j SYNPROXY \
-            --sack-perm --timestamp --wscale "${SYNPROXY_WSCALE}" --mss "${SYNPROXY_MSS}"
+    if [[ "${SYNPROXY_READY4}" == "1" ]] && iptables -A "${SYNPROXY_CHAIN}" -p tcp -m conntrack --ctstate INVALID,UNTRACKED -j SYNPROXY \
+        --sack-perm --timestamp --wscale "${SYNPROXY_WSCALE}" --mss "${SYNPROXY_MSS}" >/dev/null 2>&1; then
         iptables -A "${SYNPROXY_CHAIN}" -m conntrack --ctstate INVALID -j DROP
         iptables -A "${SYNPROXY_CHAIN}" -m conntrack --ctstate UNTRACKED -j DROP
         iptables -A "${SYNPROXY_CHAIN}" -j RETURN
+        iptables -C INPUT -p tcp -m multiport --dports "${PROTECTED_TCP_PORTS}" -m conntrack --ctstate INVALID,UNTRACKED -j "${SYNPROXY_CHAIN}" >/dev/null 2>&1 || \
+            iptables -I INPUT -p tcp -m multiport --dports "${PROTECTED_TCP_PORTS}" -m conntrack --ctstate INVALID,UNTRACKED -j "${SYNPROXY_CHAIN}"
     else
-        # Fallback when SYNPROXY cannot be armed: enforce SSH SYN limits in dedicated pre-chain.
+        iptables -F "${SYNPROXY_CHAIN}" >/dev/null 2>&1 || true
+        iptables -t raw -F "${RAW_CHAIN}" >/dev/null 2>&1 || true
+        iptables -t raw -D PREROUTING -p tcp -m multiport --dports "${PROTECTED_TCP_PORTS}" -j "${RAW_CHAIN}" >/dev/null 2>&1 || true
         iptables -A "${SYNPROXY_CHAIN}" -p tcp -m multiport --dports "${SSH_GUARD_PORTS}" --syn -m hashlimit \
             --hashlimit-name pteroprotect_ssh_syn_fallback_global_v4 --hashlimit-above "${SSH_GLOBAL_NEW_PER_SEC}"/second \
             --hashlimit-burst "${SSH_GLOBAL_NEW_BURST}" --hashlimit-mode dstport -j DROP
         iptables -A "${SYNPROXY_CHAIN}" -p tcp -m multiport --dports "${SSH_GUARD_PORTS}" --syn -m hashlimit \
             --hashlimit-name pteroprotect_ssh_syn_fallback_src_v4 --hashlimit-above "${SSH_NEW_PER_IP_PER_MIN}"/minute \
             --hashlimit-burst "${SSH_NEW_PER_IP_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 32 -j DROP
+        iptables -A "${SYNPROXY_CHAIN}" -p tcp -m multiport --dports "${PROTECTED_TCP_PORTS}" --syn -m hashlimit \
+            --hashlimit-name pteroprotect_syn_fallback_global_v4 --hashlimit-above "${TCP_GLOBAL_NEW_PER_SEC}"/second \
+            --hashlimit-burst "${TCP_GLOBAL_NEW_BURST}" --hashlimit-mode dstport -j DROP
+        iptables -A "${SYNPROXY_CHAIN}" -p tcp -m multiport --dports "${PROTECTED_TCP_PORTS}" --syn -m hashlimit \
+            --hashlimit-name pteroprotect_syn_fallback_src_v4 --hashlimit-above "${NEW_CONN_RATE}"/second \
+            --hashlimit-burst "${NEW_CONN_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 32 -j DROP
         iptables -A "${SYNPROXY_CHAIN}" -j RETURN
+        iptables -C INPUT -p tcp -m multiport --dports "${PROTECTED_TCP_PORTS}" -m tcp --syn -j "${SYNPROXY_CHAIN}" >/dev/null 2>&1 || \
+            iptables -I INPUT -p tcp -m multiport --dports "${PROTECTED_TCP_PORTS}" -m tcp --syn -j "${SYNPROXY_CHAIN}"
     fi
 fi
 
@@ -1045,6 +1283,9 @@ if have_cmd ipset; then
 fi
 iptables -A "${BLOCK_CHAIN}" -j RETURN
 
+if [[ "${UDP_GUARD_ENABLED}" == "1" ]]; then
+    iptables -A "${CHAIN}" -p udp --dport 443 -j DROP
+fi
 iptables -A "${CHAIN}" -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
 iptables -A "${CHAIN}" -s 127.0.0.1/32 -j RETURN
 iptables -A "${CHAIN}" -s 10.0.0.0/8 -j RETURN
@@ -1063,12 +1304,16 @@ iptables -A "${CHAIN}" -m conntrack --ctstate INVALID -j DROP
 if [[ "${UDP_GUARD_ENABLED}" == "1" ]]; then
     iptables -A "${CHAIN}" -p udp -m hashlimit --hashlimit-name pteroprotect_udp_new \
         --hashlimit-above "${UDP_PER_IP_RATE}"/second --hashlimit-burst "${UDP_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 32 -j DROP
+    iptables -A "${CHAIN}" -p udp -m hashlimit --hashlimit-name pteroprotect_udp_target_v4 \
+        --hashlimit-above "${UDP_GLOBAL_PER_PORT_RATE}"/second --hashlimit-burst "${UDP_GLOBAL_PER_PORT_BURST}" \
+        --hashlimit-mode dstip,dstport -j DROP
 fi
 iptables -A "${CHAIN}" -p tcp ! --syn -m conntrack --ctstate NEW -j DROP
 iptables -A "${CHAIN}" -p tcp -m conntrack --ctstate NEW -j "${ABUSE_CHAIN}"
 
 # Repeated bursts from the same IP get dropped quickly. Long dynamic blocks are
 # applied by ddos_host_logger.sh after userspace confirmation and allowlist checks.
+apply_origin_guard_v4
 iptables -A "${ABUSE_CHAIN}" -m recent --name pteroprotect_burst --update --seconds "${RECENT_WINDOW}" --hitcount "${RECENT_HITCOUNT}" --rsource -j DROP
 
 # Drop obviously malformed TCP flag combinations before they consume more work.
@@ -1119,9 +1364,9 @@ if iptables -S DOCKER-USER >/dev/null 2>&1; then
         iptables -A "${DOCKER_CHAIN}" -d "${host_ip_v4}/32" -p tcp -m multiport --dports 22,80,443,8080,2022,3306,5432,6379,8443 -j DROP
         iptables -A "${DOCKER_CHAIN}" -d "${host_ip_v4}/32" -p udp -m multiport --dports 53,123,443,8080,2022,3306,5432,6379 -j DROP
     done < <(ip -o -4 addr show scope global 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | sort -u)
+    apply_docker_dnat_guard_v4
     # Published container ports (Wings allocations) arrive here already DNATed to the
-    # Docker bridge. Allow those connections before the private-range isolation rules
-    # below, which would otherwise drop every externally published game/server port.
+    # Docker bridge. Rate/connection-limit new DNAT flows before returning them to Docker.
     iptables -A "${DOCKER_CHAIN}" -m conntrack --ctstate DNAT -j RETURN
     if [[ "${DOCKER_STRICT_ISOLATION_ENABLED}" == "1" ]]; then
         WINGS_DOCKER_NETWORK_NAME="$(read_wings_docker_network_name)"
@@ -1175,6 +1420,7 @@ if [[ "${IPV6_ENABLED}" == "1" ]] && have_cmd ip6tables; then
             ip6tables -A "${DOCKER_CHAIN}" -d "${host_ip_v6}/128" -p tcp -m multiport --dports 22,80,443,8080,2022,3306,5432,6379,8443 -j DROP
             ip6tables -A "${DOCKER_CHAIN}" -d "${host_ip_v6}/128" -p udp -m multiport --dports 53,123,443,8080,2022,3306,5432,6379 -j DROP
         done < <(ip -o -6 addr show scope global 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | sort -u)
+        apply_docker_dnat_guard_v6
         ip6tables -A "${DOCKER_CHAIN}" -m conntrack --ctstate DNAT -j RETURN
         if [[ "${EGRESS_GUARD_ENABLED}" == "1" ]]; then
             ip6tables -A "${DOCKER_CHAIN}" -p tcp --syn -m connlimit --connlimit-above 40 --connlimit-mask 128 -j DROP
@@ -1230,9 +1476,9 @@ if [[ "${IPV6_ENABLED}" == "1" ]] && have_cmd ip6tables; then
         if have_cmd ipset; then
             ip6tables -A "${WINGS_GUARD_CHAIN6}" -m set --match-set "${IPSET6}" src -j DROP
         fi
-        ip6tables -A "${WINGS_GUARD_CHAIN6}" -p tcp --syn -m connlimit --connlimit-above "${WINGS_GUARD_CONNLIMIT_PER_IP}" --connlimit-mask 128 -j DROP
+        ip6tables -A "${WINGS_GUARD_CHAIN6}" -p tcp --syn -m connlimit --connlimit-above "${WINGS_GUARD_CONNLIMIT_PER_IP}" --connlimit-mask 64 -j DROP
         ip6tables -A "${WINGS_GUARD_CHAIN6}" -p tcp --syn -m hashlimit --hashlimit-name pteroprotect_wings_new_v6 \
-            --hashlimit-above "${WINGS_GUARD_NEW_CONN_RATE}"/second --hashlimit-burst "${WINGS_GUARD_NEW_CONN_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 128 -j DROP
+            --hashlimit-above "${WINGS_GUARD_NEW_CONN_RATE}"/second --hashlimit-burst "${WINGS_GUARD_NEW_CONN_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 64 -j DROP
         ip6tables -A "${WINGS_GUARD_CHAIN6}" -j RETURN
     fi
 
@@ -1246,9 +1492,9 @@ if [[ "${IPV6_ENABLED}" == "1" ]] && have_cmd ip6tables; then
         if have_cmd ipset; then
             ip6tables -A "${INFRA_GUARD_CHAIN6}" -m set --match-set "${IPSET6}" src -j DROP
         fi
-        ip6tables -A "${INFRA_GUARD_CHAIN6}" -p tcp --syn -m connlimit --connlimit-above "${INFRA_CONNLIMIT_PER_IP}" --connlimit-mask 128 -j DROP
+        ip6tables -A "${INFRA_GUARD_CHAIN6}" -p tcp --syn -m connlimit --connlimit-above "${INFRA_CONNLIMIT_PER_IP}" --connlimit-mask 64 -j DROP
         ip6tables -A "${INFRA_GUARD_CHAIN6}" -p tcp --syn -m hashlimit --hashlimit-name pteroprotect_infra_new_v6 \
-            --hashlimit-above "${INFRA_NEW_CONN_RATE}"/second --hashlimit-burst "${INFRA_NEW_CONN_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 128 -j DROP
+            --hashlimit-above "${INFRA_NEW_CONN_RATE}"/second --hashlimit-burst "${INFRA_NEW_CONN_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 64 -j DROP
         ip6tables -A "${INFRA_GUARD_CHAIN6}" -p tcp -m conntrack --ctstate NEW -m hashlimit \
             --hashlimit-name pteroprotect_infra_new_global_v6 --hashlimit-above "${INFRA_GLOBAL_NEW_PER_SEC}"/second \
             --hashlimit-burst "${INFRA_GLOBAL_NEW_BURST}" --hashlimit-mode dstport -j DROP
@@ -1310,35 +1556,45 @@ if [[ "${IPV6_ENABLED}" == "1" ]] && have_cmd ip6tables; then
         ip6tables -F "${SYNPROXY_CHAIN6}" >/dev/null 2>&1 || true
         ip6tables -t raw -N "${RAW_CHAIN6}" >/dev/null 2>&1 || true
         ip6tables -t raw -F "${RAW_CHAIN6}" >/dev/null 2>&1 || true
+        ip6tables -t raw -A "${RAW_CHAIN6}" -i lo -j RETURN
 
         ip6tables -t raw -C PREROUTING -p tcp -m multiport --dports "${PROTECTED_TCP_PORTS}" -j "${RAW_CHAIN6}" >/dev/null 2>&1 || \
             ip6tables -t raw -I PREROUTING -p tcp -m multiport --dports "${PROTECTED_TCP_PORTS}" -j "${RAW_CHAIN6}"
 
-        ip6tables -C INPUT -p tcp -m multiport --dports "${PROTECTED_TCP_PORTS}" -m tcp --syn -j "${SYNPROXY_CHAIN6}" >/dev/null 2>&1 || \
-            ip6tables -I INPUT -p tcp -m multiport --dports "${PROTECTED_TCP_PORTS}" -m tcp --syn -j "${SYNPROXY_CHAIN6}"
-
+        apply_pre_synproxy_guard_v6
         SYNPROXY_READY6=0
-        if ip6tables -A "${RAW_CHAIN6}" -p tcp -m conntrack --ctstate NEW -j CT --notrack >/dev/null 2>&1; then
+        if ip6tables -t raw -A "${RAW_CHAIN6}" -p tcp --syn -j CT --notrack >/dev/null 2>&1; then
             SYNPROXY_READY6=1
-        elif ip6tables -A "${RAW_CHAIN6}" -p tcp -m conntrack --ctstate NEW -j NOTRACK >/dev/null 2>&1; then
+        elif ip6tables -t raw -A "${RAW_CHAIN6}" -p tcp --syn -j NOTRACK >/dev/null 2>&1; then
             SYNPROXY_READY6=1
         fi
 
-        if [[ "${SYNPROXY_READY6}" == "1" ]]; then
-            ip6tables -A "${SYNPROXY_CHAIN6}" -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
-            ip6tables -A "${SYNPROXY_CHAIN6}" -p tcp -m conntrack --ctstate INVALID,UNTRACKED -m tcp --syn -j SYNPROXY \
-                --sack-perm --timestamp --wscale "${SYNPROXY_WSCALE}" --mss "${SYNPROXY_MSS}"
+        if [[ "${SYNPROXY_READY6}" == "1" ]] && ip6tables -A "${SYNPROXY_CHAIN6}" -p tcp -m conntrack --ctstate INVALID,UNTRACKED -j SYNPROXY \
+            --sack-perm --timestamp --wscale "${SYNPROXY_WSCALE}" --mss "${SYNPROXY_MSS}" >/dev/null 2>&1; then
             ip6tables -A "${SYNPROXY_CHAIN6}" -m conntrack --ctstate INVALID -j DROP
             ip6tables -A "${SYNPROXY_CHAIN6}" -m conntrack --ctstate UNTRACKED -j DROP
             ip6tables -A "${SYNPROXY_CHAIN6}" -j RETURN
+            ip6tables -C INPUT -p tcp -m multiport --dports "${PROTECTED_TCP_PORTS}" -m conntrack --ctstate INVALID,UNTRACKED -j "${SYNPROXY_CHAIN6}" >/dev/null 2>&1 || \
+                ip6tables -I INPUT -p tcp -m multiport --dports "${PROTECTED_TCP_PORTS}" -m conntrack --ctstate INVALID,UNTRACKED -j "${SYNPROXY_CHAIN6}"
         else
+            ip6tables -F "${SYNPROXY_CHAIN6}" >/dev/null 2>&1 || true
+            ip6tables -t raw -F "${RAW_CHAIN6}" >/dev/null 2>&1 || true
+            ip6tables -t raw -D PREROUTING -p tcp -m multiport --dports "${PROTECTED_TCP_PORTS}" -j "${RAW_CHAIN6}" >/dev/null 2>&1 || true
             ip6tables -A "${SYNPROXY_CHAIN6}" -p tcp -m multiport --dports "${SSH_GUARD_PORTS}" --syn -m hashlimit \
                 --hashlimit-name pteroprotect_ssh_syn_fallback_global_v6 --hashlimit-above "${SSH_GLOBAL_NEW_PER_SEC}"/second \
                 --hashlimit-burst "${SSH_GLOBAL_NEW_BURST}" --hashlimit-mode dstport -j DROP
             ip6tables -A "${SYNPROXY_CHAIN6}" -p tcp -m multiport --dports "${SSH_GUARD_PORTS}" --syn -m hashlimit \
                 --hashlimit-name pteroprotect_ssh_syn_fallback_src_v6 --hashlimit-above "${SSH_NEW_PER_IP_PER_MIN}"/minute \
-                --hashlimit-burst "${SSH_NEW_PER_IP_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 128 -j DROP
+                --hashlimit-burst "${SSH_NEW_PER_IP_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 64 -j DROP
+            ip6tables -A "${SYNPROXY_CHAIN6}" -p tcp -m multiport --dports "${PROTECTED_TCP_PORTS}" --syn -m hashlimit \
+                --hashlimit-name pteroprotect_syn_fallback_global_v6 --hashlimit-above "${TCP_GLOBAL_NEW_PER_SEC}"/second \
+                --hashlimit-burst "${TCP_GLOBAL_NEW_BURST}" --hashlimit-mode dstport -j DROP
+            ip6tables -A "${SYNPROXY_CHAIN6}" -p tcp -m multiport --dports "${PROTECTED_TCP_PORTS}" --syn -m hashlimit \
+                --hashlimit-name pteroprotect_syn_fallback_src_v6 --hashlimit-above "${NEW_CONN_RATE}"/second \
+                --hashlimit-burst "${NEW_CONN_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 64 -j DROP
             ip6tables -A "${SYNPROXY_CHAIN6}" -j RETURN
+            ip6tables -C INPUT -p tcp -m multiport --dports "${PROTECTED_TCP_PORTS}" -m tcp --syn -j "${SYNPROXY_CHAIN6}" >/dev/null 2>&1 || \
+                ip6tables -I INPUT -p tcp -m multiport --dports "${PROTECTED_TCP_PORTS}" -m tcp --syn -j "${SYNPROXY_CHAIN6}"
         fi
     fi
 
@@ -1351,6 +1607,9 @@ if [[ "${IPV6_ENABLED}" == "1" ]] && have_cmd ip6tables; then
     fi
     ip6tables -A "${BLOCK_CHAIN6}" -j RETURN
 
+    if [[ "${UDP_GUARD_ENABLED}" == "1" ]]; then
+        ip6tables -A "${CHAIN6}" -p udp --dport 443 -j DROP
+    fi
     ip6tables -A "${CHAIN6}" -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
     ip6tables -A "${CHAIN6}" -s ::1/128 -j RETURN
     ip6tables -A "${CHAIN6}" -s fe80::/10 -j RETURN
@@ -1367,29 +1626,33 @@ if [[ "${IPV6_ENABLED}" == "1" ]] && have_cmd ip6tables; then
     ip6tables -A "${CHAIN6}" -m conntrack --ctstate INVALID -j DROP
     if [[ "${UDP_GUARD_ENABLED}" == "1" ]]; then
         ip6tables -A "${CHAIN6}" -p udp -m hashlimit --hashlimit-name pteroprotect_udp_new_v6 \
-            --hashlimit-above "${UDP_PER_IP_RATE}"/second --hashlimit-burst "${UDP_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 128 -j DROP
+            --hashlimit-above "${UDP_PER_IP_RATE}"/second --hashlimit-burst "${UDP_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 64 -j DROP
+        ip6tables -A "${CHAIN6}" -p udp -m hashlimit --hashlimit-name pteroprotect_udp_target_v6 \
+            --hashlimit-above "${UDP_GLOBAL_PER_PORT_RATE}"/second --hashlimit-burst "${UDP_GLOBAL_PER_PORT_BURST}" \
+            --hashlimit-mode dstip,dstport -j DROP
     fi
     ip6tables -A "${CHAIN6}" -p tcp ! --syn -m conntrack --ctstate NEW -j DROP
     ip6tables -A "${CHAIN6}" -p tcp -m conntrack --ctstate NEW -j "${ABUSE_CHAIN6}"
 
+    apply_origin_guard_v6
     ip6tables -A "${ABUSE_CHAIN6}" -m recent --name pteroprotect_burst_v6 --update --seconds "${RECENT_WINDOW}" --hitcount "${RECENT_HITCOUNT}" --rsource -j DROP
 
     ip6tables -A "${ABUSE_CHAIN6}" -p tcp --tcp-flags ALL NONE -j DROP
     ip6tables -A "${ABUSE_CHAIN6}" -p tcp --tcp-flags ALL ALL -j DROP
 
     ip6tables -A "${ABUSE_CHAIN6}" -p tcp -m multiport --dports "${SSH_GUARD_PORTS}" --syn -m connlimit \
-        --connlimit-above "${SSH_CONNLIMIT_PER_IP}" --connlimit-mask 128 -j DROP
+        --connlimit-above "${SSH_CONNLIMIT_PER_IP}" --connlimit-mask 64 -j DROP
     ip6tables -A "${ABUSE_CHAIN6}" -p tcp -m multiport --dports "${SSH_GUARD_PORTS}" -m conntrack --ctstate NEW -m hashlimit \
         --hashlimit-name pteroprotect_ssh_new_src_v6 --hashlimit-above "${SSH_NEW_PER_IP_PER_MIN}"/minute \
-        --hashlimit-burst "${SSH_NEW_PER_IP_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 128 -j DROP
+        --hashlimit-burst "${SSH_NEW_PER_IP_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 64 -j DROP
     ip6tables -A "${ABUSE_CHAIN6}" -p tcp -m multiport --dports "${SSH_GUARD_PORTS}" -m conntrack --ctstate NEW -m hashlimit \
         --hashlimit-name pteroprotect_ssh_new_global_v6 --hashlimit-above "${SSH_GLOBAL_NEW_PER_SEC}"/second \
         --hashlimit-burst "${SSH_GLOBAL_NEW_BURST}" --hashlimit-mode dstport -j DROP
 
-    ip6tables -A "${ABUSE_CHAIN6}" -p tcp --syn -m connlimit --connlimit-above "${CONNLIMIT_PER_IP}" --connlimit-mask 128 -j DROP
+    ip6tables -A "${ABUSE_CHAIN6}" -p tcp --syn -m connlimit --connlimit-above "${CONNLIMIT_PER_IP}" --connlimit-mask 64 -j DROP
 
     ip6tables -A "${ABUSE_CHAIN6}" -p tcp -m hashlimit --hashlimit-name pteroprotect_new_v6 \
-        --hashlimit-above "${NEW_CONN_RATE}"/second --hashlimit-burst "${NEW_CONN_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 128 -j DROP
+        --hashlimit-above "${NEW_CONN_RATE}"/second --hashlimit-burst "${NEW_CONN_BURST}" --hashlimit-mode srcip --hashlimit-srcmask 64 -j DROP
     ip6tables -A "${ABUSE_CHAIN6}" -p tcp -m conntrack --ctstate NEW -m hashlimit \
         --hashlimit-name pteroprotect_new_global_v6 --hashlimit-above "${TCP_GLOBAL_NEW_PER_SEC}"/second \
         --hashlimit-burst "${TCP_GLOBAL_NEW_BURST}" --hashlimit-mode dstport -j DROP

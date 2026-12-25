@@ -6,7 +6,9 @@ RUST_RATE_DIR = native/challenge_rate
 RUST_RATE_LIB = $(RUST_RATE_DIR)/target/release/libchallenge_rate.a
 RUST_SCAN_DIR = native/resource_scan
 RUST_SCAN_LIB = $(RUST_SCAN_DIR)/target/release/libresource_scan.a
-CHALLENGE_LDFLAGS = -pie -Wl,-z,relro,-z,now -lmysqlclient -lpthread -lcrypto -lssl -ldl -lm
+RUST_WINDOW_DIR = native/access_log_window
+WINDOW_TARGET = $(BINDIR)/access_log_window
+CHALLENGE_LDFLAGS = -pie -Wl,-z,relro,-z,now -lmysqlclient -lcurl -lpthread -lcrypto -lssl -ldl -lm
 PREFIX ?= /pteroprotect
 PANEL_DIR ?= /var/www/pterodactyl
 SYSTEMD_DIR ?= /etc/systemd/system
@@ -34,7 +36,12 @@ CHALLENGE_TARGET = $(BINDIR)/challenge_guard
 CHALLENGE_SOURCE = $(SRCDIR)/challenge_guard.cpp
 CHALLENGE_OBJECT = $(OBJDIR)/challenge_guard.o
 
-all: $(TARGET) $(CHALLENGE_TARGET)
+all: $(TARGET) $(CHALLENGE_TARGET) $(WINDOW_TARGET)
+
+$(WINDOW_TARGET): $(RUST_WINDOW_DIR)/Cargo.toml $(RUST_WINDOW_DIR)/src/main.rs
+	@mkdir -p $(BINDIR)
+	$(CARGO) build --release --manifest-path $(RUST_WINDOW_DIR)/Cargo.toml
+	install -m 0755 $(RUST_WINDOW_DIR)/target/release/access_log_window $@
 
 $(TARGET): $(GUARD_OBJECTS) $(RUST_SCAN_LIB)
 	@mkdir -p $(BINDIR)
@@ -55,7 +62,7 @@ $(OBJDIR)/%.o: $(SRCDIR)/%.cpp $(wildcard $(INCDIR)/*.h)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 clean:
-	rm -rf $(OBJDIR) $(TARGET) $(CHALLENGE_TARGET)
+	rm -rf $(OBJDIR) $(TARGET) $(CHALLENGE_TARGET) $(WINDOW_TARGET)
 
 install: all
 	INSTALL_DIR="$(PREFIX)" PANEL_DIR="$(PANEL_DIR)" SYSTEMD_DIR="$(SYSTEMD_DIR)" NGINX_DIR="$(NGINX_DIR)" bash ./setup.sh

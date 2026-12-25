@@ -6,6 +6,7 @@ backups/
 .gitignore
 hexgr
 challenge_guard
+/access_log_window
 installer/danex
 .codex
 __pycache__/
@@ -49,3 +50,7 @@ poc/
 
 # local generated codebase map (agent working memory)
 CODEBASE_MAP.md
+
+# local multi-agent rescan fragments
+.codebase_scan/
+codebase.md

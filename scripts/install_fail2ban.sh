@@ -19,6 +19,9 @@ install -d -o root -g root -m 0700 /dev/shm/pteroprotect/terminal_replay
 touch /var/log/pteroprotect/waf.log
 chown root:www-data /var/log/pteroprotect/waf.log
 chmod 0664 /var/log/pteroprotect/waf.log
+touch /var/log/pteroprotect/challenge-abuse.log
+chown root:www-data /var/log/pteroprotect/challenge-abuse.log
+chmod 0664 /var/log/pteroprotect/challenge-abuse.log
 touch /dev/shm/pteroprotect/waf.log
 touch /dev/shm/pteroprotect/ddos_host.log
 touch /dev/shm/pteroprotect/ddos_host.latest
@@ -38,6 +41,11 @@ fi
 
 if [[ -d "${INSTALL_DIR}/host_overrides/fail2ban/filter.d" ]]; then
     cp -f "${INSTALL_DIR}"/host_overrides/fail2ban/filter.d/*.conf /etc/fail2ban/filter.d/ 2>/dev/null || true
+fi
+
+if [[ -d "${INSTALL_DIR}/host_overrides/fail2ban/action.d" ]]; then
+    install -d -o root -g root -m 0755 /etc/fail2ban/action.d
+    cp -f "${INSTALL_DIR}"/host_overrides/fail2ban/action.d/*.conf /etc/fail2ban/action.d/ 2>/dev/null || true
 fi
 
 if [[ -d "${INSTALL_DIR}/host_overrides/fail2ban/jail.d" ]]; then

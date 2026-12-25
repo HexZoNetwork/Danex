@@ -31,6 +31,20 @@ def main() -> int:
     for token in ("DRAFT_PREFIX", "beforeunload", "history.block", "DiffReviewModal", "editorApiRef", "dirtyRef"):
         assert token in editor, f"editor upgrade missing {token}"
 
+    edits_api = read(SCRIPTS / "api/server/edits.ts")
+    for token in ("fetchFileEditDiff", "/files/edits/${revision}"):
+        assert token in edits_api, f"file edits API missing {token}"
+
+    edits_ui = read(SCRIPTS / "components/server/activity/FileEditsContainer.tsx")
+    for token in ("openDiff", "DiffReviewModal", "fetchFileEditDiff", "previous vs current"):
+        assert token in edits_ui, f"file edits UI missing {token}"
+
+    routes = read(ROOT / "panel_overrides/routes/api-client.php")
+    assert "Client\\Servers\\FileController::class, 'editDiff'" in routes, "file edit diff route missing"
+
+    styles = read(SCRIPTS / "assets/css/GlobalStylesheet.ts")
+    assert "width: calc(100% - 2rem) !important" in styles, "activity page full-width rule missing"
+
     codemirror = read(SCRIPTS / "components/elements/CodemirrorEditor.tsx")
     for token in ("getSelection", "replaceRange", "cursorActivity", "onCursorChanged"):
         assert token in codemirror, f"editor API missing {token}"

@@ -176,6 +176,12 @@ class PteroProtectSessionBinding
             return true;
         }
 
+        // RUM telemetry is fire-and-forget browser telemetry and must not
+        // surface as 403 session-binding noise or trigger a challenge loop.
+        if ($path === 'api/client/rum' || str_starts_with($path, 'api/client/rum/')) {
+            return true;
+        }
+
         return false;
     }
 

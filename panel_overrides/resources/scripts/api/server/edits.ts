@@ -33,6 +33,15 @@ export const useFileEdits = (page = 1, perPage = 25) => {
     });
 };
 
+export const fetchFileEditDiff = async (
+    uuid: string,
+    revision: number
+): Promise<{ path: string; content: string; current: string | null }> => {
+    const { data } = await http.get(`/api/client/servers/${uuid}/files/edits/${revision}`);
+
+    return data as { path: string; content: string; current: string | null };
+};
+
 export const restoreFileEdit = async (uuid: string, revision: number): Promise<{ path: string; unchanged: boolean }> => {
     const { data } = await http.post(`/api/client/servers/${uuid}/files/edits/${revision}/restore`);
 

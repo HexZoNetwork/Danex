@@ -33,7 +33,7 @@ class NodeAutoConfigureController extends Controller
                 'target_username' => 'root',
                 'wings_port' => 8080,
                 'fallback_port_range' => (string) config('pteroprotect_autoconfigure.allowed_wings_port_range', '8081-8099'),
-                'host_key_policy' => (string) config('pteroprotect_autoconfigure.host_key_policy', 'strict_tofu'),
+                'host_key_policy' => (string) config('pteroprotect_autoconfigure.host_key_policy', 'strict_pinned'),
             ],
         ]);
     }

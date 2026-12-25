@@ -34,8 +34,9 @@
                         </select>
                     </div>
                     <div class="form-group">
-                        <label>Pinned Host Fingerprint (base64, required before password login)</label>
-                        <input class="form-control" name="host_fingerprint" value="{{ old('host_fingerprint', '') }}" required placeholder="AAAAB3NzaC1yc2EAAAADAQABAAABAQ...">
+                        <label>Pinned SSH Host Fingerprint (SHA256, required before password login)</label>
+                        <input class="form-control" name="host_fingerprint" value="{{ old('host_fingerprint', '') }}" required placeholder="SHA256:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx">
+                        <p class="text-muted" style="margin-top:6px;">Copy from <code>ssh-keyscan -t ed25519 &lt;target-host&gt; | ssh-keygen -lf -</code>. The key's SHA256 fingerprint must match before any password is sent.</p>
                     </div>
                     <div class="form-group"><label>Mode</label>
                         <select class="form-control" name="reconfigure_mode">
@@ -48,6 +49,13 @@
                             <option value="auto" selected>auto</option>
                             <option value="minimal">minimal</option>
                         </select>
+                    </div>
+                    <div class="form-group"><label>Wings Exposure Mode</label>
+                        <select class="form-control" name="protected_mode">
+                            <option value="0" {{ old('protected_mode', '0') === '0' ? 'selected' : '' }}>Direct Wings (default for remote VPS)</option>
+                            <option value="1" {{ old('protected_mode') === '1' ? 'selected' : '' }}>Protected via Danex nginx guard (node must already run the Danex stack)</option>
+                        </select>
+                        <p class="text-muted" style="margin-top:6px;">Direct mode exposes Wings with TLS on the node's public port, issues a Let's Encrypt certificate for the node FQDN when needed, and opens that port in the host firewall. Protected mode instead binds Wings to loopback behind the Danex nginx guard and requires nginx, a TLS certificate matching the node FQDN, and pteroprotect-challenge to already run on the target host.</p>
                     </div>
                 </div>
                 <div class="box-footer">

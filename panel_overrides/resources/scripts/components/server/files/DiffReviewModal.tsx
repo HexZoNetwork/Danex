@@ -131,13 +131,21 @@ export default ({
     proposed,
     onApply,
     onCancel,
+    title = 'Review AI edit',
+    notice = 'This updates the editor buffer only. Nothing is written to the server until you save and approve the save.',
+    cancelLabel = 'Discard',
+    applyLabel = 'Apply to buffer',
 }: {
     filename: string;
     summary?: string;
     original: string;
     proposed: string;
-    onApply: () => void;
+    onApply?: () => void;
     onCancel: () => void;
+    title?: string;
+    notice?: string;
+    cancelLabel?: string;
+    applyLabel?: string;
 }) => {
     const operations = useMemo(() => diffLines(original, proposed), [original, proposed]);
     const rows = useMemo(() => withContext(operations), [operations]);
@@ -167,17 +175,17 @@ export default ({
             onMouseDown={onCancel}
             role={'dialog'}
             aria-modal={'true'}
-            aria-label={'Review AI edit'}
+            aria-label={title}
         >
             <div
-                css={tw`flex max-h-full w-full max-w-6xl flex-col overflow-hidden rounded-xl border shadow-2xl`}
+                css={tw`flex max-h-full w-full max-w-7xl flex-col overflow-hidden rounded-xl border shadow-2xl`}
                 style={{ background: '#12110f', borderColor: 'rgba(242, 238, 230, 0.28)' }}
                 onMouseDown={(event) => event.stopPropagation()}
             >
                 <div css={tw`flex items-center gap-2 border-b px-3 py-2`} style={{ borderColor: 'rgba(242, 238, 230, 0.16)', background: '#181613' }}>
                     <FontAwesomeIcon icon={faCode} css={tw`text-sm`} style={{ color: '#b0aaa0' }} />
                     <div css={tw`min-w-0 flex-1`}>
-                        <p css={tw`text-sm font-semibold`} style={{ color: '#f2eee6' }}>Review AI edit</p>
+                        <p css={tw`text-sm font-semibold`} style={{ color: '#f2eee6' }}>{title}</p>
                         <p css={tw`truncate text-[11px] `} style={{ color: '#8f897f' }}>{filename || 'Open editor buffer'}</p>
                         {summary && (
                             <p css={tw`mt-1 truncate text-[11px]`} style={{ color: '#b0aaa0' }} title={summary}>
@@ -223,7 +231,7 @@ export default ({
                 </div>
                 <div css={tw`flex flex-col gap-3 border-t px-3 py-3 sm:flex-row sm:items-center`} style={{ borderColor: 'rgba(242, 238, 230, 0.16)', background: '#181613' }}>
                     <p css={tw`flex-1 text-[11px] leading-relaxed `} style={{ color: '#8f897f' }}>
-                        This updates the editor buffer only. Nothing is written to the server until you save and approve the save.
+                        {notice}
                     </p>
                     <div css={tw`flex justify-end gap-2`}>
                         <button
@@ -231,16 +239,18 @@ export default ({
                             css={tw`rounded-full px-4 py-2 text-xs font-semibold text-neutral-300 transition hover:bg-neutral-800`}
                             onClick={onCancel}
                         >
-                            Discard
+                            {cancelLabel}
                         </button>
-                        <button
-                            type={'button'}
-                            css={tw`rounded-full px-4 py-2 text-xs font-semibold`}
-                            style={{ background: '#e8e2d6', color: '#0a0908' }}
-                            onClick={onApply}
-                        >
-                            Apply to buffer
-                        </button>
+                        {onApply && (
+                            <button
+                                type={'button'}
+                                css={tw`rounded-full px-4 py-2 text-xs font-semibold`}
+                                style={{ background: '#e8e2d6', color: '#0a0908' }}
+                                onClick={onApply}
+                            >
+                                {applyLabel}
+                            </button>
+                        )}
                     </div>
                 </div>
             </div>

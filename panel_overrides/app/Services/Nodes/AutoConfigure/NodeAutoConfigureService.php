@@ -59,7 +59,7 @@ class NodeAutoConfigureService
                     'firewall_mode' => (string) ($input['firewall_mode'] ?? 'auto'),
                     'ephemeral_public_key' => (string) $keys['public'],
                     'expected_host_fingerprint' => trim((string) ($input['host_fingerprint'] ?? '')),
-                    'protected_mode' => true,
+                    'protected_mode' => filter_var($input['protected_mode'] ?? false, FILTER_VALIDATE_BOOLEAN),
                 ],
             ]);
 

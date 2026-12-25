@@ -60,6 +60,38 @@ The installer copies binaries and runtime files, applies nginx/fail2ban/sysctl
 overrides, writes and enables systemd units, applies panel overrides, runs
 panel migrations, and builds frontend assets when Node is available.
 
+## Additional node VPS
+
+One panel can manage servers on multiple node VPSes. Each node VPS needs its
+own Docker, Wings, and game-port firewall access; the panel does not proxy
+game traffic.
+
+1. Create the node under **Admin → Nodes** with a public FQDN that resolves to
+   the node VPS, the daemon port (`8080` or the auto-configure selected port),
+   SFTP port `2022`, and the required allocations.
+2. Keep the node FQDN **DNS-only** in Cloudflare (grey cloud). An orange-cloud
+   proxy only supports HTTP/HTTPS and `8080` WebSockets; it breaks Wings daemon
+   TLS ports, SFTP, and game ports. Cloudflare should only front the panel.
+3. Open **Auto Configure** for the node, enter the node IP, SSH user/password,
+   and the SSH host key's `SHA256:` fingerprint from
+   `ssh-keyscan -t ed25519 <node-fqdn> | ssh-keygen -lf -`. The fingerprint must
+   match before any password is sent.
+4. Leave **Wings Exposure Mode** on **Direct Wings** for a clean remote VPS.
+   Direct mode binds Wings on the node's public daemon port with TLS, obtains a
+   Let's Encrypt certificate for the node FQDN when missing (HTTP-01 standalone
+   needs port 80 free), opens that port in the host firewall, updates the node
+   to `https`, and verifies panel-to-node reachability.
+5. Use **Protected via Danex nginx guard** only when the node VPS already runs
+   the Danex stack (nginx, a certificate matching the node FQDN, and
+   `pteroprotect-challenge`). Protected mode binds Wings to `127.0.0.1:18080`
+   behind that nginx guard; it fails preflight on a plain Pterodactyl node.
+
+After auto-configure, the panel CSP automatically includes each configured
+node's HTTP/WebSocket origin, and hostguard discovers panel node FQDNs in
+addition to `network.trusted_hosts`. Existing manually configured nodes keep
+working; add their hostnames to **Allowed Wings Hosts** only if they must reach
+protected panel ports without rate limits.
+
 ## Cloudflare proxy (optional)
 
 Cloudflare is optional. Danex runs directly against the origin without it.
@@ -109,6 +141,19 @@ Setup handles this automatically:
   the choice remains optional: choose `no` to opt out. The choice is stored in
   `network.cloudflare_proxy` (`yes`, `no`, or `auto`; `auto` means detect and
   configure on each setup run).
+- If `cloudflare_proxy` is yes, the wizard asks `cloudflare_domain_control`
+  (do you control the whole domain in Cloudflare). Only when both are yes does
+  it ask for `cloudflare_zone_id` and either a scoped `cloudflare_api_token`
+  (recommended: Zone:Read + Zone WAF:Edit) or `cloudflare_api_email` +
+  `cloudflare_api_key`. It then calls `scripts/cloudflare_edge_setup.py` to
+  create or update one narrow custom-rule skip for this panel host's
+  `/.well-known/acme-challenge/` and `/api/remote/` paths, skipping WAF managed
+  rules and rate limiting only for those paths. If domain control is no, no
+  Cloudflare API request is made. If either answer is no, Cloudflare
+  credentials are cleared from `config.json`. Secrets are never printed.
+  Manual rerun: `python3 scripts/cloudflare_edge_setup.py --config-path
+  /pteroprotect/config.json apply` (use `status` to check whether fields are
+  present without calling Cloudflare).
 - nginx trusts `CF-Connecting-IP` only from the configured Cloudflare ranges, so
   a direct client cannot spoof the header. If the range download fails, setup
   keeps existing CIDRs or falls back to the built-in range list and warns.
@@ -117,6 +162,12 @@ Setup handles this automatically:
   clearance check.
 - Cloudflare Turnstile (`waf_turnstile_site_key` / `waf_turnstile_secret`) is
   separate and also optional; the built-in challenge works without it.
+- Cloudflare proxy only protects traffic that reaches Cloudflare. The origin
+  `79.182.32.209` remains directly reachable unless locked down (firewall allow
+  Cloudflare ranges or Tunnel); rotate the origin IP after enabling the proxy.
+  The proxy covers HTTP/HTTPS and 8080 WebSockets, while SFTP 2022, control
+  portals 18443/18447, and game ports need Cloudflare Spectrum or stay direct.
+  Avoid broad Cloudflare `Allow`/`Skip` rules; they bypass WAF and rate limits.
 
 ## Secrets and startup policy
 

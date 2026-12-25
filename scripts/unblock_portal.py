@@ -618,42 +618,79 @@ def remove_runtime_allow_rule(ip):
 
 
 HTML_PAGE = """<!doctype html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>PteroProtect Unblock Portal</title>
+  <title>Danex / Unblock portal</title>
   <style>
-    body { font-family: ui-sans-serif, system-ui; margin: 20px; background: linear-gradient(180deg,#08101d,#0e1b30); color: #e7edf8; }
-    .card { max-width: 1080px; margin: 0 auto; background: #111a2b; border: 1px solid #1e2a43; border-radius: 12px; padding: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
-    input, button { font-size: 14px; padding: 8px 10px; border-radius: 8px; border: 1px solid #2d3d5e; background: #0d1424; color: #e7edf8; }
-    button { cursor: pointer; background: #1453ff; border-color: #1453ff; }
-    button.alt { background: #23314f; border-color: #23314f; }
-    button.warn { background:#8f2e00; border-color:#8f2e00; }
-    .ok { color:#8bf4be; }
-    .bad { color:#ff9b9b; }
-    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-    th, td { padding: 8px; border-bottom: 1px solid #1e2a43; text-align: left; font-size: 13px; }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-    .muted { color: #8ea3c7; font-size: 12px; }
+    :root { --bg:#0a0908; --card:#12110f; --bg2:#0e0d0b; --line:rgba(242,238,230,.16); --line-strong:rgba(242,238,230,.3); --text:#f2eee6; --muted:#b0aaa0; --dim:#948e84; --acc:#e8e2d6; --acc-ink:#0a0908; --err:#e08a7a; --radius:12px; color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; padding: 32px 24px; background: var(--bg); color: var(--text); font-family: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; }
+    .page { max-width: 1120px; margin: 0 auto; }
+    .top { display: flex; align-items: center; gap: 12px; padding-bottom: 20px; margin-bottom: 20px; border-bottom: 1px solid var(--line); }
+    .mark { display: grid; place-items: center; width: 28px; height: 28px; flex: 0 0 28px; border: 1px solid var(--line); border-radius: 6px; }
+    .mark:before { content: ''; width: 8px; height: 8px; border-radius: 2px; background: var(--acc); }
+    .brand { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .eyebrow { font-size: 12px; line-height: 16px; color: var(--dim); }
+    h1 { margin: 0; font-size: 24px; line-height: 1.2; font-weight: 500; }
+    .card { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); overflow: hidden; }
+    .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 16px 20px 8px; }
+    .toolbar .warn { margin-left: auto; }
+    .action-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 20px 16px; border-bottom: 1px solid var(--line); }
+    .action-bar .check { margin-left: auto; }
+    button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border: 1px solid var(--acc); border-radius: 8px; background: var(--acc); color: var(--acc-ink); font: 500 13px/1 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif; cursor: pointer; transition: background-color .16s cubic-bezier(.22,1,.36,1), border-color .16s cubic-bezier(.22,1,.36,1), color .16s cubic-bezier(.22,1,.36,1); }
+    button:hover { background: #f7f3ec; border-color: #f7f3ec; }
+    button.alt { border-color: var(--line); background: transparent; color: var(--text); }
+    button.alt:hover { background: rgba(242,238,230,.06); border-color: var(--line-strong); }
+    button.warn { border-color: var(--line); background: transparent; color: var(--err); }
+    button.warn:hover { background: rgba(224,138,122,.08); border-color: rgba(224,138,122,.4); }
+    button:focus-visible, input:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+    .check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); cursor: pointer; }
+    input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: var(--acc); cursor: pointer; }
+    .stat { min-height: 44px; padding: 12px 20px; border-bottom: 1px solid var(--line); font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--muted); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th { padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 500; color: var(--dim); text-align: left; white-space: nowrap; }
+    td { padding: 12px; border-bottom: 1px solid var(--line); font-size: 13px; text-align: left; }
+    th:first-child, td:first-child { padding-left: 20px; width: 72px; }
+    th:last-child, td:last-child { padding-right: 20px; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: rgba(242,238,230,.03); }
+    td:nth-child(3), td:nth-child(4) { color: var(--muted); }
+    .ok { color: #a9bf9c; }
+    .bad { color: var(--err); }
+    .muted { color: var(--muted); }
+    @media (max-width: 760px) { body { padding: 16px; } .toolbar { padding: 12px 12px 8px; } .action-bar { padding: 8px 12px 12px; } th, td { padding: 10px 8px; } th:first-child, td:first-child { padding-left: 12px; width: 60px; } th:last-child, td:last-child { padding-right: 12px; } button { min-height: 44px; } .stat { padding: 12px; } }
+    @media (max-width: 520px) { .action-bar .check { margin-left: 0; } .action-bar button { flex: 1 1 100%; } }
   </style>
 </head>
 <body>
-  <div class="card">
-    <div class="row">
-      <button onclick="loadList()">Refresh List</button>
-      <button class="alt" onclick="selectAll(true)">Select All</button>
-      <button class="alt" onclick="selectAll(false)">Clear</button>
-      <label class="muted"><input type="checkbox" id="also_allow"> add to allowlist</label>
-      <button onclick="unblockSelected()">Unblock Selected</button>
-      <button class="warn" onclick="removeAllowSelected()">Remove Allowlist</button>
+  <main class="page">
+    <header class="top">
+      <span class="mark" aria-hidden="true"></span>
+      <span class="brand"><span class="eyebrow">Danex / Access control</span><h1>Unblock portal</h1></span>
+    </header>
+    <div class="card">
+      <div class="toolbar">
+        <button class="alt" onclick="loadList()">Refresh</button>
+        <button class="alt" onclick="selectAll(true)">Select all</button>
+        <button class="alt" onclick="selectAll(false)">Clear selection</button>
+        <button class="warn" onclick="removeAllowSelected()">Remove allowlist</button>
+      </div>
+      <div class="action-bar">
+        <label class="check"><input type="checkbox" id="also_allow"> Add to allowlist</label>
+        <button onclick="unblockSelected()">Unblock selected</button>
+      </div>
+      <div class="stat" id="stat" role="status">Load blocked list...</div>
+      <div class="table-wrap">
+        <table aria-label="Blocked IPs">
+          <thead><tr><th><span class="muted">Select</span></th><th>IP</th><th>Source</th><th>Reason</th><th>Allowlisted</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
     </div>
-    <div class="muted" id="stat">Load blocked list...</div>
-    <table>
-      <thead><tr><th></th><th>IP</th><th>Source</th><th>Reason</th><th>Allowlisted</th></tr></thead>
-      <tbody id="rows"></tbody>
-    </table>
-  </div>
+  </main>
 <script>
 let cache = [];
 const Q_TOKEN = new URLSearchParams(window.location.search).get("token") || "";

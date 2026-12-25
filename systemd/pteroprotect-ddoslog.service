@@ -14,7 +14,7 @@ PrivateTmp=true
 ProtectKernelModules=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true
-ReadWritePaths=/pteroprotect /var/lib/pterodactyl /var/www/pterodactyl /dev/shm/pteroprotect /var/log /run /tmp /dev/shm
+ReadWritePaths=/pteroprotect /var/lib/pterodactyl /var/lib/pteroprotect /var/www/pterodactyl /dev/shm/pteroprotect /var/log /run /tmp /dev/shm
 
 CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
 AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW

@@ -37,6 +37,11 @@
     "_comment": "Challanges",
     "real_ip_enabled": false,
     "cloudflare_proxy": "auto",
+    "cloudflare_domain_control": "no",
+    "cloudflare_zone_id": "",
+    "cloudflare_api_token": "",
+    "cloudflare_api_email": "",
+    "cloudflare_api_key": "",
     "real_ip_header": "CF-Connecting-IP",
     "real_ip_recursive": true,
     "trusted_proxy_ipv4_cidrs": "",
@@ -136,6 +141,11 @@
     "redis_url": "redis://127.0.0.1:6379/0",
     "waf_challenge_upstream": "127.0.0.1:18444",
     "public_tcp_ports": "22,80,443,2022,8080,18443,18447",
+    "origin_direct_new_per_sec": 20,
+    "origin_direct_new_burst": 60,
+    "origin_direct_connlimit_per_ip": 32,
+    "origin_direct_global_new_per_sec": 1200,
+    "origin_direct_global_new_burst": 2400,
     "infra_guard_ports": "22,2022,8080,3306,5432,6379",
     "protected_services": [
       {

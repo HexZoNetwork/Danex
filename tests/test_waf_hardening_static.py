@@ -66,6 +66,21 @@ def main() -> int:
     assert_contains(nginx, "location = /api/client/chat/messages", "nginx must keep chat message reads out of brownout hard 503")
     assert_contains(
         nginx,
+        "if ($http_host != $host) { return 421; }",
+        "nginx must reject non-canonical Host headers with trailing dots or explicit ports",
+    )
+    assert_contains(
+        nginx,
+        "location = /auth/login {\n    auth_request /__pteroprotect/challenge/check_web;\n    error_page 401 = @pteroprotect_challenge_redirect;",
+        "login route must not bypass the browser challenge gate",
+    )
+    assert_contains(
+        nginx,
+        "location ^~ /auth/ {\n    auth_request /__pteroprotect/challenge/check_web;\n    error_page 401 = @pteroprotect_challenge_redirect;",
+        "auth routes must not bypass the browser challenge gate",
+    )
+    assert_contains(
+        nginx,
         "location @pteroprotect_challenge_fail_open",
         "nginx auth_request fallback must not turn challenge upstream errors into browser 500s",
     )
@@ -130,6 +145,16 @@ def main() -> int:
             f"location = /__pteroprotect/challenge/{endpoint} {{\n    internal;\n    modsecurity off;",
             f"internal challenge endpoint {endpoint} must not be blocked by ModSecurity",
         )
+    for pattern, label in (
+        (r"location = /api/application \{.*?\n\}", "/api/application root"),
+        (r"location ~\* \^/api/application/servers/\[\^/\]\+/configuration\$ \{.*?\n\}", "/api/application server configuration"),
+    ):
+        import re
+        match = re.search(pattern, nginx, re.DOTALL)
+        if not match:
+            raise AssertionError(f"{label} location missing")
+        if "modsecurity off" in match.group(0) or "SecRuleEngine Off" in match.group(0):
+            raise AssertionError(f"{label} must keep ModSecurity active with JSON error mapping")
     assert_contains(
         nginx,
         "location = /admin/servers/new {\n    auth_request /__pteroprotect/challenge/check_web;",
@@ -213,6 +238,13 @@ def main() -> int:
 
     assert_contains(nginx, "if ($request_method = TRACE) { return 444; }", "nginx must drop TRACE")
     assert_contains(nginx, "client_header_timeout 8s;", "nginx must bound slow header reads")
+
+    assert_contains(protect_controller, "File::exists($adminctl)", "panel config writer must use sudo-capable adminctl even when root-only")
+    assert_not_contains(protect_controller, "is_executable($adminctl)", "panel config writer must not skip root-only adminctl")
+    assert_contains(protect_controller, "turnstile_secret_set", "challenge view model must expose Turnstile secret state")
+    assert_contains(example_config, "waf_turnstile_site_key", "example config must document Turnstile site key")
+    assert_contains(protect_controller, "Cannot write config.json. Grant write permission or use root CLI.", "challenge save must report config write failure")
+    assert_contains(protect_controller, "writeConfigJson($configPath, $data)", "challenge save must persist config")
 
     print("waf hardening static tests ok")
     return 0

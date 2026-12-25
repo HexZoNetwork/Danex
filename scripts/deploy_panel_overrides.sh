@@ -24,6 +24,14 @@ if [[ ! -d "${PANEL_DIR}.bak_pteroprotect" ]]; then
     cp -rp "${PANEL_DIR}" "${PANEL_DIR}.bak_pteroprotect"
 fi
 
+panel_config_version() {
+    local file="$1"
+    [[ -f "${file}" ]] || return 0
+    sed -n "s/^[[:space:]]*'version'[[:space:]]*=>[[:space:]]*'\([^']*\)'.*/\1/p" "${file}" | head -n 1
+}
+
+PANEL_VERSION_BEFORE="$(panel_config_version "${PANEL_DIR}/config/app.php")"
+
 # Sync file per file kecuali assets (kita pake rsync buat assets)
 while IFS= read -r rel; do
     [[ -z "${rel}" ]] && continue
@@ -46,6 +54,10 @@ while IFS= read -r rel; do
         echo "[deploy-panel] Deployed: ${rel}"
     fi
 done < <(cd "${OVERRIDES_DIR}" && find . -type f | sed 's#^\./##' | sort)
+
+if [[ -n "${PANEL_VERSION_BEFORE}" && "${PANEL_VERSION_BEFORE}" != "canary" && -f "${PANEL_DIR}/config/app.php" ]]; then
+    sed -i "s/^\([[:space:]]*'version'[[:space:]]*=>[[:space:]]*\)'[^']*',/\1'${PANEL_VERSION_BEFORE}',/" "${PANEL_DIR}/config/app.php"
+fi
 
 # Sync public/assets (biasanya hasil build webpack/yarn)
 if [[ -d "${OVERRIDES_DIR}/public/assets" ]]; then

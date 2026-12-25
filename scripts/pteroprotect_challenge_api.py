@@ -422,17 +422,31 @@ class Handler(BaseHTTPRequestHandler):
             rd = normalize_redirect_path(q.get("rd", ["/"])[0])
             rd_js = json.dumps(rd)
             html = """<!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PteroProtect Challenge</title>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Danex / Security check</title>
 <style>
-body{background:#0f1b2b;color:#d6e9ff;font-family:system-ui;margin:0;display:grid;place-items:center;height:100vh}
-.c{width:min(420px,92vw);background:#11273f;border:1px solid #27507a;border-radius:12px;padding:18px}
-h2{margin:0 0 8px;color:#9fd2ff} p{color:#b8d6f2} button{width:100%;padding:10px;border-radius:8px;border:1px solid #2d7a86;background:#1f6feb;color:#d6e9ff;cursor:pointer;margin-top:10px}
-.e{color:#ff8f8f;min-height:18px}
-</style></head><body><div class="c">
-<h2>Security Check</h2><p>Buktikan kamu bukan flood bot. Clearance berlaku 30 menit.</p>
-<p id="q">Loading challenge...</p><button id="b">Retry</button><div class="e" id="e"></div>
-</div><script>
+:root{--bg:#0a0908;--bg2:#0e0d0b;--card:#12110f;--line:rgba(242,238,230,.16);--text:#f2eee6;--muted:#b0aaa0;--dim:#948e84;--acc:#e8e2d6;--acc-ink:#0a0908;--err:#e08a7a;--radius:12px;color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--text);font-family:'IBM Plex Sans',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
+.c{width:min(440px,100%);border:1px solid var(--line);border-radius:var(--radius);background:var(--card);overflow:hidden}
+.head{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.mark{display:grid;place-items:center;width:28px;height:28px;flex:0 0 28px;border:1px solid var(--line);border-radius:6px}.mark:before{content:'';width:8px;height:8px;border-radius:2px;background:var(--acc)}
+.brand{display:flex;flex-direction:column;gap:2px;min-width:0}
+.eyebrow{font-size:12px;line-height:16px;color:var(--dim)}.title{font-size:15px;line-height:20px;font-weight:500}
+.body{padding:24px}
+h1{margin:0 0 8px;font-size:20px;font-weight:500;line-height:1.3}
+p{margin:0 0 20px;font-size:14px;line-height:1.6;color:var(--muted)}
+#q{margin:0 0 16px;padding:12px 16px;border:1px solid var(--line);border-radius:8px;background:var(--bg2);font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--text)}
+button{width:100%;min-height:40px;padding:0 16px;border:1px solid var(--acc);border-radius:8px;background:var(--acc);color:var(--acc-ink);font:500 13px/1 'IBM Plex Sans',ui-sans-serif,system-ui,sans-serif;cursor:pointer;transition:background-color .16s cubic-bezier(.22,1,.36,1),border-color .16s cubic-bezier(.22,1,.36,1)}
+button:hover{background:#f7f3ec;border-color:#f7f3ec}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.e{min-height:18px;margin-top:12px;font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--err)}
+@media(max-width:520px){body{padding:16px}button{min-height:44px}}
+</style></head><body><main class="c">
+<header class="head"><span class="mark" aria-hidden="true"></span><span class="brand"><span class="eyebrow">Danex / Access control</span><span class="title">Security check</span></span></header>
+<div class="body"><h1>Pengecekan keamanan</h1><p>Buktikan kamu bukan flood bot. Clearance berlaku 30 menit.</p>
+<p id="q" role="status">Loading challenge...</p><button id="b">Retry</button><div class="e" id="e" role="alert"></div>
+</div></main><script>
 const RD=__RD__;
 const elQ=document.getElementById("q"),elB=document.getElementById("b"),elE=document.getElementById("e");
 let nonce="",salt="",bits=16;

@@ -25,6 +25,7 @@ class StartAutoConfigureRequest extends FormRequest
             'host_fingerprint' => ['nullable', 'string', 'max:512', 'regex:/^[A-Za-z0-9+\/=:\-]+$/'],
             'reconfigure_mode' => ['nullable', 'in:install,reconfigure'],
             'firewall_mode' => ['nullable', 'in:auto,minimal'],
+            'protected_mode' => ['nullable', 'boolean'],
         ];
     }
 
@@ -38,6 +39,11 @@ class StartAutoConfigureRequest extends FormRequest
             }
             if ($fingerprint === '') {
                 $validator->errors()->add('host_fingerprint', 'host_fingerprint is required before password bootstrap.');
+                return;
+            }
+            $normalized = preg_replace('/=+$/', '', $fingerprint) ?? $fingerprint;
+            if (!preg_match('/^SHA256:[A-Za-z0-9+\/]{43}$/', $normalized)) {
+                $validator->errors()->add('host_fingerprint', 'host_fingerprint must be an OpenSSH SHA256 fingerprint (for example from: ssh-keyscan <host> | ssh-keygen -lf -).');
             }
         });
     }

@@ -298,6 +298,35 @@ class FileController extends ClientApiController
         );
     }
 
+    public function editDiff(ClientApiRequest $request, Server $server, int $revision): JsonResponse
+    {
+        $this->authorize(Permission::ACTION_ACTIVITY_READ, $server);
+        $this->authorize(Permission::ACTION_FILE_READ, $server);
+        $this->authorize(Permission::ACTION_FILE_READ_CONTENT, $server);
+
+        $row = FileRevisions::findForServer($server->id, $revision);
+        abort_if($row === null, 404, 'That saved edit is no longer available.');
+
+        $file = $this->toDaemonPath($row->path);
+        $this->assertAllowedPath($file);
+
+        $repo = $this->fileRepository->setServer($server);
+        try {
+            $current = $repo->getContent($file, config('pterodactyl.files.max_edit_size'));
+        } catch (DaemonConnectionException $exception) {
+            if ($exception->getStatusCode() !== 404) {
+                throw $exception;
+            }
+            $current = null;
+        }
+
+        return new JsonResponse([
+            'path' => $row->path,
+            'content' => $row->content,
+            'current' => $current,
+        ], 200, ['Cache-Control' => 'private, no-store']);
+    }
+
     public function restoreEdit(ClientApiRequest $request, Server $server, int $revision): JsonResponse
     {
         $this->authorize(Permission::ACTION_FILE_UPDATE, $server);

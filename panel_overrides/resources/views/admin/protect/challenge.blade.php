@@ -77,6 +77,25 @@
                             @endforeach
                         </select>
                     </div>
+                    <hr>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="waf_turnstile_site_key">Cloudflare Turnstile Site Key</label>
+                                <input id="waf_turnstile_site_key" type="text" class="form-control" name="waf_turnstile_site_key" value="{{ (string) ($cs['turnstile_site_key'] ?? '') }}" placeholder="0x4AAAAAAA...">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="waf_turnstile_secret">Cloudflare Turnstile Secret Key</label>
+                                <input id="waf_turnstile_secret" type="password" class="form-control" name="waf_turnstile_secret" value="" autocomplete="new-password" placeholder="{{ !empty($cs['turnstile_secret_set']) ? 'Configured — leave blank to keep' : 'Enter secret key' }}">
+                            </div>
+                        </div>
+                    </div>
+                    <p class="text-muted" style="margin-top:-8px;">
+                        Optional. When both keys are set, the challenge is served by Cloudflare Turnstile and the built-in profile/PoW settings below are bypassed. Leave the site key empty to disable Turnstile and use the built-in challenge. The secret is stored server-side and never displayed again.
+                    </p>
+                    <hr>
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
